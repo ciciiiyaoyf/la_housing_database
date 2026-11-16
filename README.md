@@ -21,21 +21,20 @@ results into proposed lag structures, growth measures, inputs, and validation st
 
 **First-time collaborator setup: steps 1–4, in order.** Each step contains its
 Windows and macOS/Linux commands; the collaborator uses only the matching
-platform's block. GitHub sign-in, Python setup, release selection, database
-installation, and the first query are included in that sequence.
+platform's block. GitHub sign-in, Python setup, working-data requirements, and
+the first query are included in that sequence.
 
 | Stage | When it is needed |
 |---|---|
 | **1–4: setup and first query** | Once for a new collaborator's local copy. |
 | **5: explore tables and variables** | After setup, when choosing data. |
-| **6: modeling** | Optional Python analysis; source-refresh commands are for a provisioned publisher. |
+| **6: modeling** | Optional Python analysis and source refresh in a provisioned workspace. |
 | **7: CSV downloads** | Optional alternative to SQL/Python. |
-| **8: later updates** | When another database release becomes available. |
+| **8: later updates** | Pull project changes, update the local database, and reopen it. |
 
-The collaboration section after step 8 is a reference for publishing and
-contributing changes, not an additional prerequisite. An existing publisher keeps
-the working branch and built database and uses the publisher instructions; the
-collaborator's release-selection/download steps do not apply to that build workspace.
+Collaborators work with the full project and its actual writable DuckDB database.
+The collaboration section after step 8 explains commits, pushes, and pull requests.
+Use `main` for accepted project updates and a named branch for proposed changes.
 
 For readers who prefer spreadsheet files, the
 [CSV browser and export tutorial](docs/query_and_export_commands.md#browser-downloads)
@@ -59,9 +58,10 @@ the picker; variable definitions, Domain filters, and exported values stay the s
 ## Before you start
 
 A collaborator needs repository access, an internet connection, and enough local
-space for the database, a temporary download, and one previous-version backup.
-The Git clone contains programs and documentation. The published database is a
-separate download installed in step 3; source archives are not included.
+space for the working database, source archives, build products, and local backups.
+The Git clone contains code, configuration, and tracked metadata/documentation.
+The database and raw/generated data are excluded from Git and must be provisioned
+separately as part of the full working project, as explained in step 3.
 
 | Window or prompt | Purpose |
 |---|---|
@@ -207,19 +207,16 @@ pwd
 ls
 ```
 
-The folder listing must include `README.md`, `requirements.txt`, and
-`run_snapshot.py`. An older clone without `run_snapshot.py` needs the current
-project code. On its normal working branch, the collaborator runs:
+The folder listing must include `README.md`, `requirements.txt`,
+`run_pipeline.py`, and `run_system_refresh.py`. To update an existing clone,
+follow step 8. Before changing branches or pulling, check:
 
 ```text
 git status --short
-git pull --ff-only
 ```
 
-The pull runs only if `git status --short` prints nothing. Local work is preserved
-and reconciled before proceeding; a failed pull is not bypassed by discarding
-files. A copy already checked out at a published release uses step 8 for later
-updates. The same terminal stays open for step 2.
+Local work is preserved and reconciled before proceeding; a failed pull is not
+bypassed by discarding files. The same terminal stays open for step 2.
 
 ## 2. Set up the project
 
@@ -256,106 +253,74 @@ required because the commands name the environment's Python directly.
 
 ## 3. Get a local database
 
-This step receives a completed, validated snapshot. It does not run provider
-downloads or rebuild the database. GitHub authentication and Python setup were
-completed in steps 1–2, so no later section is a prerequisite.
+The working database is **`database/housing.duckdb`**. Collaborators use the full
+working project: code, source archives and provenance, build inputs and products,
+and this actual writable database. Git keeps code and tracked metadata in sync;
+it does not transfer the database or the ignored data directories.
 
-**A. Check the available release.** All database sessions are closed. In the
-project folder, the collaborator runs the matching command:
+**A. Provision the working data once.** If the full project is already present,
+keep it and continue with the checks below. For a new clone, the maintainer must
+provide the permitted working data through the team's agreed file-transfer
+location, preserving these paths and their matching provenance records:
+
+- `database/housing.duckdb`: the complete working database for the agreed scope.
+- `data/raw/`, `data/restricted/` where authorized, and their source manifests:
+  archived official inputs with original filenames, vintages, and checksums.
+- `data/interim/`, `data/clean/`, `data/final/`, and `data/benchmark/`:
+  supporting inputs, analytical products, frozen finance A files, and finance C
+  vintages needed by the project.
+- Ignored provenance files such as `metadata/raw_file_manifest.csv` and
+  `metadata/version_a_raw_file_manifest.csv`, together with the matching build
+  records and the code revision used to produce the data.
+- Required provenance and validation evidence under `output/qa/`.
+
+Both people close database applications before transferring a database file.
+Preserve existing local work before placing supplied files; never overwrite an
+archived raw vintage. Create `.venv` locally using step 2. Credentials are configured
+locally, and access to restricted inputs must be established separately.
+
+**There is no automatic full-workspace transfer configured in this repository.**
+A Git clone alone is therefore not a complete data installation. Missing files
+must be obtained before claiming the collaborator has the full project. The
+[build prerequisites](docs/database_build_and_refresh.md#what-a-rebuild-requires)
+and source inventory identify the required inputs and restrictions.
+
+If the database needs to be built from provisioned inputs, follow
+[Rebuild from existing archives](docs/database_build_and_refresh.md#rebuild-from-existing-archives).
+Its `run_pipeline.py --stage all --offline` command rebuilds the general layers;
+it does not supply missing archives or reconstruct all finance layers. A complete
+workspace must also contain the required finance inputs and products.
+`run_system_refresh.py` requires an existing database and frozen finance A files;
+it is not an empty-clone installer.
+
+**B. Confirm the database exists, then validate the provisioned project.** Close
+all database sessions and run each command separately in the project folder.
+Stop if the file is missing or validation fails.
 
 **Windows PowerShell:**
 
 ```powershell
-.\.venv\Scripts\python.exe run_snapshot.py check
+Test-Path -LiteralPath '.\database\housing.duckdb'
+.\.venv\Scripts\python.exe run_pipeline.py --stage validate
 ```
 
 **macOS/Linux Terminal:**
 
 ```bash
-.venv/bin/python run_snapshot.py check
+ls -lh database/housing.duckdb
+.venv/bin/python run_pipeline.py --stage validate
 ```
 
-The result includes `latest_tag` and `validated_with_code_commit`. The first
-published release is **`housing-db-20260927-01`**. The commands below use that tag;
-if `check` reports a newer tag, the collaborator substitutes the reported tag in
-both the Git switch and snapshot download commands. If no release exists or
-authentication fails, the collaborator stops and resolves that error first.
-
-**B. Select the release's matching code.** The README may be newer than the code
-used to validate the database. A successful `git pull` alone does not establish
-compatibility. The collaborator keeps this guide open on GitHub and runs:
-
-```text
-git status --short
-git fetch origin --tags
-git switch --detach housing-db-20260927-01
-```
-
-The fetch and switch run only after `git status --short` prints nothing. Existing
-uncommitted work is preserved and reconciled first. The switch selects the
-release's exact code in the same project folder. Git may describe this as a
-**detached HEAD**; this is expected for a selected release, and saved branches
-remain available. It does not make the database read-only. A contributor creates
-a named working branch before making code changes.
-
-**C. Install the selected code's packages and download its database.** Each line
-runs separately, using the same tag selected above.
-
-**Windows PowerShell:**
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run_snapshot.py update --tag housing-db-20260927-01
-```
-
-**macOS/Linux Terminal:**
-
-```bash
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python run_snapshot.py update --tag housing-db-20260927-01
-```
-
-The updater downloads the database, verifies its checksum and structure, and
-installs it at **`database/housing.duckdb`**. A result of `installed`, `unchanged`,
-or `adopted` means this step succeeded. The active path stays the same on later
-updates. Raw source archives are not included. The collaborator proceeds directly
-to step 4 after success.
-
-An unknown or locally changed existing database is preserved and causes the
-updater to stop. After normal closure of its applications, that local work must
-be preserved separately before an intentional switch to the managed snapshot.
-A remaining `.wal` file stays with its database for recovery; it is never deleted
-to bypass the check. A failed update is not followed by opening a missing file.
-
-<details>
-<summary>Alternative: a maintainer supplies a database file manually</summary>
-
-This alternative is used instead of the automatic download when the maintainer
-has supplied a compatible, permitted file with its build information, coverage,
-and access restrictions. The full research database can contain licensed detail.
-
-### Place the supplied file using File Explorer
-
-The collaborator extracts any ZIP archive and uses Windows File Explorer,
-macOS Finder, or Linux Files to place the file directly at
-`la_housing_database/database/housing.duckdb`, with no extra containing folder.
-An existing database is preserved before replacement. The file must be named
-exactly `housing.duckdb`.
-
-### Check the database in PowerShell
-
-On Windows, `Test-Path -LiteralPath '.\database\housing.duckdb'` should return
-`True`. On macOS/Linux, `ls -lh database/housing.duckdb` should list the supplied
-file. A successful file check permits the direct local opening command in step 4.
-The maintainer confirms the file's compatible code version. Manual files do not
-automatically enroll in snapshot updates.
-
-</details>
+The Windows file check must return `True`; the macOS/Linux check must list the
+file. Validation must finish with zero errors. Review coverage and warnings too:
+passing structural QA does not prove that every provider has published every
+requested value. Continue to step 4 only after checking the results. Opening a
+nonexistent path with the DuckDB CLI would create an empty database.
 
 ## 4. Open DuckDB and run your first query
 
 Step 3 must have succeeded. In the same project folder, the collaborator opens
-the installed database using the matching terminal command:
+the working database using the matching terminal command:
 
 **Windows PowerShell:**
 
@@ -372,9 +337,9 @@ the installed database using the matching terminal command:
 DuckDB displays a **`D` prompt** inside that terminal. SQL goes at this prompt;
 PowerShell and shell commands do not. The local session permits writes. An
 optional `-readonly` flag before the file path provides a viewing-only session.
-Local database edits are not sent to collaborators and will block a later
-automatic replacement; permanent shared changes belong in reproducible Python
-or SQL contributions.
+Local database edits persist in this file but are not sent through Git.
+Pipeline rebuilds can recreate managed tables; permanent shared changes belong
+in reproducible Python or SQL contributions.
 
 At **`D`**, the collaborator runs:
 
@@ -395,7 +360,7 @@ LIMIT 10;
 The result contains up to ten LA County rows, most recent first. `zori` is the
 Zillow Observed Rent Index in USD/month; a blank/null cell remains missing. The
 panel column corresponds to variable ID `zori_smoothed_sa`. Results depend on the
-selected snapshot; the query does not export a CSV.
+current local database; the query does not export a CSV.
 
 SQL statements finish with a semicolon. **Ctrl+C** cancels an incomplete statement.
 The session stays open for exploration in step 5. A collaborator stopping here
@@ -406,8 +371,7 @@ can close the session and return to the terminal with:
 ```
 
 **Initial setup is complete.** Step 5 covers exploration. Steps 6–7 are optional
-uses of the installed database. Step 8 is for later releases, not an additional
-first-time requirement.
+uses of the working database. Step 8 covers later project and data updates.
 
 ## 5. Find tables, datasets, and variables
 
@@ -458,12 +422,12 @@ After exploration, `.quit` closes DuckDB and returns to the terminal.
 ## 6. Use query results for modeling
 
 This section is optional after initial setup. The first example reads the
-installed snapshot. Source refresh is a separate publisher workflow afterward;
-its inputs are not supplied by a database download.
+working database. The later source-refresh commands use the full project inputs
+provisioned in step 3.
 
 ### Load model inputs from DuckDB
 
-The collaborator can load the installed snapshot into Python without a CSV.
+The collaborator can load query results from DuckDB into Python without a CSV.
 The repository includes a small, reproducible example:
 
 - [sql/model_input.sql](sql/model_input.sql) selects LA County monthly rent data.
@@ -496,31 +460,29 @@ describes these considerations before a training sample is created.
 
 ### Refresh the data before modeling
 
-**Publisher maintenance only.** This source-acquisition workflow requires the
-source archives and permissions described below. It is not a collaborator setup
-step; a collaborator needing newer inputs receives a newly published snapshot
-through step 8 before choosing the analysis sample.
+Collaborators with the required working inputs can run this source-acquisition
+workflow locally. Use step 8 to retrieve accepted code changes first, then select
+a refresh command that matches the intended data update.
 
 **The whole-project update command is `run_system_refresh.py`.**
 It refreshes the configured general sources and tables, rebuilds finance B,
 builds or validates the finance C cutoff, and validates the integrated database.
 `run_pipeline.py --stage refresh` is the narrower choice for general data only;
-it does not recompute finance B/C. The publisher chooses one workflow.
+it does not recompute finance B/C. The maintainer chooses one workflow.
 
 The whole-project command requires a **fully provisioned research workspace**:
 installed packages, existing source archives, permitted
-source access, and the frozen finance A files. A supplied DuckDB snapshot by itself
-does not include these prerequisites. The
+source access, an existing database, and the frozen finance A files. The
 [complete refresh guide](docs/database_build_and_refresh.md#refresh-everything-before-modeling)
-describes acquisition setup for a new publisher workspace.
+describes prerequisites and source-specific actions.
 
-First, the publisher closes **every DuckDB session** with `.quit`, including the
+First, the maintainer closes **every DuckDB session** with `.quit`, including the
 terminal running DuckDB's graphical interface, stops the CSV Data Browser with
 **Ctrl+C** in its terminal, and closes Python database connections. Closing a
 web-browser tab alone does not stop either server.
 
 **Where the command runs:** in **Windows PowerShell** or **macOS/Linux Terminal**,
-inside the existing `la_housing_database` project folder. The publisher runs only
+inside the existing `la_housing_database` project folder. The maintainer runs only
 the command for the matching operating system and waits for the prompt to return.
 
 **Windows PowerShell — whole-project update:**
@@ -536,12 +498,12 @@ the command for the matching operating system and waits for the prompt to return
 ```
 
 The default finance C information cutoff is **today's UTC date**. To choose a
-specific cutoff, the publisher uses the guide's `--information-cutoff` instructions. Existing
+specific cutoff, the maintainer uses the guide's `--information-cutoff` instructions. Existing
 C vintages and frozen A remain preserved. Fixed source editions are checked within
 their configured scope; this command does not silently replace them with newer
 products or make unavailable manual inputs current.
 
-Immediately after the command finishes, the publisher checks its exit code in
+Immediately after the command finishes, the maintainer checks its exit code in
 the same window.
 
 **Windows PowerShell:**
@@ -562,11 +524,15 @@ echo $?
 | `2` | Rebuild completed, but manual source checks or other reported actions remain. Resolve or document those limitations before choosing model inputs. |
 | `1` | Refresh failed and may have updated only some products. Read the reported error and refresh reports; do not treat this as a completed update. |
 
-**The CSV Data Browser uses this refreshed database too.** After a successful
-refresh, reopening the browser and using the new page, or reloading an existing
-tab, loads current dataset and filter choices. Previews and CSV downloads read
-the database at the time of the request; there is no separate browser update
-command. Previously downloaded CSVs remain saved copies. The
+**Reopen the CSV Data Browser after updating the database.** Before refreshing,
+stop its server with **Ctrl+C** in the terminal that launched it and close the
+old browser tab. After the refresh succeeds and its results have been checked,
+run the [opening command in step 7](#7-csv-downloads-as-an-alternative) and use
+the newly opened page. Click **Preview data** again and download a new CSV.
+Do not use the old page's Reload button as the database-update procedure.
+For datasets already supported by the browser, previews and downloads read the
+current database; there is no separate browser dataset to update. Previously
+downloaded CSVs remain saved copies. The
 [Windows/macOS reopening steps](docs/database_build_and_refresh.md#use-the-refreshed-data-in-the-csv-browser)
 explain how to download updated data.
 
@@ -586,7 +552,7 @@ successful ZIP acquisition does not clear it. See
 [Redfin downloads](docs/database_build_and_refresh.md#redfin-downloads) for the
 current source status and the independent ZIP refresh.
 
-For **only the general sources and tables**, the publisher can choose the
+For **only the general sources and tables**, the maintainer can choose the
 following alternative. It includes cleaning, rebuilding, validation, and exports,
 but leaves finance B/C unrecomputed. It is an alternative to the whole-project
 command, not an additional setup step.
@@ -637,23 +603,45 @@ This is an alternative interface to the local database. SQL queries and Python
 modeling do not require a CSV export first. The browser does not fetch new provider
 releases or install a missing database.
 
+**Open or reopen the Data Browser from the project folder.** After a successful
+database update, close the old browser tab and use
+the page opened by one of these commands. The previous browser server must have
+been stopped with **Ctrl+C** in its terminal before the database update.
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\python.exe run_data_browser.py --open-browser
+```
+
+**macOS/Linux Terminal:**
+
+```bash
+.venv/bin/python run_data_browser.py --open-browser
+```
+
+On Windows, double-clicking **Open_Data_Browser.cmd** in the local project folder
+starts the same browser. Keep the new launcher terminal running while using the
+page. Choose the dataset and filters again, then click **Preview data** or
+**Download CSV**. Leave **Through** blank to include all available later dates.
+Reopening displays supported datasets from the current local database; adding a
+new source table to the browser menu requires browser integration.
 ## 8. Update an existing copy
 
-This step is used later, when the collaborator wants a newer published database.
-The existing folder and `.venv` are reused. An existing publisher instead keeps
-the build workspace on its working branch and follows the publisher sequence
-below; downloading over that built database is not a refresh procedure.
+Reuse the full working project and `.venv`. Git updates code and tracked metadata;
+a local build or refresh updates **`database/housing.duckdb`**.
 
 **A. Close active sessions and enter the project folder.** DuckDB closes with
-`.quit`; the Data Browser stops with **Ctrl+C** in its terminal; Python database
-connections close normally. Closing a browser tab alone does not stop a server.
+`.quit`; the Data Browser stops with **Ctrl+C** in its terminal. Close its old
+browser tab and any Python database connections. Closing a tab alone does not
+stop the server. Preserve local database experiments separately before rebuilding;
+they do not appear in `git status`.
 
 **Windows PowerShell:**
 
 ```powershell
 Set-Location -LiteralPath (Join-Path $HOME 'Downloads\la_housing_database')
 git status --short
-.\.venv\Scripts\python.exe run_snapshot.py check
 ```
 
 **macOS/Linux Terminal:**
@@ -661,83 +649,102 @@ git status --short
 ```bash
 cd "$HOME/Downloads/la_housing_database"
 git status --short
-.venv/bin/python run_snapshot.py check
 ```
 
-The collaborator preserves and reconciles any code changes before proceeding.
-The check reports the newest `latest_tag`. If the installed file already matches
-the desired release, a new download is unnecessary. Local database edits must be
-preserved separately before replacement; they are not listed by `git status`.
-
-**B. Fetch and select the reported release.** These commands are the same on both
-platforms. The example tag is replaced with the `latest_tag` just reported:
+Preserve and reconcile any code changes before proceeding. Once the working tree
+is clean, the following commands run on either platform, one line at a time:
 
 ```text
-git fetch origin --tags
-git switch --detach housing-db-20260927-01
+git switch main
+git pull --ff-only origin main
 ```
 
-A release checkout uses fetch/select rather than `git pull`, because it names a
-specific published version. Existing contribution branches remain available.
+If a switch or pull fails, resolve the reported issue before continuing. A
+fast-forward failure must not be bypassed with a forced reset. Existing
+contribution branches remain available. If an older setup left Git detached,
+save any work made there on a named branch before switching to `main`.
 
-**C. Update packages and open the matching snapshot.** The same reported tag is
-used in the command below, with each line run separately.
+**B. Update the installed packages.**
 
 **Windows PowerShell:**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run_snapshot.py open --tag housing-db-20260927-01
 ```
 
 **macOS/Linux Terminal:**
 
 ```bash
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python run_snapshot.py open --tag housing-db-20260927-01
 ```
 
-`open` verifies and installs the requested release before starting a writable
-DuckDB session. Replacing `open` with `update` installs without starting a session.
-The active file stays at `database/housing.duckdb`; the previous managed version
-is retained as one backup. Changes appear after a publisher releases a completed
-build and the collaborator runs this update sequence.
+**C. Update the actual database when data or build logic changed.** First obtain
+any newly required manual, archived, or frozen inputs. The choice depends on
+the update:
 
-## Collaborate through database snapshots
+| Intended update | Command or guide |
+|---|---|
+| Documentation or query changes only | No database rebuild is needed. |
+| Rebuild general data from the available archives | Follow [Rebuild from existing archives](docs/database_build_and_refresh.md#rebuild-from-existing-archives), using `run_pipeline.py --stage all --offline`. This does not recompute finance B/C or reconstruct frozen A. |
+| Acquire current sources and rebuild the integrated database | Follow [Refresh the data before modeling](#refresh-the-data-before-modeling), using `run_system_refresh.py` after checking its prerequisites and unresolved source actions. |
+| A particular source or finance change | Use the [command selector](docs/database_build_and_refresh.md#choose-the-right-refresh-command) and the relevant finance instructions. A partial update must retain its stated scope. |
 
-GitHub collaborators can contribute Python, SQL, configuration, and documentation.
-One **publisher** initially runs accepted changes on a computer with the required
-source archives and build inputs. A **collaborator** downloads each completed
-database and works locally. Either person can become a publisher after obtaining
-the required inputs and permissions. Downloading a snapshot does not provide the
-raw archives needed to rebuild it.
+The integrated-refresh preflight is available as
+`.\.venv\Scripts\python.exe run_system_refresh.py --check` on Windows or
+`.venv/bin/python run_system_refresh.py --check` on macOS/Linux. It reports known
+requirements without downloading or rebuilding. It does not check every source
+file or prove the full data transfer is complete. **The current Redfin county
+methodology hold blocks a complete all-source refresh.** Resolve the reported
+issue or document the narrower update; do not describe a failed run as complete.
 
-The workflow is: **contribute code → integrate changes → build and validate →
-publish a release → update local copies**. Editing a local table alone does not
-send changes to another computer. This workflow does not synchronize two open
-databases or merge independent database edits.
+After a build or refresh, inspect its logs and run validation separately:
 
-### One-time setup for publishers and collaborators
+**Windows PowerShell:**
 
-Required tool installation and GitHub authentication are already included in
-step 1, before cloning or downloading. Python setup is step 2. There are no
-additional collaborator setup commands hidden in this reference section.
+```powershell
+.\.venv\Scripts\python.exe run_pipeline.py --stage validate
+```
 
-The repository owner keeps the configured repository private and confirms that
-every repository reader may receive the included data. Repository membership does
-not grant redistribution rights. `config/database_sharing.yaml` selects the
-repository and snapshot paths. Credentials remain in GitHub CLI authentication
-storage, outside the project. The publisher additionally needs release-writing
-permission and a provisioned source/build workspace.
+**macOS/Linux Terminal:**
 
-### Publisher: first release and every later update
+```bash
+.venv/bin/python run_pipeline.py --stage validate
+```
 
-This sequence uses the publisher's `main` branch when direct pushes are permitted.
-If a change requires a pull request, the publisher starts with the contribution
+**D. Reopen the data after a successful update.** Use the writable DuckDB command
+in [step 4](#4-open-duckdb-and-run-your-first-query), or launch a fresh browser
+page using [step 7](#7-csv-downloads-as-an-alternative). Keep the browser's new
+launcher terminal open. Re-select filters, preview the data, and download any
+CSV again. The update command does not automatically reopen the browser.
+
+## Collaborate on the full project
+
+Every collaborator uses the project code, required working data, and actual
+DuckDB database. **Pull accepted code → rebuild or refresh locally → validate →
+open DuckDB or reopen the browser.** Shared code and metadata changes use Git
+commits, pushes, and pull requests. Source archives, build inputs, and database
+files need separate provisioning as described in step 3.
+
+Git does not synchronize two open databases or merge independent SQL edits.
+Record changes intended for everyone in reproducible Python or SQL, with the
+relevant definitions and tests, so they can be applied to each working database.
+
+### One-time setup for collaborators
+
+Steps 1–4 cover GitHub CLI sign-in, Python, working-data provisioning, and direct
+database access. Repository access permits code collaboration; source credentials
+and permission to use restricted data are separate. Credentials remain outside
+tracked project files. Collaborators use normal working branches, with `main`
+holding accepted changes.
+
+### Commit and push accepted changes
+
+This sequence uses the maintainer's `main` branch when direct pushes are permitted.
+If a change requires a pull request, the maintainer starts with the contribution
 branch sequence below **before editing or building**, keeping local `main`
 unchanged until that request is merged.
 
-**A. Pull the accepted code, then build.** The publisher closes database
+**A. Pull the accepted code, then build.** The maintainer closes database
 applications and enters the existing build workspace. GitHub CLI sign-in from
 step 1 must already be complete. The following Git commands work in both Windows
 PowerShell and macOS/Linux Terminal, one line at a time:
@@ -748,18 +755,18 @@ git status --short
 
 The status must be empty before switching branches or pulling. Existing local
 work is preserved and reconciled first. Once reviewed contributions have been
-merged into GitHub's `main`, the publisher runs:
+merged into GitHub's `main`, the maintainer runs:
 
 ```text
 git switch main
 git pull --ff-only origin main
 ```
 
-If the pull fails, the publisher stops and resolves the reported issue before
+If the pull fails, the maintainer stops and resolves the reported issue before
 building. `git pull` retrieves code and tracked metadata; it does not download
 provider observations or replace `database/housing.duckdb`.
 
-The publisher installs the pulled code's requirements. **Windows PowerShell:**
+The maintainer installs the pulled code's requirements. **Windows PowerShell:**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -771,14 +778,13 @@ The publisher installs the pulled code's requirements. **Windows PowerShell:**
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The publisher then builds the intended database using the
+The maintainer then builds the intended database using the
 [build and refresh guide](docs/database_build_and_refresh.md). The command
 depends on the change and available source inputs. The existing Redfin county
 refresh hold remains in force; a blocked all-source refresh is not a successful
-complete refresh. A release of an existing validated snapshot must describe that
-snapshot's actual coverage rather than claim new ingestion.
+complete refresh. Report the actual updated sources and coverage.
 
-**B. Validate before the final review and commit.** The publisher closes DuckDB
+**B. Validate before the final review and commit.** The maintainer closes DuckDB
 with `.quit`, stops the Data Browser with **Ctrl+C** in its terminal, and closes
 Python database connections. The following commands run in the project folder,
 one at a time, stopping on any failed check.
@@ -803,7 +809,7 @@ Pipeline validation regenerates tracked `metadata/source_coverage.csv` and may
 update the database's QA tables. The resulting metadata changes belong in the
 review; they must not be reverted merely to obtain a clean checkout.
 
-**C. Review, commit, and push.** After both checks pass, the publisher reviews
+**C. Review, commit, and push.** After both checks pass, the maintainer reviews
 the resulting files. These commands work on both platforms:
 
 ```text
@@ -811,7 +817,7 @@ git status --short
 git diff
 ```
 
-The example below stages `metadata/source_coverage.csv`. The publisher replaces
+The example below stages `metadata/source_coverage.csv`. The maintainer replaces
 or extends that path list with the actual reviewed code, configuration, and
 metadata files reported above. New files also require inspection before staging.
 Raw archives, credentials, and `.duckdb` files stay outside the Git commit.
@@ -821,89 +827,40 @@ git add -- metadata/source_coverage.csv
 git diff --cached
 ```
 
-The staged diff must contain only the intended changes. The publisher then
+The staged diff must contain only the intended changes. The maintainer then
 commits them with a message describing the actual update:
 
 ```text
 git commit -m "Update database build and source coverage"
 ```
 
-If there are no changes to commit, the publisher skips staging and committing.
-For a publisher authorized to push directly to `main`, the next commands are:
+If there are no changes to commit, the maintainer skips staging and committing.
+For a maintainer authorized to push directly to `main`, the next commands are:
 
 ```text
 git push origin main
 git status --short
 ```
 
-The push must succeed and the final status must be empty before publication.
+Confirm that the push succeeded and review the final status.
 An `Everything up-to-date` response is normal when that commit is already on
-GitHub. A rejected push stops publication. The existing local commit is preserved
+GitHub. If a push is rejected, the existing local commit is preserved
 and reconciled with the maintainer before retrying; a force push is not used.
 The new-contribution recipe below starts from remote `main` and does not carry
 over an unpublished commit already made on local `main`. Unrelated local work is
 preserved and resolved. Database applications remain closed.
 
-**D. Publish a new release.** From the same project folder, the publisher runs
-the matching command below. `housing-db-20260927-02` is an example; each release
-needs a new tag using the current date and an incremented suffix for additional
-releases that day. The already published `housing-db-20260927-01` is not reused.
-
-**Windows PowerShell:**
-
-```powershell
-.\.venv\Scripts\python.exe run_snapshot.py publish --tag housing-db-20260927-02 --acknowledge-authorized-sharing
-```
-
-**macOS/Linux Terminal:**
-
-```bash
-.venv/bin/python run_snapshot.py publish --tag housing-db-20260927-02 --acknowledge-authorized-sharing
-```
-
-`publish` runs `pytest` and `run_pipeline.py --stage validate` against the existing
-build, stops on failure, packages the database, and uploads the release. It does
-**not** rebuild the database or download provider updates. Its manifest records
-the exact code commit used for validation, SHA-256 checksum, file size, database
-structure, and packaging time. Packaging time is not an inferred original build
-date; source vintages and provenance remain in the database. Validation may update
-the database's QA metadata; the package is made after those checks succeed.
-Existing tags are not reused to replace an earlier release.
-Publication reruns both verification commands and refuses the package if those
-checks introduce tracked file changes. In that case, the publisher reviews the
-new metadata, commits and pushes the intended result, and retries after the
-checkout is clean. The tool never discards those changes automatically.
-Publisher packages remain under `output/snapshots/publish/<tag>/`, and check logs
-remain under `output/snapshots/logs/`. These publisher records are separate from
-the collaborator's temporary download staging. An upload failure can leave a draft
-release for inspection; it must not be reported as a successful publication.
-
-For local review without an upload, the publisher can replace `publish` and its
-acknowledgement with `prepare --tag housing-db-20260927-02`. This still runs the
-validation gates and requires a clean committed checkout. Preparation alone does
-not make a release available to collaborators. It retains a package for that tag;
-a later publish command uses a new unused tag rather than overwriting the prepared
-package, for example a suffix of `-03` after a preparation ending in `-02`.
-
-### Collaborator: first download and every later update
-
-The complete first-time sequence is steps 1–4 above. Step 8 contains the complete
-later-update sequence. This reference section adds no required actions after
-either sequence.
-
-The clean code checkout must match the selected release's recorded revision.
-Documentation on `main` can be newer than the latest database; selecting the
-reported release tag before installation handles that difference without another
-project folder or a forced reset. There is no background scheduler or live
-database merge. A local writable session permits experiments; shared changes
-enter the next build through reproducible code contributions.
+After the push succeeds, collaborators follow step 8 to pull the accepted code
+and update their working databases. Newly required inputs must be provisioned
+with their matching provenance. A push alone does not send observations or
+change another person's database.
 
 ### Contributing changes to the shared database
 
 A **pull request** proposes merging a branch's changes into `main`. It is
 different from `git pull`, which updates a local branch from GitHub. This sequence
-is for contributing code or documentation; downloading a database remains the
-step 8 workflow. All Git and `gh` commands below work in both Windows PowerShell
+is for contributing code or documentation; updating the working database follows
+step 8. All Git and `gh` commands below work in both Windows PowerShell
 and macOS/Linux Terminal, inside the project folder, after GitHub sign-in.
 
 **A. Start a new contribution before editing.** The collaborator closes database
@@ -923,8 +880,8 @@ git switch -c codex/update-model-query origin/main
 
 `codex/update-model-query` is an example new branch name. The collaborator chooses
 a distinct descriptive name for each proposal and uses the same name in the push
-and pull-request commands below. This works from a clean release checkout too;
-it starts the proposal from current remote `main` without deleting saved branches.
+and pull-request commands below. It starts the proposal from current remote
+`main` without deleting saved branches.
 
 **B. Install requirements, edit, and check the change.** The collaborator runs
 the matching package command. **Windows PowerShell:**
@@ -943,8 +900,8 @@ Reusable SQL belongs in `sql/`; Python changes belong in the appropriate existin
 module under `src/`. The collaborator makes the proposed edits, runs applicable
 checks, and updates tests, variable definitions, and the transformation log when
 methods change. The pull request states the checks actually run and any missing
-build inputs. A provisioned publisher performs the required build and database
-validation before releasing the result. Database experiments use a separate local
+build inputs. A collaborator with the required inputs performs the build and
+database validation before sharing the result. Database experiments use a separate local
 copy; edits typed only into DuckDB are not captured by Git.
 
 **C. Commit and push the proposal branch.** The collaborator reviews the changes:
@@ -1007,9 +964,9 @@ gh pr merge 123
 ```
 
 The command prompts for an allowed merge method. A blocked or queued merge must
-finish before the publisher proceeds; the GitHub request must show **Merged**.
+finish before the maintainer proceeds; the GitHub request must show **Merged**.
 
-**B. The publisher retrieves the merged code.** After closing database
+**B. The maintainer retrieves the merged code.** After closing database
 applications and confirming `git status --short` is empty:
 
 ```text
@@ -1017,44 +974,25 @@ git switch main
 git pull --ff-only origin main
 ```
 
-The publisher then follows the publisher sequence above: install requirements,
-build, validate, review/commit/push generated metadata, and publish a new database
-tag. A merged pull request alone does not update any collaborator's DuckDB file.
-Collaborators receive the resulting release through step 8. A contributor saves
-work on the named branch before returning to a clean published release checkout;
-the snapshot installer requires that release's exact code revision.
+Each collaborator then follows step 8: install requirements, obtain any newly
+required inputs, rebuild or refresh the affected products, validate, and reopen
+the database or browser. A merged pull request alone does not update any
+collaborator's DuckDB file. Review and commit intended generated metadata through
+the same contribution process.
 
 ### Existing databases and local changes
 
-The active path stays **`database/housing.duckdb`** on every update. A new snapshot
-downloads to temporary staging, is verified, and replaces the closed database only
-when the installed file still matches its recorded baseline. The previous managed
-version is retained at
-`output/archive/database_snapshots/housing.previous.duckdb`; only one previous
-managed version is retained, with its `housing.previous.snapshot.json` record.
-Temporary staging is removed after the command.
-Each changed snapshot downloads in full; this is not an incremental transfer.
+The working file stays at **`database/housing.duckdb`**. Queries and permitted SQL
+writes operate on that file. Builders can recreate pipeline-managed tables, so
+save experiments separately and express shared transformations in project code.
+An ordinary Git commit does not capture database edits, raw archives, or ignored
+build products. `git status` cannot serve as a backup check for those files.
 
-An existing identical snapshot can be recognized without replacing it. An unknown
-existing database, a locally modified database, an active connection, or a
-remaining `housing.duckdb.wal` causes installation to stop. There is no force
-overwrite switch. For an intentional switch, the collaborator closes applications
-normally and preserves the local database in a separate working or archive folder
-before moving it away from the managed path. A remaining WAL must stay with its
-database and must not be deleted: recovery requires the matching pair. After safe
-recovery and closure, `update` can install into the vacant managed path.
-
-Experiments can use a separate database copy so the managed path remains available
-for releases. A code contribution is shared through Git, reviewed, integrated, and
-built by a publisher; uploading a collaborator's independently edited file does
-not merge it with the published database. Installation records live in
-`output/snapshots/installed.json`. A lost or changed record is treated
-conservatively rather than authorizing replacement.
-
-If the updater process stops during installation, the next update uses
-`output/snapshots/install-pending.json` to reconcile the recorded snapshot with
-the actual file. Unexpected bytes cause recovery to stop. The pending record
-remains in place until recovery succeeds; it is not a substitute for backups.
+Close database applications normally before rebuilding or transferring files.
+Preserve needed local database changes and inputs before replacement. A remaining
+`.wal` belongs with its database for recovery; never delete it to bypass a lock.
+Raw archived vintages remain immutable. This workflow does not create automatic
+database backups or perform background synchronization.
 
 ## Troubleshooting
 
@@ -1070,23 +1008,20 @@ remains in place until recovery succeeds; it is not a substitute for backups.
 | Python environment is missing | Run step 2 inside the project folder. |
 | Package installation reports an error | Stop before the next step. Check the internet connection and Python version; give the complete error to the maintainer if retrying does not resolve it. |
 | Database not found | Complete step 3; cloning alone does not provide the database. |
+| Missing raw archives, manifests, or frozen finance inputs | Complete the working-data provisioning in step 3; `git pull` does not supply these files. |
+| Whole-project refresh reports the Redfin county hold | Follow the reported methodology review requirement. Do not bypass the hold or claim a complete refresh. |
+| GitHub authentication fails | Run `gh auth status` and complete step 1 with the repository-authorized account. |
 | `duckdb.exe` cannot be found | Return to the project folder and rerun step 2's `pip install -r requirements.txt` command. |
 | SQL produces a PowerShell error | Start DuckDB first; paste SQL at its `D` prompt. |
-| DuckDB says a table or column is missing | Use the SQL guide's table/column discovery; confirm the snapshot contains the product. |
+| DuckDB says a table or column is missing | Use the SQL guide's table/column discovery; confirm the local build contains the product. |
 | DuckDB reports a file lock | Close other database sessions and any active build before reconnecting. |
 | CSV launcher closes / nothing appears | Use the PowerShell launch instructions in the [CSV guide](docs/query_and_export_commands.md#browser-downloads). |
 | CSV browser port already in use | Use the earlier launcher's page or stop that launcher before reopening. |
 | Browser cannot reach the database | Keep the launcher running; reopen it if closed. |
 | No matching rows or variables | Reset filters, check coverage, and widen the date range. |
 | Restricted HUD-USPS download refused | Licensed detail is excluded from ordinary exports; select public measures. |
-| Snapshot tool cannot find `gh` or authenticate | The collaborator completes the one-time GitHub CLI setup and checks `gh auth status` with the repository-authorized account. |
-| Snapshot reports a GBK `UnicodeDecodeError` followed by a `NoneType` JSON error | The collaborator updates the project code to obtain the UTF-8 decoding fix. GitHub CLI responses use UTF-8 independently of the Windows display language; changing the system language is unnecessary. |
-| No published database snapshot found | The publisher must complete the first `run_snapshot.py publish` release. A Git clone alone does not include the database. |
-| Snapshot code revision mismatch | The collaborator preserves local code work, updates Git, and uses the exact clean revision recorded in the selected release. No forced reset is required. |
 | macOS `git status --short` lists only untracked `.DS_Store` files | These are Finder display settings. In Terminal inside the project, the collaborator runs `printf '\n.DS_Store\n' >> .git/info/exclude`, then repeats `git status --short`. This ignores those filenames throughout the local checkout without deleting files or changing the shared project. |
 | `git commit` reports `Author identity unknown` | The contributor sets a repository-local identity with `git config user.name "Contributor Name"` and `git config user.email "GITHUB_EMAIL_ADDRESS"`, replacing both example values with the contributor's name and GitHub-associated email or GitHub-provided no-reply address, then retries the commit. |
-| Snapshot refuses an unmanaged or locally changed database | The local file is preserved. The collaborator follows the existing-database instructions before intentionally switching, or keeps using that working copy. |
-| Snapshot reports an active database or WAL | Applications close normally before retrying. A remaining WAL is retained with its database for recovery, never deleted to bypass the check. |
 
 When asking for help, the collaborator includes the step number, the command
 entered, and the full error text. A screenshot can help for a browser or File
@@ -1113,7 +1048,6 @@ key files, and inputs/outputs. Nested modules are described in their parent guid
 |---|---|
 | `Open_Data_Browser.cmd` | Windows launcher for the alternative CSV browser. |
 | `run_system_refresh.py` | One-command data refresh and rebuild; see the update schedule in the build and refresh guide. |
-| `run_snapshot.py` | Publisher packaging and private release uploads; collaborator checks, protected installation, and update-before-open. |
 | [docs/](docs/README.md) | Index of the seven guides above. |
 | `metadata/data_dictionary.csv` | Variable names, IDs, definitions, units, and classifications. |
 | [metadata/](metadata/README.md) | Inventories, coverage, provenance, audit evidence, and frozen model parameters. |
@@ -1142,4 +1076,4 @@ The [housing finance guide](docs/housing_finance_versions.md) compares Versions 
 Historical workbooks and previews from the former `outputs/` folder are retained
 locally under `output/archive/legacy_reports/`. The six previously published
 workbooks also remain in Git history. Their useful explanations are consolidated
-in the data and finance guides; current inventories take precedence over those snapshots.
+in the data and finance guides; current inventories take precedence over those historical reports.

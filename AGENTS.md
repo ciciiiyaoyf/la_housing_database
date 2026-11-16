@@ -12,6 +12,7 @@
 - Source-specific frequency conversion rules must be explicit; never apply one aggregation rule to all variables.
 - Structural QA failures must stop validation. Plausible economic outliers should be warnings for review.
 - Run `pytest` and `python run_pipeline.py --stage validate` before declaring work complete.
+- Collaborators use the full working project and actual writable DuckDB through Git and CLI workflows. Do not offer or distribute database snapshots or direct collaborators to the legacy release installer. Git does not transfer ignored database/source/build files; document their required separate provisioning and local rebuild or refresh.
 - Update `README.md`, configuration, tests, and the data dictionary whenever schemas or methods change.
 - Keep the project Python 3.11+ compatible and avoid unnecessary frameworks.
 - Keep README.md files at the project root and top-level module folders. Describe nested modules in their parent guide.

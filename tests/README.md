@@ -11,14 +11,6 @@ nulls and diagnostics, row-type keys, variable applicability, and filtered expor
 without geographic copying or quarterly-to-monthly expansion.
 Browser category checks cover subject labels, finance/scenario/regime families,
 and unchanged variable choices and metadata when the picker is grouped.
-Snapshot distribution checks cover manifest validation, private-release selection,
-checksum and schema verification, code-revision compatibility, preservation of
-unmanaged or modified local databases, active-file/WAL refusal, and a single
-backup during protected same-path installation. Release transport tests use
-controlled fixtures rather than uploading production data. Real subprocess
-fixtures also check UTF-8 GitHub output under a GBK default encoding, readable
-error messages, and controlled rejection of malformed UTF-8.
-
 Run from the project root:
 
 ```powershell
@@ -26,11 +18,10 @@ Run from the project root:
 .\.venv\Scripts\python.exe run_pipeline.py --stage validate
 ```
 
-Before a database release, these checks run before the final metadata review and
-commit because validation regenerates tracked `metadata/source_coverage.csv`.
-`run_snapshot.py publish` reruns both checks and refuses publication if the
-checkout is dirty or the checks change tracked files. The publisher reviews and
-commits intended metadata updates rather than reverting them to bypass that gate.
+Run these checks before the final metadata review and commit because validation
+regenerates tracked `metadata/source_coverage.csv`. Review and commit intended
+metadata updates with the code changes. Each provisioned working project runs
+the relevant local build and validation after pulling accepted changes.
 
 Some tests use temporary fixtures; integration tests require the corresponding
 local database and data products. A clone without observations is not a fully

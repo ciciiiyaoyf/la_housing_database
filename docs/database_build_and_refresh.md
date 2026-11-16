@@ -1,18 +1,69 @@
 # Database build and refresh
 
-This guide is for the person maintaining the source archives and local database.
+This guide is for everyone working with the complete project and local database.
 For first-time installation, complete the [README setup](../README.md#2-set-up-the-project).
 For analysis, start with the [DuckDB SQL guide](duckdb_sql_guide.md).
 For optional CSV downloads, use the [Data Browser instructions](query_and_export_commands.md#browser-downloads).
 The commands here rebuild or update local research products; they are not a
 complete database installation recipe for a fresh clone.
 
+## Provision the full working project
+
+Each person works with the Git checkout and the actual writable
+`database/housing.duckdb` file, together with the inputs needed to maintain it.
+Git synchronizes code, configuration, SQL, documentation, and tracked metadata.
+It excludes the DuckDB file, raw and generated data, benchmark files, and local
+raw-file manifests. A clone or pull therefore does not transfer the maintained
+database or its complete build inputs.
+
+After cloning and setting up a local Python environment, obtain the permitted
+working data from the project maintainer through the agreed file-transfer method.
+Preserve the project's relative paths, original archived filenames, checksums,
+and matching manifests. The full provision includes the actual database,
+required raw/manual/supporting files, frozen Version A inputs and freeze manifest,
+and the eligible finance inputs and existing immutable C vintages needed for the
+intended products. Include required provenance evidence under `output/qa/`.
+Source permissions still apply to licensed detail. Do not
+replace an existing working database or local edits without preserving them first.
+
+Confirm that `database/housing.duckdb` exists before opening it: DuckDB can create
+an empty database when given a nonexistent path. From the project folder, open
+the actual database in the writable CLI with the command for your computer.
+
+**Windows PowerShell:**
+
+```powershell
+Test-Path -LiteralPath .\database\housing.duckdb
+.\.venv\Scripts\duckdb.exe .\database\housing.duckdb
+```
+
+The first command must return `True` before running the second.
+
+**macOS/Linux Terminal:**
+
+```bash
+ls -l database/housing.duckdb
+.venv/bin/duckdb database/housing.duckdb
+```
+
+The first command must find the file before running the second. Exit the DuckDB
+session with `.quit` before a build, validation, or refresh. These commands open
+the working database directly; local SQL edits are not synchronized by Git.
+Save reproducible changes in SQL/Python and commit them for others to apply.
+
+`run_system_refresh.py` requires an existing accessible database and verifies the
+frozen Version A inputs before doing any acquisition. It is not an initial-data
+installer. A fully provisioned archive set can support the
+[offline general rebuild](#rebuild-from-existing-archives), but that command does
+not create missing manual inputs or reconstruct all finance products. See
+[What a rebuild requires](#what-a-rebuild-requires) before running it.
+
 ## Pull the current code before refreshing
 
-The publisher follows this sequence **before** a new refresh, while the checkout
+Follow this sequence **before** a new refresh, while the checkout
 is clean. It assumes the GitHub CLI installation and sign-in in README step 1
-are complete. The publisher closes DuckDB with `.quit`, stops the Data Browser
-with **Ctrl+C** in its terminal, and closes Python database connections.
+are complete. Close DuckDB with `.quit`, close the old Data Browser tab, stop its
+server with **Ctrl+C** in its terminal, and close Python database connections.
 
 The existing build folder is opened in the appropriate terminal.
 **Windows PowerShell:**
@@ -34,7 +85,7 @@ git status --short
 ```
 
 The status must print nothing. Any existing local work is preserved and reconciled
-before proceeding. For a publisher working on `main`, the next commands are:
+before proceeding. When working on `main`, the next commands are:
 
 ```text
 git switch main
@@ -43,10 +94,10 @@ git pull --ff-only origin main
 
 Each line runs separately. A failed pull stops the sequence; a forced reset or
 force push is not a remedy. This downloads accepted code and tracked metadata,
-not provider observations or the DuckDB file. A collaborator only receiving a
-published database uses README step 8's fetch/select/download sequence instead.
+not provider observations or the DuckDB file. Each working project updates its
+local database with the supported build or refresh workflow after inputs are provisioned.
 
-The publisher installs the pulled code's packages. **Windows PowerShell:**
+Install the pulled code's packages. **Windows PowerShell:**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -58,7 +109,7 @@ The publisher installs the pulled code's packages. **Windows PowerShell:**
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The publisher then chooses the refresh scope below. A code or method change
+Then choose the refresh scope below. A code or method change
 requiring review starts on a contribution branch before editing or refreshing;
 the [branch and pull-request commands](../README.md#contributing-changes-to-the-shared-database)
 describe that route. Pulling or switching branches is not an extra step after a
@@ -535,16 +586,16 @@ stage. Do not run two builders at once.
 
 A Git clone includes configuration, code, metadata, and reference documents.
 It excludes observation files, raw archives, `.venv`, and `database/housing.duckdb`.
-The published inventory describes the maintained research snapshot, not data
+The inventory describes the maintained research database, not data
 automatically installed by cloning.
 
-To reproduce an existing snapshot, obtain its permitted raw archives and matching
-manifests from the maintainer, preserving relative paths and checksums. A query-only
-database snapshot is sufficient for browsing, but is not sufficient for rebuilding.
-There is no ready-made database download supplied by this repository; see the
-[README data requirement](../README.md#3-get-a-local-database).
-Do not copy licensed HUD-USPS detail into an ordinary shared snapshot. Its access
-and export rules are in [source methodology](source_definitions_and_methods.md#hud-usps-vacancy).
+To reproduce the maintained build, provision its complete permitted raw archives,
+manual and supporting inputs, and matching manifests from the maintainer,
+preserving relative paths and checksums. The actual DuckDB file alone does not
+contain all inputs required to rebuild itself. Follow
+[full working-project provisioning](#provision-the-full-working-project).
+Licensed HUD-USPS detail has source-specific access and export rules described
+in [source methodology](source_definitions_and_methods.md#hud-usps-vacancy).
 
 Never edit, overwrite, or delete an archived raw vintage to make a build pass.
 Keep its source filename, geography, provider vintage, retrieval time, and checksum.
@@ -555,17 +606,16 @@ products may be rebuilt.
 
 A new online build depends on current provider availability, manual files, and
 source-specific access. See the [source inventory](../metadata/system_source_inventory.csv)
-and [data limitations](data_inventory_and_limitations.md). It need not reproduce the older snapshot's
+and [data limitations](data_inventory_and_limitations.md). It need not reproduce the maintained build's
 values or coverage because providers revise releases. Never treat skipped sources
 or a successful download as proof of a complete database.
 
 Ordinary bulk acquisition and cleaning can log some source failures and continue;
 read their source-level reports as well as the process exit code. Sparse one-source
 builds are not a supported starter workflow: downstream builders expect inputs
-across panels, and structural QA requires the complete macro contract. Use a
-compatible permitted snapshot for query-only setup or provision the full inputs
-before rebuilding. Strict refresh adds stronger failure gates but retains the
-documented manual-source and Redfin review requirements.
+across panels, and structural QA requires the complete macro contract. Provision
+the complete working inputs before rebuilding. Strict refresh adds stronger
+failure gates but retains the documented manual-source and Redfin review requirements.
 
 ## Pipeline stages
 
@@ -669,7 +719,7 @@ succeeds:
 
 ## Retrieve source updates
 
-The database is a static snapshot. Opening it does not contact providers.
+The database is a local working file. Opening it does not contact providers.
 On an already provisioned workspace, stop database readers as above and confirm
 provider access and the manual-source requirements. The commands in this section
 are **alternative scopes or maintenance stages**, not a checklist to run together.
@@ -984,7 +1034,7 @@ The runner verifies, but does not rebuild, frozen Version A. Do not change its
 benchmark or freeze manifest to bypass a verification failure. The runner does
 not install a recurring schedule.
 The macro-only acquisition helper `scripts/refresh_macro_request.py` acquires and
-strictly cleans nine macro sources; it does not publish a final database by itself.
+strictly cleans nine macro sources; it does not build the final database by itself.
 
 ## Files, provenance, and validation
 
@@ -1006,7 +1056,7 @@ The `clean` schema registers active sources; old files on disk do not necessaril
 belong to active tables. Current generated inventories are linked from the
 [data reference](data_inventory_and_limitations.md).
 
-Before publishing an implementation or describing a build as validated, run these
+Before sharing an implementation or describing a build as validated, run these
 two commands separately from Windows PowerShell or macOS Terminal, inside the project folder. They assume the
 environment and required local products already exist. Wait for the prompt and
 check the exit code (`$LASTEXITCODE` on Windows; `echo $?` on macOS) after each:
@@ -1034,10 +1084,11 @@ expected gaps remain review warnings. Check
 `output/qa/qa_summary.csv`, `qa_failures.csv`, `raw_repository_completeness.csv`,
 and the source/time/ZIP/missingness reports under `output/coverage/`.
 
-## Commit, push, and publish a validated refresh
+## Commit and push a validated refresh
 
 This sequence follows a successful refresh and both validation commands above.
-It applies to the publisher's `main` branch when direct pushes are permitted.
+It applies to `main` when direct pushes are permitted; use a contribution branch
+and pull request when review is required.
 Database applications remain closed. A failed or partial refresh is not presented
 as a complete update; the actual source coverage and unresolved actions are reviewed.
 
@@ -1054,7 +1105,7 @@ QA tables. Resulting tracked changes are reviewed and retained when appropriate;
 they are not reverted merely to get an empty Git status.
 
 **2. Stage and commit the intended files.** The following path and commit message
-are examples. The publisher replaces or extends the path list with the actual
+are examples. Replace or extend the path list with the actual
 reviewed files, including relevant configuration, dictionary, and transformation
 log changes. New files are inspected before staging. Raw archives, credentials,
 and `.duckdb` files remain outside Git.
@@ -1072,7 +1123,7 @@ git commit -m "Update database build and source coverage"
 
 If there are no intended code or metadata changes to commit, staging and
 committing are skipped.
-Unrelated or untracked local work is preserved and resolved before publication.
+Unrelated or untracked local work is preserved and resolved before pushing.
 
 **3. Push the code and metadata to GitHub.**
 
@@ -1082,38 +1133,32 @@ git status --short
 ```
 
 The push must succeed and the status must be empty. `Everything up-to-date` means
-that commit is already on GitHub. A rejection stops publication; the existing
-local commit is preserved and reconciled with the maintainer before retrying.
+that commit is already on GitHub. After a rejected push, preserve the existing
+local commit and reconcile the issue with the maintainer before retrying.
 A force push is not used. The [pull-request sequence](../README.md#contributing-changes-to-the-shared-database)
 is chosen before editing or building when review is required. Its new branch
 starts from remote `main` and does not transfer an unpublished local `main`
 commit. After a reviewed request is merged, the
 [post-merge commands](../README.md#review-a-pull-request-and-receive-the-merged-code)
-retrieve the accepted code for the publisher's build.
+retrieve the accepted code for each local working project.
 
-**4. Publish the database as a separate release.** A Git push does not upload
-`housing.duckdb`. The publisher chooses a new, unused release tag and confirms
-that the repository's readers may receive the included data. The example tag
-below is replaced with the current date and an unused suffix.
+**4. Update each complete working project.** Others pull the accepted code using
+the [normal Git sequence](#pull-the-current-code-before-refreshing). A Git push
+does not upload `housing.duckdb`, and a pull does not replace anyone's working
+database. New required archives or manual/frozen inputs must be provisioned
+separately with their matching manifests before rebuilding.
 
-**Windows PowerShell:**
-
-```powershell
-.\.venv\Scripts\python.exe run_snapshot.py publish --tag housing-db-20260930-01 --acknowledge-authorized-sharing
-```
-
-**macOS/Linux Terminal:**
-
-```bash
-.venv/bin/python run_snapshot.py publish --tag housing-db-20260930-01 --acknowledge-authorized-sharing
-```
-
-Publication reruns the validation gates against the existing build and uploads
-the snapshot only after they succeed. It does not fetch provider data or rebuild
-the database. If those checks change tracked metadata, the publisher reviews,
-commits, and pushes the intended result before retrying. Collaborators then use
-[README step 8](../README.md#8-update-an-existing-copy) to select and download the
-new release. Previously downloaded CSVs must be downloaded again for updated data.
+Choose the local action from the actual change: documentation-only changes need
+no data refresh; changes to methods can require an offline rebuild from complete
+archives; new provider observations require the appropriate source refresh.
+Finance products retain their separate input, freeze and cutoff requirements.
+Run the validation commands above for the rebuilt database, then open it directly
+in the writable CLI as described under
+[Provision the full working project](#provision-the-full-working-project).
+SQL edits made only inside one person's database remain local. Reproducible
+shared changes belong in committed code or SQL, and each person applies the
+accepted changes to their own fully provisioned working project. Previously
+downloaded CSV files must be downloaded again after the data changes.
 
 ## Change a source or method
 
