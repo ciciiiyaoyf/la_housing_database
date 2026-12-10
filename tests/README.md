@@ -63,6 +63,11 @@ nulls and diagnostics, row-type keys, variable applicability, and filtered expor
 without geographic copying or quarterly-to-monthly expansion.
 Browser category checks cover subject labels, finance/scenario/regime families,
 and unchanged variable choices and metadata when the picker is grouped.
+`test_data_browser_preview_ui.py` runs the local browser's actual JavaScript with
+mock API responses. It protects row-type switching, applicability-aware null
+labels, retention of all-missing measures and leading-zero ZIPs, full filtered
+coverage counts/date tooltips, complete keyboard-accessible long source fields,
+unchanged download filters, and invalidation of stale preview views.
 
 Homelessness tests cover exact HDIS response archiving, verified archive reuse,
 provider schema and complete-period checks, duplicate native geography keys,

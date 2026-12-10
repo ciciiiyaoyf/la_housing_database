@@ -14,6 +14,7 @@ import webbrowser
 import duckdb
 
 from src.common.config import ROOT, load_config
+from src.harmonization.nine_constructions import CONTEXT_COLUMNS, read_nine_constructions_contract
 from src.reporting.browser_categories import variable_category
 from src.reporting.query import (
     DATASETS, TABLE_DATASETS, _observation_query, _row_geography_filters, _table_query,
@@ -52,6 +53,13 @@ MULTI_FILTERS = {
     "frequency": "frequencies", "native_frequency": "native_frequencies",
     "unit": "units", "temporal_type": "temporal_types", "geo_id": "geo_ids",
     "variable": "variable_ids",
+}
+PREVIEW_GROUP_LABELS = {
+    "county_monthly": "County monthly",
+    "zip_monthly": "ZIP monthly",
+    "zip_regime_quarterly": "ZIP quarterly regimes",
+    "zip_regime_summary_quarterly": "Quarterly regime summary",
+    "zip_regime_transition_quarterly": "Quarterly regime transitions",
 }
 
 
@@ -153,6 +161,91 @@ def variable_options(connection, kind: str, dataset: str, geographies=()) -> lis
     ))
 
 
+def _construction_preview_groups(connection, sql, parameters, columns, metadata) -> dict:
+    """Sample each native row type without changing the query or export values.
+
+    Column applicability comes from the source contract, never from whether a
+    preview happens to contain nonmissing values. Per-row measure applicability
+    remains available through ``applicable_variable_ids``.
+    """
+    contract = read_nine_constructions_contract(ROOT)
+    rows_per_group = contract.get("browser_preview", {}).get("rows_per_group", 20)
+    if type(rows_per_group) is not int or not 1 <= rows_per_group <= 20:
+        raise ValueError("Nine-constructions browser rows_per_group must be an integer from 1 to 20")
+    counts = dict(connection.execute(
+        f"SELECT row_type, count(*) FROM ({sql}) selected GROUP BY row_type", parameters,
+    ).fetchall())
+    sources = contract["sources"]
+    unknown = set(counts) - {source["row_type"] for source in sources}
+    if unknown:
+        raise ValueError(f"Unexpected nine-constructions preview row types: {sorted(unknown)}")
+    measures = metadata["table_column"].tolist()
+    variable_ids = dict(zip(metadata["table_column"], metadata["variable_id"]))
+    provenance = [column for column in columns if (
+        column.startswith(("source_", "market_regime_model_"))
+        or column in {"retrieved_at", "checksum_sha256", "latest_source_vintage", "applicable_variable_ids"}
+        or column.endswith(("_source_vintage", "_source_filename", "_checksum_sha256", "_retrieved_at"))
+    )]
+    groups = []
+    for source in sources:
+        row_type = source["row_type"]
+        if row_type not in counts:
+            continue
+        applicable = {
+            *CONTEXT_COLUMNS, source["date_column"], source["id_column"],
+            *source["key_columns"], *source["variable_columns"], *source["context_columns"],
+        }
+        group_columns = list(dict.fromkeys(
+            column for column in ["date", "geo_id", "frequency", *measures, *columns]
+            if column in columns and column in applicable
+        ))
+        quoted = lambda column: '"' + column.replace('"', '""') + '"'
+        order = ["\"date\" DESC"] + [
+            quoted(column) for column in (
+                "geo_id", "regime_id", "from_regime_id", "to_regime_id", "source_row_key",
+            ) if column in columns
+        ]
+        frame = connection.execute(
+            f"SELECT {', '.join(map(quoted, group_columns))} FROM ({sql}) selected "
+            f"WHERE row_type = ? ORDER BY {', '.join(order)} LIMIT {rows_per_group}",
+            [*parameters, row_type],
+        ).fetchdf()
+        group_measures = [column for column in measures if column in source["variable_columns"]]
+        coverage = {}
+        if group_measures:
+            expressions = []
+            for column in group_measures:
+                expressions.extend([
+                    f"count({quoted(column)})",
+                    "count(*) FILTER (WHERE list_contains(string_split(applicable_variable_ids, '|'), ?))",
+                    f"min(CAST(date AS DATE)) FILTER (WHERE {quoted(column)} IS NOT NULL)",
+                    f"max(CAST(date AS DATE)) FILTER (WHERE {quoted(column)} IS NOT NULL)",
+                ])
+            values = connection.execute(
+                f"WITH selected AS ({sql}) SELECT {', '.join(expressions)} "
+                "FROM selected WHERE row_type = ?",
+                [*parameters, *(variable_ids[column] for column in group_measures), row_type],
+            ).fetchone()
+            for index, column in enumerate(group_measures):
+                count, applicable_count, first_date, last_date = values[index * 4:index * 4 + 4]
+                coverage[column] = {
+                    "nonmissing_count": count, "applicable_count": applicable_count,
+                    "first_value_date": first_date.isoformat() if first_date is not None else None,
+                    "last_value_date": last_date.isoformat() if last_date is not None else None,
+                }
+        groups.append({
+            "row_type": row_type, "label": PREVIEW_GROUP_LABELS[row_type],
+            "row_count": counts[row_type], "columns": group_columns,
+            "rows": json.loads(frame.to_json(orient="records", date_format="iso")),
+            "has_more": counts[row_type] > len(frame),
+            "measure_coverage": coverage,
+        })
+    return {
+        "preview_groups": groups, "total_matching_rows": sum(counts.values()),
+        "measure_columns": measures, "provenance_columns": provenance,
+    }
+
+
 def preview(connection, kind: str, dataset: str, filters: dict) -> dict:
     sql, parameters, metadata = selected_query(connection, kind, dataset, filters)
     frame = connection.execute(f"SELECT * FROM ({sql}) selected LIMIT 21", parameters).fetchdf()
@@ -162,18 +255,22 @@ def preview(connection, kind: str, dataset: str, filters: dict) -> dict:
         notes.append("Unregistered measure columns omitted: " + ", ".join(omitted))
     if kind == "observations" and dataset == "version-c":
         notes.append("All information cutoffs are retained; check vintage fields before combining rows.")
+    grouped = {}
     if kind == "table" and dataset == "nine-constructions":
+        grouped = _construction_preview_groups(connection, sql, parameters, frame.columns.tolist(), metadata)
         notes.append(
             "This dataset combines distinct county-month, ZIP-month, and quarterly regime rows. "
-            "Use row_type, geography, frequency, and regime identifiers together; periods and "
-            "geographies are not converted or filled. Blanks can mean an inapplicable measure "
-            "or a missing value; applicable_variable_ids distinguishes them. Leave all filters "
-            "on All and dates blank to download the complete nine-family product."
+            "Each preview group shows its latest matching rows (up to 20) and only its native columns. "
+            "Not applicable means a measure does not apply to that row's geography or row type; "
+            "Missing means an applicable value is absent. applicable_variable_ids distinguishes them. "
+            "Periods and geographies are not converted or filled. The CSV retains all matching "
+            "rows and original blanks; preview groups do not filter the download. Leave all "
+            "filters on All and dates blank to download the complete nine-family product."
         )
     return {
         "columns": frame.columns.tolist(),
         "rows": json.loads(frame.head(20).to_json(orient="records", date_format="iso")),
-        "metadata_count": len(metadata), "has_more": len(frame) > 20, "notes": notes,
+        "metadata_count": len(metadata), "has_more": len(frame) > 20, "notes": notes, **grouped,
     }
 
 

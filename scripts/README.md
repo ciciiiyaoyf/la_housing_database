@@ -28,6 +28,12 @@ published files must match their previous manifest checksums; their original
 source files are not reread. This preserves an earlier forecast delivery while
 adding a dated scorecard or freshness audit.
 
+`data_browser.html` displays the local nine-construction preview as separate
+native row-type views. It uses the server's schema-based columns and per-row
+applicability to distinguish missing values from inapplicable measures. Wrapped
+table cells and a source/audit-field toggle keep long provenance readable. View
+switches do not enter download parameters or change the CSV's nulls and values.
+
 Audit outputs
 are evidence, not replacement observations. Preserve these scripts even when they
 are invoked manually instead of by the main runner.

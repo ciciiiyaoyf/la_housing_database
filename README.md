@@ -96,6 +96,13 @@ ZIP-quarter classifications, quarterly summaries, and quarterly transitions as
 separate row types. Follow the [combined-table instructions](docs/query_and_export_commands.md#download-all-nine-housing-constructions-together)
 before interpreting its blanks or combining rows.
 
+The local preview has five row-type views, each showing up to 20 latest matching
+rows with its own relevant columns. **Not applicable** identifies measures outside
+a row's geography or row type; **Missing** identifies absent values in applicable
+fields. Source and audit fields are available through **Show source and audit
+fields**. Switching views changes only the preview; the CSV includes all matching
+row types and preserves original blanks.
+
 Every Data Browser dataset groups its variable choices by subject or an existing
 indicator family. Finance, homebuying scenarios, and regime datasets use more
 specific groups so related measures are easier to find. These headings organize

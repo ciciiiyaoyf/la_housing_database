@@ -4,6 +4,11 @@ dictionary_path: metadata/nine_constructions_dictionary.csv
 missing_value_policy: preserve_source_nulls_and_leave_inapplicable_columns_null
 frequency_policy: retain_monthly_and_quarterly_rows_without_conversion
 geography_policy: retain_county_and_postal_zip_rows_without_broadcast
+browser_preview:
+  rows_per_group: 20
+  order: latest_first
+  missing_value_display: distinguish_missing_from_not_applicable
+  source_audit_fields: collapsed_by_default
 variable_geography_restrictions:
   la_relative_zhvi_momentum_yoy_log_pct: COUNTY_06037
   la_relative_zhvi_momentum_3m_annualized_log_pct: COUNTY_06037

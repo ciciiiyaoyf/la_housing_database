@@ -203,3 +203,85 @@ def test_variable_picker_keeps_options_when_optional_family_metadata_is_absent(c
     options = variable_options(constructions, "table", "nine-constructions")
     assert len(options) == 5
     assert all(set(item) == {"value", "label", "category_id", "category_label"} for item in options)
+
+
+def test_preview_groups_keep_native_columns_and_distinguish_null_applicability(constructions):
+    result = preview(constructions, "table", "nine-constructions", {})
+    groups = {group["row_type"]: group for group in result["preview_groups"]}
+    assert list(groups) == [
+        "county_monthly", "zip_monthly", "zip_regime_quarterly",
+        "zip_regime_summary_quarterly", "zip_regime_transition_quarterly",
+    ]
+    assert result["total_matching_rows"] == 6
+    assert sum(group["row_count"] for group in groups.values()) == 6
+    assert set(result["measure_columns"]) == {MOMENTUM, RELATIVE, REGIME, SHARE, TRANSITION}
+    assert {"source_file", "source_file_checksum_sha256", "applicable_variable_ids"} <= set(result["provenance_columns"])
+    county = groups["county_monthly"]
+    assert county["columns"][:5] == ["date", "geo_id", "frequency", MOMENTUM, RELATIVE]
+    assert "postal_zip" not in county["columns"] and REGIME not in county["columns"]
+    assert "classification_status" not in county["columns"]
+    la, orange = county["rows"]
+    assert la[MOMENTUM] is None and MOMENTUM in la["applicable_variable_ids"].split("|")
+    assert orange[RELATIVE] is None and RELATIVE not in orange["applicable_variable_ids"].split("|")
+    assert county["measure_coverage"][MOMENTUM] == {
+        "nonmissing_count": 1, "applicable_count": 2,
+        "first_value_date": "2026-03-31", "last_value_date": "2026-03-31",
+    }
+    assert county["measure_coverage"][RELATIVE] == {
+        "nonmissing_count": 1, "applicable_count": 1,
+        "first_value_date": "2026-03-31", "last_value_date": "2026-03-31",
+    }
+    quarterly = groups["zip_regime_quarterly"]
+    assert REGIME in quarterly["columns"]  # A genuinely missing measure must remain visible.
+    assert quarterly["rows"][0][REGIME] is None
+    assert quarterly["measure_coverage"][REGIME] == {
+        "nonmissing_count": 0, "applicable_count": 1,
+        "first_value_date": None, "last_value_date": None,
+    }
+    assert quarterly["rows"][0]["postal_zip"] == "00501"
+    assert quarterly["rows"][0]["classification_status"] == "missing_inputs"
+    assert TRANSITION in groups["zip_regime_transition_quarterly"]["columns"]
+    assert "transition_denominator_status" in groups["zip_regime_transition_quarterly"]["columns"]
+    assert all(not group["has_more"] for group in groups.values())
+
+
+def test_preview_groups_use_latest_rows_and_report_full_filtered_counts(constructions):
+    constructions.execute(
+        "CREATE TEMP TABLE county_seed AS SELECT * FROM analytics.nine_constructions "
+        "WHERE row_type = 'county_monthly'"
+    )
+    constructions.execute(
+        "INSERT INTO analytics.nine_constructions SELECT county_seed.* REPLACE "
+        "(last_day(DATE '2026-03-31' + INTERVAL '1 month' * i) AS date) "
+        "FROM county_seed CROSS JOIN range(1, 13) periods(i)"
+    )
+    result = preview(constructions, "table", "nine-constructions", {})
+    county = result["preview_groups"][0]
+    assert result["total_matching_rows"] == 30
+    assert county["row_count"] == 26 and county["has_more"]
+    assert county["measure_coverage"][MOMENTUM] == {
+        "nonmissing_count": 13, "applicable_count": 26,
+        "first_value_date": "2026-03-31", "last_value_date": "2027-03-31",
+    }
+    assert len(county["rows"]) == 20
+    assert [row["geo_id"] for row in county["rows"][:2]] == ["COUNTY_06037", "COUNTY_06059"]
+    assert all(row["date"].startswith("2027-03-31") for row in county["rows"][:2])
+    assert [row["date"] for row in county["rows"]] == sorted(
+        (row["date"] for row in county["rows"]), reverse=True,
+    )
+    filtered = preview(constructions, "table", "nine-constructions", {
+        "variable_ids": [RELATIVE], "start_date": "2027-01-01",
+    })
+    assert filtered["total_matching_rows"] == 3
+    assert len(filtered["preview_groups"]) == 1
+    assert filtered["measure_columns"] == [RELATIVE]
+    assert all(row["geo_id"] == "COUNTY_06037" for row in filtered["preview_groups"][0]["rows"])
+    assert not filtered["preview_groups"][0]["has_more"]
+    assert filtered["preview_groups"][0]["measure_coverage"][RELATIVE] == {
+        "nonmissing_count": 3, "applicable_count": 3,
+        "first_value_date": "2027-01-31", "last_value_date": "2027-03-31",
+    }
+    empty = preview(constructions, "table", "nine-constructions", {
+        "variable_ids": [RELATIVE], "frequencies": ["quarterly"],
+    })
+    assert empty["preview_groups"] == [] and empty["total_matching_rows"] == 0

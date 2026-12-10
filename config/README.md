@@ -55,6 +55,12 @@ does not remove source-refresh review holds or change earlier frozen selections.
 These files affect computation, not just display. Version A files are checksum-frozen;
 method changes require a documented version update and validation.
 
+The `browser_preview` section in `nine_constructions.yaml` is presentation-only:
+it declares the per-group sample limit, latest-first order, explicit missing-value
+labels, and collapsed source/audit fields. Its source projections determine which
+columns belong in each view; applicable all-null measures remain visible. It does
+not change the combined-table schema or any housing calculation.
+
 `pipeline.yaml` defines the `redfin` source group for `--source redfin`: it selects
 both county and ZIP sources. Group selection preserves each source's validation
 and refresh holds; it does not change observations or source definitions.

@@ -471,6 +471,33 @@ leave every filter at **All** and both dates blank, click **Preview data**, then
 `nine-constructions.csv` and `nine-constructions.variables.csv` together.
 The download contains all matching records, including those beyond the preview.
 
+In the local browser, **Preview by row type** separates county months, ZIP months,
+ZIP-quarter regimes, quarterly summaries, and quarterly transitions. Each view
+shows up to 20 latest matching rows, with date and place followed by measures and
+supporting fields. Its count covers every matching row in that view, not just
+the displayed sample. Select **Show source and audit fields** for filenames,
+checksums, applicability lists, and model provenance. Long names and values wrap
+inside their cells. These display controls do not filter the downloaded CSV.
+
+Measure headers show populated-value counts against applicable-row counts across
+the entire filtered view. Hover over a header to see the first and last dates with
+values. Recent missing observations therefore remain visible without implying
+that the entire historical series is empty.
+
+**Not applicable** means the measure is not defined for that row's geography or
+row type. For example, LA-relative measures do not apply to Alameda County, and
+ZIP classifications do not apply to county-month rows. **Missing** means an
+applicable field has no value; the browser does not interpolate or fill it.
+Columns absent from a native row type are omitted from its preview, while
+applicable columns with no values remain visible. The full combined CSV retains
+all selected columns and original blanks. Select **COUNTY_06037** in **Place**
+and **monthly** in **Frequency** to inspect LA-relative measures.
+
+Regime transition shares can legitimately remain missing when currently
+classified ZIPs lack previous-quarter classifications. Check
+`transition_denominator_status` and the explicitly conditional
+`*_of_comparable` diagnostics; do not interpret a missing share as zero.
+
 For example, to compare two measures in the same LA County monthly download:
 
 1. Select **county** in **Geography type**, **COUNTY_06037** in **Place**, and

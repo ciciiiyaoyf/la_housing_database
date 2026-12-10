@@ -31,6 +31,11 @@ Describes the data and preserves the evidence needed to interpret or reproduce i
 Some files are generated inventories; others are required model parameters or
 provenance records. Do not treat this folder as disposable progress reports.
 
+`data_browser_preview_dictionary.csv` defines the local browser's presentation
+response, group counts, sampling, and null labels. These fields describe the
+display of live DuckDB rows; they are not added economic observations. Existing
+measure definitions and transformation audits remain authoritative for the data.
+
 | Start with | Question answered |
 |---|---|
 | [data_dictionary.csv](data_dictionary.csv) | What does each variable mean? |

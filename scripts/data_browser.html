@@ -8,7 +8,7 @@
     :root { color-scheme: light; --ink:#172d35; --muted:#596d74; --line:#d6e1e3; --accent:#176957; --paper:#fff; --wash:#f3f7f7; }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--wash); color:var(--ink); font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    main { max-width:1190px; margin:auto; padding:42px 28px 32px; }
+    main { max-width:1640px; margin:auto; padding:36px 28px 32px; }
     header { margin-bottom:26px; }
     .eyebrow { margin:0 0 8px; color:var(--accent); font-size:12px; font-weight:750; letter-spacing:.11em; }
     h1 { font-size:clamp(28px,4vw,38px); line-height:1.15; letter-spacing:-.035em; margin:0 0 12px; }
@@ -61,15 +61,28 @@
     [hidden] { display:none !important; }
     .preview-head { padding:21px 25px 17px; border-bottom:1px solid var(--line); }
     .preview-head .hint { margin-top:5px; }
+    .preview-tools { padding:16px 25px; border-bottom:1px solid var(--line); }
+    .preview-groups { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; }
+    .preview-groups button { text-align:left; font-size:13px; padding:8px 12px; }
+    .preview-groups button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; }
+    .preview-settings { display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; }
+    .preview-settings label { display:flex; align-items:center; gap:8px; font-size:13px; }
+    .preview-settings input { width:17px; min-height:17px; height:17px; margin:0; accent-color:var(--accent); }
+    .preview-legend { margin-top:10px; font-size:13px; color:var(--muted); }
+    .preview-legend strong { color:var(--ink); }
     .empty { padding:43px 25px; text-align:center; color:var(--muted); }
     .empty strong { color:var(--ink); display:block; font-size:16px; margin-bottom:5px; }
-    .table-wrap { overflow:auto; max-height:460px; border-radius:0 0 12px 12px; }
-    table { border-collapse:separate; border-spacing:0; width:100%; font-size:12px; }
-    th,td { text-align:left; vertical-align:top; padding:10px 13px; border-bottom:1px solid #e6edee; max-width:380px; min-width:95px; }
-    th { position:sticky; top:0; background:#edf4f3; font-weight:650; white-space:nowrap; z-index:1; }
-    td { white-space:nowrap; }
+    .table-wrap { overflow:auto; max-height:520px; scrollbar-gutter:stable; }
+    table { border-collapse:separate; border-spacing:0; table-layout:fixed; min-width:100%; font-size:12px; }
+    th,td { text-align:left; vertical-align:top; padding:11px 14px; border-bottom:1px solid #e6edee; border-right:1px solid #e6edee; width:220px; overflow-wrap:anywhere; white-space:normal; }
+    th { position:sticky; top:0; background:#edf4f3; font-weight:650; z-index:1; }
+    th:first-child,td:first-child { position:sticky; left:0; background:white; border-right:2px solid var(--line); }
+    th:first-child { background:#edf4f3; z-index:2; }
+    .column-coverage { display:block; margin-top:7px; font-size:11px; font-weight:400; color:var(--muted); }
+    .cell-value { display:block; max-height:96px; overflow:auto; }
     tr:nth-child(even) td { background:#fafcfc; }
-    td.missing { color:#8b9da3; }
+    td.missing { color:#85501c; }
+    td.not-applicable { color:var(--muted); background:#f4f6f6; font-style:italic; }
     #notes { margin:15px 25px 20px; padding-left:18px; color:var(--muted); font-size:13px; }
     #notes:empty { display:none; }
     footer { margin-top:21px; color:var(--muted); font-size:12px; }
@@ -137,8 +150,20 @@
     <div id="error" role="alert" hidden></div>
   </form>
 
-  <section class="card" aria-labelledby="preview-heading">
+  <section id="preview-results" class="card" aria-labelledby="preview-heading" tabindex="-1">
     <div class="preview-head"><h2 id="preview-heading">Data preview</h2><p id="preview-caption" class="hint">See the first 20 matching rows before downloading.</p></div>
+    <div id="preview-tools" class="preview-tools" hidden>
+      <div id="preview-group-controls" hidden>
+        <strong>Preview by row type</strong>
+        <p class="hint">Each view shows its latest matching rows and relevant columns. Download CSV includes all row types matching the filters above.</p>
+        <div id="preview-groups" class="preview-groups" role="group" aria-label="Preview row type"></div>
+      </div>
+      <div class="preview-settings">
+        <label><input type="checkbox" id="show-provenance">Show source and audit fields</label>
+        <span class="hint">Scroll horizontally for more columns. Long source fields scroll within their cells.</span>
+      </div>
+      <p id="preview-legend" class="preview-legend"><strong>Missing</strong> = no recorded value. <span id="applicability-legend" hidden><strong>Not applicable</strong> = this measure is not defined for this row’s geography or row type.</span> Blank source values stay blank in the CSV.</p>
+    </div>
     <div id="empty" class="empty"><strong>Your preview will appear here</strong>Choose your filters and select “Preview data.”</div>
     <div id="table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Data preview table, scroll to see all columns" hidden><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
     <ul id="notes"></ul>
@@ -153,6 +178,7 @@
   const defaultLabels = new Map(filterSelects.map(select => [select.id, select.options[0].text]));
   let datasets = [], pending = false, optionRevision = 0, previewRevision = 0;
   let variableOptions = [], selectedVariables = new Set(), allVariables = true;
+  let previewData = null, previewGroup = 0;
 
   function selectedDataset() { return datasets[Number(byId("dataset").value)]; }
   function parameters() {
@@ -184,6 +210,8 @@
     byId("dataset").disabled = busy || !datasets.length;
     filterSelects.forEach(select => select.disabled = busy || !datasets.length);
     document.querySelectorAll("#variable-picker input").forEach(input => input.disabled = busy || !datasets.length);
+    document.querySelectorAll("#preview-groups button").forEach(button => button.disabled = busy);
+    byId("show-provenance").disabled = busy;
     byId("start_date").disabled = busy || !datasets.length;
     byId("end_date").disabled = busy || !datasets.length;
     if (message) status(message, busy);
@@ -262,6 +290,8 @@
   }
   function invalidatePreview() {
     previewRevision++;
+    previewData = null; previewGroup = 0;
+    byId("preview-tools").hidden = true;
     byId("table-wrap").hidden = true;
     byId("empty").hidden = false;
     byId("empty").replaceChildren();
@@ -316,23 +346,52 @@
     } catch (error) { if (revision === optionRevision) showError(error); }
     finally { if (revision === optionRevision) setBusy(false); }
   }
-  function renderPreview(data) {
-    const rows = data.rows || [], columns = data.columns || [];
+  function renderPreviewTable() {
+    const data = previewData;
+    if (!data) return;
+    const group = data.preview_groups?.[previewGroup];
+    const rows = group?.rows || data.rows || [];
+    const sourceColumns = group?.columns || data.columns || [];
+    const provenance = new Set(data.provenance_columns || sourceColumns.filter(column => /^(source_|applicable_variable_ids$)|checksum|retrieved_at|source_vintage|source_filename|fingerprint|model_version/.test(column)));
+    const columns = sourceColumns.filter(column => byId("show-provenance").checked || !provenance.has(column));
+    const measures = new Set(data.measure_columns || []);
     byId("table-head").replaceChildren(); byId("table-body").replaceChildren();
+    byId("table-head").parentElement.style.width = `${columns.length * 220}px`;
     const headings = document.createElement("tr");
-    columns.forEach(column => { const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = column; headings.append(cell); });
+    columns.forEach(column => {
+      const cell = document.createElement("th"); cell.scope = "col"; cell.dataset.column = column; cell.textContent = column; cell.title = column;
+      const coverage = group?.measure_coverage?.[column];
+      if (coverage) {
+        const hint = document.createElement("span"); hint.className = "column-coverage";
+        hint.textContent = `${Number(coverage.nonmissing_count).toLocaleString()} values / ${Number(coverage.applicable_count).toLocaleString()} applicable rows`;
+        hint.title = coverage.nonmissing_count ? `All matching rows in this view. Values from ${coverage.first_value_date} through ${coverage.last_value_date}.` : "No recorded values in the applicable rows matching these filters.";
+        cell.title = `${column}. ${hint.textContent}. ${hint.title}`;
+        cell.append(hint);
+      }
+      headings.append(cell);
+    });
     byId("table-head").append(headings);
     for (const row of rows.slice(0, 20)) {
       const record = document.createElement("tr");
       columns.forEach(column => {
         const cell = document.createElement("td"), value = row[column];
         if (value === null || value === undefined) {
-          cell.textContent = "—"; cell.className = "missing";
-          cell.title = selectedDataset().dataset === "nine-constructions"
-            ? "Not applicable or missing; see applicable_variable_ids and variable definitions."
-            : "Missing value";
+          const applicable = new Set(String(row.applicable_variable_ids || "").split("|"));
+          const notApplicable = measures.has(column) && typeof row.applicable_variable_ids === "string" && !applicable.has(column);
+          cell.textContent = notApplicable ? "Not applicable" : "Missing";
+          cell.className = notApplicable ? "not-applicable" : "missing";
+          cell.title = notApplicable ? "This measure is not defined for this row’s geography or row type." : "This field applies here, but its source value is missing. No value has been filled.";
         }
-        else cell.textContent = typeof value === "object" ? JSON.stringify(value) : String(value);
+        else {
+          const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+          cell.title = text;
+          cell.textContent = /^(date|quarter_end|previous_quarter_end)$/.test(column) && /^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?$/.test(text) ? text.slice(0,10) : text;
+          if (provenance.has(column) && text.length > 100) {
+            const content = document.createElement("span"); content.className = "cell-value";
+            content.tabIndex = 0; content.textContent = text; content.title = text;
+            cell.replaceChildren(content);
+          }
+        }
         record.append(cell);
       });
       byId("table-body").append(record);
@@ -343,20 +402,47 @@
       byId("empty").replaceChildren(title, document.createTextNode("Try a wider date range or leave more filters on “All.”"));
     }
     const count = Number(data.metadata_count || 0);
-    byId("preview-caption").textContent = `${Math.min(rows.length,20)} preview row${rows.length === 1 ? "" : "s"} · ${count} variable definition${count === 1 ? "" : "s"}${data.has_more ? " · Download CSV for all matching rows." : ""}`;
+    byId("preview-caption").textContent = group
+      ? `${group.label} · Latest ${rows.length} of ${Number(group.row_count).toLocaleString()} matching rows · ${columns.length} visible columns · ${Number(data.total_matching_rows).toLocaleString()} rows across all views in CSV`
+      : `${Math.min(rows.length,20)} preview row${rows.length === 1 ? "" : "s"} · ${count} variable definition${count === 1 ? "" : "s"}${data.has_more ? " · Download CSV for all matching rows." : ""}`;
+    document.querySelectorAll("#preview-groups button").forEach((button, index) => button.setAttribute("aria-pressed", String(index === previewGroup)));
+    byId("preview-tools").hidden = rows.length === 0;
+  }
+  function renderPreview(data) {
+    previewData = data; previewGroup = 0;
+    const groups = data.preview_groups || [];
+    byId("preview-groups").replaceChildren();
+    groups.forEach((group, index) => {
+      const button = document.createElement("button"); button.type = "button";
+      button.textContent = `${group.label} (${Number(group.row_count).toLocaleString()})`;
+      button.addEventListener("click", () => {
+        previewGroup = index; renderPreviewTable();
+        byId("table-wrap").scrollLeft = 0; byId("table-wrap").scrollTop = 0;
+      });
+      byId("preview-groups").append(button);
+    });
+    byId("preview-group-controls").hidden = groups.length === 0;
+    byId("applicability-legend").hidden = !data.preview_groups;
+    renderPreviewTable();
+    byId("table-wrap").scrollLeft = 0; byId("table-wrap").scrollTop = 0;
     byId("notes").replaceChildren();
     (data.notes || []).forEach(note => { const item = document.createElement("li"); item.textContent = note; byId("notes").append(item); });
-    status(rows.length ? "Preview ready. Your CSV will use the same filters." : "No matching data. You can adjust the filters above.");
+    status(data.rows?.length ? "Preview ready. Your CSV will use the same filters." : "No matching data. You can adjust the filters above.");
   }
   async function preview(event) {
     event.preventDefault(); if (pending) return;
     clearError();
     try {
       const params = parameters(), revision = ++previewRevision;
+      byId("preview-tools").hidden = true; byId("table-wrap").hidden = true;
+      byId("empty").hidden = false; byId("empty").textContent = "Loading matching rows…";
+      byId("preview-caption").textContent = "Loading your preview…";
+      byId("preview-results").scrollIntoView({block:"start"});
+      byId("preview-results").focus({preventScroll:true});
       setBusy(true, "Loading your preview…");
       const data = await (await getResponse(`/api/preview?${params}`)).json();
       if (revision === previewRevision) renderPreview(data);
-    } catch (error) { showError(error); }
+    } catch (error) { byId("empty").textContent = "Preview could not load. Check the message above and try again."; showError(error); }
     finally { setBusy(false); }
   }
   async function download(definitions=false) {
@@ -384,6 +470,7 @@
   byId("reset").addEventListener("click", resetFilters);
   byId("download").addEventListener("click", () => download());
   byId("definitions").addEventListener("click", () => download(true));
+  byId("show-provenance").addEventListener("change", renderPreviewTable);
   byId("variable-search").addEventListener("input", renderVariableOptions);
   byId("variable-search").addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
   byId("all-variables").addEventListener("change", event => {
@@ -405,7 +492,7 @@
       datasets = result.datasets || [];
       byId("dataset").replaceChildren();
       datasets.forEach((dataset,index) => byId("dataset").add(new Option(dataset.label, String(index))));
-      if (!datasets.length) { byId("dataset").add(new Option("No datasets available", "")); status("No datasets are available yet. Build the database or provide a compatible snapshot, then reopen this browser."); setBusy(false); return; }
+      if (!datasets.length) { byId("dataset").add(new Option("No datasets available", "")); status("No datasets are available yet. Provision the working project and database, then build or refresh locally and reopen this browser."); setBusy(false); return; }
       const countyMonthly = datasets.findIndex(dataset => dataset.kind === "table" && dataset.dataset === "county-monthly");
       const requested = new URLSearchParams(window.location.search).get("dataset");
       const requestedIndex = datasets.findIndex(dataset => dataset.dataset === requested);

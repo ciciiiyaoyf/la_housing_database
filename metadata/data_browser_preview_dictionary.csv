@@ -1,0 +1,18 @@
+field,scope,definition
+preview_groups,preview response,Native row-type views from the filtered live DuckDB query; only matching row types are returned.
+row_type,preview group,Original row type identifying one configured native source projection.
+label,preview group,Human-readable row-type name used by the view selector.
+row_count,preview group,Count of all filtered rows belonging to this row type including rows with missing measures.
+columns,preview group,Selected columns applicable to the native source schema; date and geography precede measures and context; all-null applicable fields remain.
+rows,preview group,Up to the configured limit of original filtered rows ordered by date descending and deterministic geography/regime/source keys; no fill or aggregation.
+has_more,preview group,True when row_count exceeds the number of sampled rows.
+total_matching_rows,preview response,Sum of row_count over every matching preview group; CSV includes these rows using the same query filters.
+measure_columns,preview response,Selected measure column names used with each row's applicable_variable_ids to interpret nulls.
+provenance_columns,preview response,Source and audit columns collapsed by default in the display but retained in responses and CSV exports.
+measure_coverage,preview group,Per-measure coverage computed from all filtered rows of this native row type rather than its displayed sample.
+nonmissing_count,measure coverage,Count of matching rows with a recorded value in this measure.
+applicable_count,measure coverage,Count of matching rows whose applicable_variable_ids contains this measure; includes missing values.
+first_value_date,measure coverage,First actual matching date with a recorded value; null if no values exist.
+last_value_date,measure coverage,Last actual matching date with a recorded value; null if no values exist.
+Missing,display label,An applicable field has no recorded value; the source null remains unchanged in downloads.
+Not applicable,display label,A null measure is not listed in the row's applicable_variable_ids; it is undefined for that row type or geography.

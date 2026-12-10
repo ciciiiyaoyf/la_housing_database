@@ -161,6 +161,13 @@ Windows OCR helper are optional diagnostic tools, not active database outputs.
 
 ## Static viewer delivery
 
+The local `reporting/data_browser.py` preview groups the nine-construction product
+by its configured native row types and samples the latest rows of each group.
+Column inclusion follows the source schema, not nonmissing counts. The read-only
+response carries row counts, measure applicability, and source-field visibility
+metadata; query/export filters and stored values are unchanged. The response
+fields are defined in [the preview dictionary](../metadata/data_browser_preview_dictionary.csv).
+
 `run_static_browser.py` invokes [reporting/static_browser.py](reporting/static_browser.py)
 for the public viewer: the 23 local-catalog datasets (general observations,
 finance A/B/C, housing/control panels, regimes, scenarios, and nine constructions)
