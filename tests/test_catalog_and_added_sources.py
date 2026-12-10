@@ -308,7 +308,9 @@ def test_new_panel_parquet_csv_and_duckdb_row_counts_agree():
                 pd.read_parquet(ROOT / "data" / "final" / f"{stem}.parquet")
             )
             csv_rows = len(
-                pd.read_csv(ROOT / "output" / "exports" / f"{stem}.csv")
+                # These are the maintained filenames from export_outputs;
+                # unprefixed historical exports are not refreshed by that API.
+                pd.read_csv(ROOT / "output" / "exports" / f"la_{stem}.csv")
             )
             database_rows = connection.execute(
                 f"SELECT count(*) FROM analytics.{stem}"

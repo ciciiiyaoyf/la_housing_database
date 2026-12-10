@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from src.cleaning.irs_migration import (
     IRS_ENHANCED_MATCHING_BREAK_FLAG,
@@ -100,3 +101,56 @@ def test_irs_2022_2023_method_break_is_flagged_without_changing_values(tmp_path)
     }
     assert not changed["is_imputed"].any()
     assert not changed["is_interpolated"].any()
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "latin1"])
+def test_irs_provider_encodings_preserve_inflow_outflow_and_raw_bytes(tmp_path, encoding):
+    archives = []
+    original_bytes = {}
+    for direction, amount in (("inflow", 120), ("outflow", 100)):
+        # The real inflow and outflow files place different FIPS headers first,
+        # so a BOM must not corrupt either destination or origin selection.
+        if direction == "inflow":
+            coordinates = {"y2_statefips": "06", "y2_countyfips": "037",
+                           "y1_statefips": "96", "y1_countyfips": "000"}
+        else:
+            coordinates = {"y1_statefips": "06", "y1_countyfips": "037",
+                           "y2_statefips": "96", "y2_countyfips": "000"}
+        path = tmp_path / f"{direction}.csv"
+        pd.DataFrame([{**coordinates, "county_name": "Peña County",
+                       "n1": amount, "n2": amount * 2, "agi": amount * 3}]).to_csv(
+            path, index=False, encoding=encoding
+        )
+        original_bytes[path] = path.read_bytes()
+        archives.append((path, _record(path, "2023-2024", direction)))
+
+    result = clean_irs_soi_county_migration(
+        archives, "irs_soi_county_migration", tmp_path / "clean.parquet",
+        tmp_path / "coverage.csv",
+    )
+    values = result.set_index("variable_id")["value"].to_dict()
+    assert len(result) == 9
+    assert values["irs_soi_in_migration_returns"] == 120
+    assert values["irs_soi_out_migration_returns"] == 100
+    assert values["irs_soi_net_migration_returns"] == 20
+    assert values["irs_soi_net_migration_exemptions"] == 40
+    assert values["irs_soi_net_migration_agi"] == 60
+    assert set(result["geo_id"]) == {"COUNTY_06037"}
+    assert set(result["county_fips"]) == {"06037"}
+    assert set(result["observation_date"]) == {pd.Timestamp("2024-12-31")}
+    assert set(result["transformation_id"]) == {"irs_soi_county_migration_net_v2"}
+    for path, content in original_bytes.items():
+        assert path.read_bytes() == content
+
+
+def test_irs_bom_does_not_hide_a_missing_required_column(tmp_path):
+    path = tmp_path / "missing_exemptions.csv"
+    pd.DataFrame([{"y2_statefips": "06", "y2_countyfips": "037",
+                   "y1_statefips": "96", "y1_countyfips": "000",
+                   "n1": 120, "agi": 360}]).to_csv(path, index=False, encoding="utf-8-sig")
+    with pytest.raises(ValueError, match=r"schema change.*\['n2'\]"):
+        clean_irs_soi_county_migration(
+            [(path, _record(path, "2023-2024", "inflow"))],
+            "irs_soi_county_migration", tmp_path / "clean.parquet",
+            tmp_path / "coverage.csv",
+        )

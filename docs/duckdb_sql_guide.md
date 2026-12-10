@@ -12,8 +12,14 @@ directly to Python for modeling. A CSV download is not required.
 For a visual SQL editor, see the [graphical interface](#10-view-tables-in-duckdbs-graphical-interface).
 
 Complete [README steps 1–3](../README.md#1-install-the-tools-and-clone-the-project)
-first. They explain installation and obtaining a compatible, permitted
-`database/housing.duckdb` file. A GitHub clone contains no housing observations.
+first. They explain cloning the full project, installing its tools, obtaining
+the permitted working data and provenance, and validating the local
+`database/housing.duckdb` file. If that file needs to be built, follow step 3's
+rebuild instructions. Git includes the code, configuration, and
+tracked metadata; it does not include the source archives or built observations.
+Keep the raw archives and frozen finance inputs required by
+[the build guide](database_build_and_refresh.md#what-a-rebuild-requires).
+Missing inputs cannot be recreated by a query or by opening DuckDB.
 For the alternative spreadsheet workflow, use
 [CSV downloads](query_and_export_commands.md#browser-downloads).
 
@@ -42,7 +48,7 @@ Test-Path -LiteralPath '.\database\housing.duckdb'
 Continue only if this prints `True`. In the same **PowerShell** window, start DuckDB:
 
 ```powershell
-.\.venv\Scripts\duckdb.exe -readonly .\database\housing.duckdb
+.\.venv\Scripts\duckdb.exe .\database\housing.duckdb
 ```
 
 If the executable is missing, rerun the README package-install command:
@@ -60,7 +66,7 @@ On macOS/Linux, open Terminal, enter the project folder as described in the
 [README](../README.md#macos-and-linux), and use:
 
 ```bash
-.venv/bin/duckdb -readonly database/housing.duckdb
+test -f database/housing.duckdb && .venv/bin/duckdb database/housing.duckdb
 ```
 
 Once DuckDB opens, the window displays a **`D` prompt**. Keep it open and use the
@@ -74,9 +80,13 @@ Lines can wrap on screen without changing the query.
 | `D` | SQL statements ending in `;`, or DuckDB dot commands described below. |
 | A continuation prompt after unfinished SQL | Finish the statement with `;`, or press Ctrl+C and paste the complete statement again. |
 
-The `-readonly` connection protects the supplied database from changes and fails
-if the file does not exist. It is appropriate for exploration and model-input
-queries. Close database readers before rebuilding the database.
+This opens the actual local database in writable mode. SQL changes made in this
+session persist in `database/housing.duckdb`; the queries below only read data.
+Check the file first because DuckDB creates an empty database when a supplied
+path does not exist. For an optional read-only session, add `-readonly` before
+the database path. Close DuckDB with `.quit`, stop the Data Browser with Ctrl+C,
+and close other database connections before building or refreshing. Record source
+or method changes in project code and metadata so they survive a rebuild.
 
 At **`D`**, run:
 
@@ -133,9 +143,9 @@ A *schema* groups related tables. A name such as
 | `metadata` | Variable definitions, geography, and finance lineage. |
 | `quality` | Recorded checks on a particular build. |
 | `clean` | Source-specific normalized observations. Inspect their source contracts before combining them. |
-| `raw` | Manifest/provenance records; archived provider files themselves remain outside DuckDB. |
+| `raw` | Manifest/provenance records and selected source-native supplemental data; archived provider files themselves remain outside DuckDB. |
 
-Useful starting products, when present in your snapshot:
+Useful starting products, when present in your local database:
 
 | SQL table/view | Shape and purpose |
 |---|---|
@@ -151,6 +161,12 @@ Useful starting products, when present in your snapshot:
 The listing reflects your actual database. A table can exist with no rows or
 explicit missing values. Use the checks in section 7 to establish usable coverage.
 The [data inventory](data_inventory_and_limitations.md) explains other products.
+
+The supplementary HSH and HDIS tables, when built, are available through SQL:
+`raw.hsh_quarterly_flows` and `raw.ca_hdis_system_performance`. They are not yet
+in the Data Browser's dataset menu. Read their
+[source contracts](source_definitions_and_methods.md#homelessness-supplemental-sources)
+and preserve the source labels, reporting periods, and provenance when querying.
 
 For any later result that needs a complete display, enter `.mode table` at `D`
 and rerun the query, then restore `.mode duckbox` when finished. For a wide result,
@@ -502,7 +518,7 @@ On macOS/Linux, the equivalent Terminal command is:
 ```
 
 Expect a row count, date range, null counts, and the first ten rows. Exact values
-depend on your snapshot. An empty result remains empty. The helper reads the
+depend on your local database. An empty result remains empty. The helper reads the
 database and SQL relative to its own project location and refuses a missing
 database rather than creating one.
 
@@ -561,7 +577,7 @@ ORDER BY information_cutoff_date;
 ```
 
 Choose **one explicit cutoff** from those results for a reproducible extraction.
-The reviewed workspace contains cutoff `2026-08-17`; a different snapshot may
+The reviewed workspace contains cutoff `2026-08-17`; another local database may
 contain different cutoffs. The example below is a modeled mortgage-payment
 estimate, not an observed loan-payment series:
 
@@ -601,8 +617,8 @@ Before training or claiming forecast performance:
 - Keep ZIP/ZCTA/geography definitions and source-specific frequencies intact.
   Overlapping Redfin windows and ACS multi-year estimates are not independent
   monthly flows. Do not sum indices, stock levels, or interest rates across time.
-- Keep licensed source restrictions with direct SQL results. Read-only access
-  protects database contents; it does not impose the public-export filters.
+- Keep licensed source restrictions with direct SQL results. Direct SQL does not
+  impose the public-export filters, whether its connection is writable or read-only.
 
 See [finance versions](housing_finance_versions.md),
 [source methods](source_definitions_and_methods.md), and
@@ -616,10 +632,12 @@ The SQL client above works locally without a browser. DuckDB also provides a
 graphical SQL interface through its `ui` extension. This is a DuckDB table viewer
 and SQL editor, distinct from the project's CSV download page.
 
-The UI needs a writable database for its notebook storage, so do not open
-`housing.duckdb` directly with `-ui -readonly`. Instead, keep the housing database
-read-only and use a separate local notebook file, following DuckDB's
+The UI needs a writable database for its notebook storage. This graphical
+workflow uses a separate local notebook file and attaches the actual housing
+database read-only, following DuckDB's
 [documented read-only UI setup](https://duckdb.org/docs/current/core_extensions/ui).
+The terminal CLI in section 1 opens the actual database writable. Close that
+session and stop the Data Browser before starting the graphical workflow.
 
 1. At an existing DuckDB **`D` prompt**, enter `.quit` to return to PowerShell.
    Stay in the project folder.
@@ -657,7 +675,11 @@ normally `http://localhost:4213`. Keep the DuckDB terminal running.
    [UI overview](https://duckdb.org/2025/03/12/duckdb-ui) illustrates these controls.
 5. For a new session, reopen the same workspace file and attach `housing` again;
    attachments are session-specific. When finished, return to the **`D` prompt**,
-   run `CALL stop_ui_server();`, then `.quit`.
+   run `CALL stop_ui_server();`, then `.quit`, and close the old browser tab.
+   Before a database build or refresh, stop the UI and close its DuckDB session.
+   After the update succeeds, repeat steps 2–3 and use the newly opened page.
+   For the project's separate CSV browser, follow
+   [its relaunch commands](query_and_export_commands.md#after-a-database-refresh).
 
 If the web interface returns HTTP 500 and reports a TLS verification error for
 `ui.duckdb.org`, use the SQL-client route in section 1 while resolving the
@@ -670,14 +692,14 @@ UI extension according to its current documentation.
 | What happens | What to do |
 |---|---|
 | `duckdb.exe` is not found | Use project PowerShell and install `requirements.txt`; the Python `duckdb` package alone is insufficient. |
-| The database cannot be opened / does not exist | Check the working folder and exact `database/housing.duckdb` path. Keep `-readonly` so a typo cannot create an empty database. |
+| The database cannot be opened / does not exist | Check the working folder and exact `database/housing.duckdb` path. If it is absent, complete README step 3 before opening it; a writable CLI session otherwise creates an empty file. |
 | PowerShell rejects `SELECT` | Open DuckDB first; SQL belongs at `D`. |
 | DuckDB waits instead of showing results | Finish SQL with `;`, or cancel with Ctrl+C and paste the complete statement. |
-| Table or column does not exist | Run sections 2–3; check that the snapshot has the product and matches the checkout. |
+| Table or column does not exist | Run sections 2–3; check that the local build completed with the required inputs and current code. |
 | No rows | Inspect geography, date range, variable ID, and cutoff; metadata definitions alone do not prove observations exist. |
 | The table list or another result omits rows/names | At `D`, enter `.mode table` without a semicolon and rerun the query, as in section 2. Scroll up for earlier rows. Use `.mode line` for wide results and `.mode duckbox` to restore previews. A SQL `LIMIT` still restricts the result. |
 | Database is locked | Close other applications/builders using it before reopening. Stop all readers before a rebuild. |
-| Cannot create or change a table | The supplied research database is opened read-only. Keep your model results separately from it. |
+| Cannot create or change a table | Check whether you added `-readonly`, used the read-only Python helper, or opened the graphical UI's read-only attachment. The section 1 CLI command opens the actual database writable; close other connections before changing connection mode. |
 | Python cannot import `scripts` | Save and run `model_example.py` from the project root, as described in section 8. |
 
 [Project setup](../README.md) · [Data inventory](data_inventory_and_limitations.md) ·

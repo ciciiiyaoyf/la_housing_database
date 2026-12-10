@@ -37,22 +37,17 @@ output/**
 !output/README.md
 !output/exports/
 !output/exports/variable_dictionary.csv
-# The reviewed Week 1 submission is shared. Row-level source extracts stay local.
+# Only the reviewed current evidence bundle is shared. Historical reports stay
+# in ignored output/archive/ and Git history; raw panels and databases stay local.
 !output/forecasting/
-!output/forecasting/week1/
-!output/forecasting/week1/week1_memo.pdf
-!output/forecasting/week1/week1_exercises.md
-!output/forecasting/week1/week1_exercises.docx
-!output/forecasting/week1/week1_exercises.pdf
-!output/forecasting/week1/*_forecasts.svg
-!output/forecasting/week1/accuracy.csv
-!output/forecasting/week1/selections.csv
-!output/forecasting/week1/regressions.csv
-!output/forecasting/week1/forecasts.csv
-!output/forecasting/week1/inventory.csv
-!output/forecasting/week1/transformation_log.csv
+!output/forecasting/current/
+!output/forecasting/current/*.csv
+!output/forecasting/current/*.json
+!output/pdf/
+!output/pdf/BVAR_Interpolation_2026_12_10.pdf
 metadata/pipeline_run_log.csv
 metadata/raw_file_manifest.csv
 metadata/version_a_raw_file_manifest.csv
 metadata/manual_downloads.csv
 metadata/version_a_pipeline_run_log.csv
+metadata/system_refresh_run_log.csv

@@ -1,0 +1,43 @@
+{
+  "as_of": "2026-12-10",
+  "selected_cells": 90,
+  "available_cells": 90,
+  "affected_original_M3_M8_choices": 21,
+  "original_restored": 21,
+  "affected_original_current_status": {
+    "available_stable": 21
+  },
+  "interpolation_used_cells": 21,
+  "fallback_cells": 0,
+  "active_estimator_counts": {
+    "BVAR": 48,
+    "NAIVE": 33,
+    "AR3": 9
+  },
+  "active_origin_counts": {
+    "2026-10": 90
+  },
+  "current_forecast_rows": 120,
+  "march_rows": 30,
+  "native_jobs": 120,
+  "paired_postgap_cells": 12,
+  "postgap_12_month_errors": 4,
+  "postgap_12_month_cells": 4,
+  "postgap_original_beats_fallback": 4,
+  "live_canonical_cells_reconciled": 48160,
+  "prior_files_unchanged": true,
+  "canonical_data_modified": false,
+  "frozen_validation_choices_changed": false,
+  "postgap_scores_used_for_selection": false,
+  "adopted_policy": "First validation-ranked complete finite stable current candidate using the approved linear layer; otherwise fallback",
+  "native_stata_executed": false,
+  "uncertainty": "Points conditional on the filled values; imputation uncertainty not integrated",
+  "limitations": [
+    "Post-gap assessment is revised-history and not a real-time or untouched test.",
+    "All post-gap forecasts require a November 2025 or later origin; both neighboring months must be known in the modeled information set.",
+    "Twelve-month post-gap scores depend on actual target coverage: November 2026 inventory gives one error per eligible inventory cell; October-ended price/rent targets have none. Such sparse scores cannot establish reliability.",
+    "Post-gap unstable finite predictions are retained in comparisons, but current unstable models are not adopted.",
+    "Anchor scenarios diagnose sensitivity and never replace the approved linear layer.",
+    "March active county forecasts use each target's twelve-month validation policy."
+  ]
+}

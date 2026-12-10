@@ -86,10 +86,23 @@ def test_consolidated_variable_and_source_counts_are_exact() -> None:
     general_source_ids = {str(source["source_id"]) for source in general_sources}
     version_a_source_ids = set(_yaml("config/version_a_benchmark.yaml")["sources"])
 
-    assert len(general_sources) == len(general_source_ids) == 61
+    assert len(general_sources) == len(general_source_ids) == 64
     assert len(version_a_source_ids) == 9
     assert general_source_ids & version_a_source_ids == {"freddie_mac_pmms"}
-    assert len(general_source_ids | version_a_source_ids) == 69
+    assert len(general_source_ids | version_a_source_ids) == 72
+    sources = _by_id(general_sources, "source_id")
+    assert sources["hsh_county_quarterly_reports"]["key_variables"] == []
+    assert sources["hsh_county_quarterly_reports"]["destination_analytical_table"] == ""
+    pit_ids = {
+        "hud_pit_overall_homeless_annual",
+        "hud_pit_sheltered_homeless_annual",
+        "hud_pit_unsheltered_homeless_annual",
+    }
+    assert set(sources["lahsa_pit_coc_2026"]["key_variables"]) == pit_ids
+    assert set(sources["ca_hdis_system_performance"]["key_variables"]) == (
+        pit_ids - {"hud_pit_sheltered_homeless_annual"}
+    )
+    assert pit_ids <= general_variable_ids
 
 
 def test_version_a_finance_is_authoritative_and_b25106_is_legacy() -> None:

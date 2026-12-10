@@ -1,0 +1,37 @@
+{
+  "status": "completed_single_exploratory_pair",
+  "as_of": "2026-12-10",
+  "successful_fits": 4,
+  "spec_count": 2,
+  "forecast_rows": 24,
+  "scored_forecast_rows": 24,
+  "missing_actual_rows": 0,
+  "all_posteriors_stable": true,
+  "common_level_start": "2022-01",
+  "common_level_end": "2026-08",
+  "common_level_months": 56,
+  "common_debt_growth_rate_change_correlation": -0.9860251756211518,
+  "final_selection_eligible": false,
+  "true_historical_realtime_backtest": false,
+  "new_financing_search": false,
+  "latest_actual_months": {
+    "p": "2026-10",
+    "s": "2026-11"
+  },
+  "missing_actual_target_months": {
+    "p": [],
+    "s": []
+  },
+  "data_refresh": false,
+  "database_mutated": false,
+  "information_status": "Hindsight-only exploratory sensitivity; not a historical real-time backtest; excluded from final model selection",
+  "limitations": [
+    "Only July and October 2025 origins; two errors per scored cell are too few to establish forecasting superiority.",
+    "Debt is a modeled benchmark-anchored PMMS scenario, not independently observed monthly mortgage debt.",
+    "The 2024 ACS5 anchor covers 2020-2024 and is reconstructed backward from a 2026 construction cutoff.",
+    "lookahead_safe refers to the stored August 17, 2026 construction cutoff, not to the 2025 forecast origins.",
+    "Core series also use current-vintage observations; there is no origin-specific vintage reconstruction.",
+    "Strong debt-growth/rate-change dependence limits interpretation as independent debt information.",
+    "No intervals, significance tests, M6, equity comparison, latest-origin M7 production forecast, or tuning performed."
+  ]
+}

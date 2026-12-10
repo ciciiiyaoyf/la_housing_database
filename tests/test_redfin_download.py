@@ -6,7 +6,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.cleaning.redfin_zip import OFFICIAL_COLUMNS, REQUIRED_COLUMNS
+from src.cleaning.redfin_zip import (
+    OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS, REQUIRED_COLUMNS,
+    redfin_zip_schema_version,
+)
 from src.common.config import load_config
 from src.common.io import sha256_file
 from src.ingestion.redfin_download import (
@@ -26,6 +29,7 @@ def _payload(path: Path, *, columns=REQUIRED_COLUMNS, **changes) -> bytes:
         "PERIOD BEGIN": "2026-06-01", "PERIOD END": "2026-08-31",
         "REGION ID": "123", "REGION TYPE": "Zip", "REGION NAME": "00501",
         "METRO": "Test Metro",
+        "IS SEASONALLY ADJUSTED": "false",
     })
     row.update(changes)
     pd.DataFrame([row], columns=columns).to_csv(path, index=False)
@@ -53,13 +57,14 @@ def project(tmp_path):
     return config, source
 
 
-def test_national_payload_and_index_archived_unchanged(project):
+@pytest.mark.parametrize("columns", [OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
+def test_national_payload_and_index_archived_unchanged(project, columns):
     config, source = project
     received, payloads = [], []
 
     def download(path, start, end, timeout):
         received.append((start, end, timeout))
-        payloads.append(_payload(path, columns=OFFICIAL_COLUMNS))
+        payloads.append(_payload(path, columns=columns))
         return _details()
 
     record = download_redfin_zip(config, source, downloader=download)
@@ -72,7 +77,9 @@ def test_national_payload_and_index_archived_unchanged(project):
     assert record["provider_last_updated"] == record["data_vintage"] == "2026-09-03"
     assert record["original_filename"] == "all_zips.csv"
     assert record["retrieval_method"] == RETRIEVAL_METHOD
-    assert record["source_schema_version"] == "official_all_metrics_v3"
+    assert record["source_schema_version"] == redfin_zip_schema_version(columns)
+    if columns == OFFICIAL_SEASONAL_COLUMNS:
+        assert record["source_is_seasonally_adjusted"] == "false"
     assert record["selected_end_date"] == "2026-08-31"
     assert received == [("2019-01-01", None, 900)]
     again = download_redfin_zip(config, source, downloader=download)
@@ -259,16 +266,42 @@ def test_filename_collision_never_replaces_an_archive(project, monkeypatch):
     assert pd.read_csv(config.root / "metadata/raw_file_manifest.csv").shape[0] == 1
 
 
+@pytest.mark.parametrize("columns", [OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
 @pytest.mark.parametrize("value", ["unparseable", "NaN", "inf", "-inf"])
-def test_malformed_numeric_observations_are_not_silently_missing(tmp_path, value):
+def test_malformed_numeric_observations_are_not_silently_missing(tmp_path, value, columns):
     path = tmp_path / "malformed.csv"
-    _payload(path, columns=OFFICIAL_COLUMNS, **{"HOMES SOLD": value})
+    _payload(path, columns=columns, **{"HOMES SOLD": value})
     with pytest.raises(ValueError, match="invalid_numeric_rows=1"):
         validate_zip_download(path)
 
 
+@pytest.mark.parametrize("columns", [OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
 @pytest.mark.parametrize("value", ["NA", "", "   "])
-def test_provider_missing_numeric_observations_are_allowed(tmp_path, value):
+def test_provider_missing_numeric_observations_are_allowed(tmp_path, value, columns):
     path = tmp_path / "missing.csv"
-    _payload(path, columns=OFFICIAL_COLUMNS, **{"HOMES SOLD": value})
+    _payload(path, columns=columns, **{"HOMES SOLD": value})
     assert validate_zip_download(path)["response_observation_count"] == 1
+
+
+@pytest.mark.parametrize("flag", ["true", "", "NA", "0", "False", "unknown"])
+def test_seasonal_flag_requires_explicit_false_on_every_row(project, flag):
+    config, source = project
+
+    def download(path, *args):
+        _payload(path, columns=OFFICIAL_SEASONAL_COLUMNS)
+        frame = pd.read_csv(path, dtype=str)
+        bad_row = frame.assign(**{"REGION NAME": "90001", "IS SEASONALLY ADJUSTED": flag})
+        pd.concat([frame, bad_row], ignore_index=True).to_csv(path, index=False)
+        return _details()
+
+    with pytest.raises(ValueError, match="non_nsa_rows=1"):
+        download_redfin_zip(config, source, downloader=download)
+    assert not (config.root / "metadata/raw_file_manifest.csv").exists()
+    assert list((config.root / "data/raw/redfin").iterdir()) == []
+
+
+def test_v4_raw_only_metrics_remain_subject_to_numeric_validation(tmp_path):
+    path = tmp_path / "download.csv"
+    _payload(path, columns=OFFICIAL_SEASONAL_COLUMNS, **{"OFF MARKET IN TWO WEEKS": "bad"})
+    with pytest.raises(ValueError, match="invalid_numeric_rows=1"):
+        validate_zip_download(path)

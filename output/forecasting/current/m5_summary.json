@@ -1,0 +1,16 @@
+{
+  "status": "refitted_existing_specifications_from_live_DuckDB",
+  "as_of": "2026-12-10",
+  "current_origin": "2026-10",
+  "estimation_inputs_reconciled": true,
+  "new_10pct_or_3_5pct_run": false,
+  "m6_estimated": false,
+  "selected_for_deployment": false,
+  "source_checksums": {
+    "forecasts.csv": "7d71f1735869f892f1f9d9757e78504a5cec99d6721240e1e127497d3b54f0a6",
+    "metrics.csv": "b8baee893171e8de020fae229ff07b03042e47c56cb486d65cb09d85147a0a55",
+    "model_panel.csv": "61ce17517d11c893b26eee1dd4011f61f270d8fb7fc5d9a55236d899310596a2",
+    "resolved_config.json": "4cf550f72cf526bfd6be14e78d6c8787263e9e59bcb18f2c0b9bd3aa5f281828"
+  },
+  "interpretation": "The existing M5 design has been refitted; judge it by matched errors and stability. This comparison is not a deployment selection or an untouched future test."
+}

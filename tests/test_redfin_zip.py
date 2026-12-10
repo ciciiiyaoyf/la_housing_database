@@ -13,6 +13,7 @@ from src.cleaning.redfin_zip import (
     REQUIRED_COLUMNS,
     SUCCESSOR_COLUMNS,
     OFFICIAL_COLUMNS,
+    OFFICIAL_SEASONAL_COLUMNS,
     DOM_DAYS_COLUMN,
     DOM_DAYS_VARIABLE,
     clean_redfin_zip_key_metrics,
@@ -31,6 +32,7 @@ def _row(postal_zip: str, begin: str, end: str) -> dict:
         "REGION TYPE": "Zip",
         "REGION NAME": postal_zip,
         "METRO": "Los Angeles, CA metro area",
+        "IS SEASONALLY ADJUSTED": "false",
         "HOMES SOLD": 10,
         "HOMES SOLD YOY (%)": 5.0,
         "MEDIAN SALE PRICE NSA ($)": 500_000,
@@ -117,6 +119,7 @@ def test_redfin_zip_schema_change_fails_clearly():
         (REQUIRED_COLUMNS, "legacy_key_metrics_v1"),
         (SUCCESSOR_COLUMNS, "key_metrics_days_yoy_v2"),
         (OFFICIAL_COLUMNS, "official_all_metrics_v3"),
+        (OFFICIAL_SEASONAL_COLUMNS, "official_all_metrics_nsa_v4"),
     ],
 )
 def test_exact_versioned_contracts(columns, version):
@@ -127,7 +130,7 @@ def test_exact_versioned_contracts(columns, version):
         redfin_zip_schema_version((*columns, "UNREVIEWED METRIC"))
 
 
-@pytest.mark.parametrize("columns", [SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS])
+@pytest.mark.parametrize("columns", [SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
 def test_successor_units_selection_raw_only_and_cache_version(tmp_path, columns):
     raw = tmp_path / "official.csv"
     records = []
@@ -186,6 +189,13 @@ def test_successor_units_selection_raw_only_and_cache_version(tmp_path, columns)
     metadata = json.loads(output.with_suffix(".metadata.json").read_text())
     assert "MEDIAN NEW LISTING PRICE PER SQ.FT. ($)" in metadata["raw_only_metric_fields"]
     assert metadata["source_schema_version"] == redfin_zip_schema_version(columns)
+    assert "METRO" not in metadata["raw_only_metric_fields"]
+    assert "IS SEASONALLY ADJUSTED" not in metadata["raw_only_metric_fields"]
+    if columns == OFFICIAL_SEASONAL_COLUMNS:
+        assert metadata["source_is_seasonally_adjusted"] == "false"
+        assert "MONTHS OF SUPPLY MOM (MONTHS)" in metadata["raw_only_metric_fields"]
+        assert "OFF MARKET IN TWO WEEKS YOY (%)" in metadata["raw_only_metric_fields"]
+        assert "months_of_supply" not in wide
     audit = pd.read_csv(coverage / "redfin_zip_source_audit.csv")
     assert audit["total_rows"].iloc[0] == 4  # Entire national raw file was audited.
     assert raw.read_bytes() == original_bytes
@@ -216,11 +226,11 @@ def test_successor_units_selection_raw_only_and_cache_version(tmp_path, columns)
         clean()
 
 
-@pytest.mark.parametrize("columns", [REQUIRED_COLUMNS, SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS])
+@pytest.mark.parametrize("columns", [REQUIRED_COLUMNS, SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
 def test_manual_import_accepts_versioned_contracts_and_preserves_archives(tmp_path, columns):
     config = replace(load_config(), root=tmp_path)
     source = next(item for item in config.sources if item.source_id == "redfin_zip_monthly")
-    assert source.expected_columns == OFFICIAL_COLUMNS
+    assert source.expected_columns == OFFICIAL_SEASONAL_COLUMNS
     csv = tmp_path / "official_export.csv"
     payload = dict.fromkeys(columns, 0)
     payload.update(_row("09001", "2019-01-01", "2019-03-31"))
@@ -259,7 +269,7 @@ def test_manual_import_accepts_versioned_contracts_and_preserves_archives(tmp_pa
     assert manifest.read_bytes() == manifest_before
 
 
-@pytest.mark.parametrize("columns", [SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS])
+@pytest.mark.parametrize("columns", [SUCCESSOR_COLUMNS, OFFICIAL_COLUMNS, OFFICIAL_SEASONAL_COLUMNS])
 def test_provider_na_is_missing_in_audit_and_observations(tmp_path, columns):
     row = dict.fromkeys(columns, "NA")
     row.update(_row("90001", "2019-01-01", "2019-03-31"))
@@ -294,6 +304,31 @@ def test_provider_na_is_missing_in_audit_and_observations(tmp_path, columns):
     }
     assert observations.loc[observations.variable_id.isin(missing_ids), "value"].isna().all()
     assert raw.read_bytes() == original
+
+
+@pytest.mark.parametrize("flag", ["true", "", "NA", "0", "False", "unknown"])
+def test_cleaner_rejects_non_nsa_rows_even_outside_la_selection(tmp_path, flag):
+    raw = tmp_path / "official.csv"
+    rows = []
+    for postal_zip in ("90001", "93001"):
+        row = dict.fromkeys(OFFICIAL_SEASONAL_COLUMNS, "NA")
+        row.update(_row(postal_zip, "2019-01-01", "2019-03-31"))
+        rows.append(row)
+    rows[1]["IS SEASONALLY ADJUSTED"] = flag
+    pd.DataFrame(rows, columns=OFFICIAL_SEASONAL_COLUMNS).to_csv(raw, index=False)
+    geography = tmp_path / "geography.parquet"
+    pd.DataFrame({"postal_zip": ["90001"], "county_fips": ["06037"]}).to_parquet(geography)
+    record = {
+        "data_vintage": "2026-06-03", "retrieved_at": "2026-12-09T00:00:00+00:00",
+        "source_filename": raw.name, "checksum_sha256": "fixture-only-checksum",
+    }
+    with pytest.raises(ValueError, match="non_nsa_rows=1"):
+        clean_redfin_zip_key_metrics(
+            raw, record, geography, tmp_path / "clean.parquet",
+            tmp_path / "observations.parquet", tmp_path / "coverage",
+        )
+    assert not (tmp_path / "clean.parquet").exists()
+    assert not (tmp_path / "observations.parquet").exists()
 
 
 def _panel_qa_fixture():

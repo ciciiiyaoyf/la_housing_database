@@ -71,12 +71,52 @@ OFFICIAL_COLUMNS = (
     "PERCENT OFF MARKET IN TWO WEEKS MOM (PPTS)",
     "PERCENT OFF MARKET IN TWO WEEKS YOY (PPTS)",
 )
+# December 2026 official export: the seasonal flag is metadata, the two
+# months-of-supply change fields use months, and all appended metrics stay raw-only.
+OFFICIAL_SEASONAL_COLUMNS = tuple(
+    column.replace("SUPPLY MOM (%)", "SUPPLY MOM (MONTHS)").replace(
+        "SUPPLY YOY (%)", "SUPPLY YOY (MONTHS)"
+    )
+    for column in (*OFFICIAL_COLUMNS[:7], "IS SEASONALLY ADJUSTED", *OFFICIAL_COLUMNS[7:])
+) + (
+    "AVERAGE SALE TO ORIGINAL LIST RATIO (%)",
+    "AVERAGE SALE TO ORIGINAL LIST RATIO MOM (PPTS)",
+    "AVERAGE SALE TO ORIGINAL LIST RATIO YOY (PPTS)",
+    "SHARE SOLD ABOVE LIST (%)", "SHARE SOLD ABOVE LIST MOM (PPTS)",
+    "SHARE SOLD ABOVE LIST YOY (PPTS)",
+    "SHARE SOLD BELOW LIST (%)", "SHARE SOLD BELOW LIST MOM (PPTS)",
+    "SHARE SOLD BELOW LIST YOY (PPTS)",
+    "SHARE SOLD BELOW ORIGINAL LIST (%)",
+    "SHARE SOLD BELOW ORIGINAL LIST MOM (PPTS)",
+    "SHARE SOLD BELOW ORIGINAL LIST YOY (PPTS)",
+    "SHARE SOLD AT LIST (%)", "SHARE SOLD AT LIST MOM (PPTS)",
+    "SHARE SOLD AT LIST YOY (PPTS)",
+    "SHARE SOLD AT ORIGINAL LIST (%)",
+    "SHARE SOLD AT ORIGINAL LIST MOM (PPTS)",
+    "SHARE SOLD AT ORIGINAL LIST YOY (PPTS)",
+    "AGE OF INVENTORY (DAYS)", "AGE OF INVENTORY MOM (DAYS)",
+    "AGE OF INVENTORY YOY (DAYS)",
+    "INVENTORY OVER 60 DAYS", "INVENTORY OVER 60 DAYS MOM (%)",
+    "INVENTORY OVER 60 DAYS YOY (%)",
+    "PERCENT INVENTORY OVER 60 DAYS (%)",
+    "PERCENT INVENTORY OVER 60 DAYS MOM (PPTS)",
+    "PERCENT INVENTORY OVER 60 DAYS YOY (PPTS)",
+    "OFF MARKET IN ONE WEEK", "OFF MARKET IN ONE WEEK MOM (%)",
+    "OFF MARKET IN ONE WEEK YOY (%)",
+    "PERCENT OFF MARKET IN ONE WEEK (%)",
+    "PERCENT OFF MARKET IN ONE WEEK MOM (PPTS)",
+    "PERCENT OFF MARKET IN ONE WEEK YOY (PPTS)",
+    "OFF MARKET IN TWO WEEKS", "OFF MARKET IN TWO WEEKS MOM (%)",
+    "OFF MARKET IN TWO WEEKS YOY (%)",
+)
+SOURCE_METADATA_COLUMNS = frozenset((*OFFICIAL_COLUMNS[:8], "IS SEASONALLY ADJUSTED"))
 SCHEMA_COLUMNS = {
     "legacy_key_metrics_v1": LEGACY_COLUMNS,
     "key_metrics_days_yoy_v2": SUCCESSOR_COLUMNS,
     "official_all_metrics_v3": OFFICIAL_COLUMNS,
+    "official_all_metrics_nsa_v4": OFFICIAL_SEASONAL_COLUMNS,
 }
-CLEANER_VERSION = "redfin_zip_versioned_units_v2_na"
+CLEANER_VERSION = "redfin_zip_versioned_units_v3_nsa"
 DOM_DAYS_SOURCE_FIELD = "MEDIAN DAYS ON MARKET YOY (DAYS)"
 DOM_DAYS_COLUMN = "median_days_on_market_yoy_days_provider"
 DOM_DAYS_VARIABLE = "redfin_zip_median_days_on_market_yoy_days_provider_rolling_3m"
@@ -159,6 +199,18 @@ def validate_redfin_zip_schema(columns: list[str] | tuple[str, ...]) -> None:
     redfin_zip_schema_version(columns)
 
 
+def redfin_zip_metric_columns(columns: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    """Exclude named metadata rather than assuming a fixed metadata-column count."""
+    return tuple(column for column in columns if column not in SOURCE_METADATA_COLUMNS)
+
+
+def redfin_zip_non_nsa_sql(columns: list[str] | tuple[str, ...]) -> str:
+    """Require the exact explicit provider flag for the reviewed v4 contract."""
+    if "IS SEASONALLY ADJUSTED" in columns:
+        return '"IS SEASONALLY ADJUSTED" IS DISTINCT FROM \'false\''
+    return "FALSE"
+
+
 def _quoted(column: str) -> str:
     return '"' + column.replace('"', '""') + '"'
 
@@ -196,6 +248,8 @@ def _source_audit(
                    AS region_type_values,
                min(try_cast("LAST UPDATED" AS DATE)) AS min_last_updated,
                max(try_cast("LAST UPDATED" AS DATE)) AS max_last_updated,
+               count(*) FILTER (WHERE {redfin_zip_non_nsa_sql(columns)})
+                   AS non_nsa_rows,
                {null_expressions}
         FROM redfin_source
         """
@@ -418,6 +472,12 @@ def clean_redfin_zip_key_metrics(
         f"CREATE TEMP VIEW redfin_source AS SELECT * FROM {source_sql}"
     )
     audit = _source_audit(connection, coverage_dir, tuple(actual_columns))
+    if int(audit["non_nsa_rows"]) != 0:
+        connection.close()
+        raise ValueError(
+            "Redfin ZIP requires IS SEASONALLY ADJUSTED='false' on every source row: "
+            f"non_nsa_rows={audit['non_nsa_rows']}"
+        )
     if audit["frequency_values"] != "Rolling 3 Months":
         raise ValueError(
             "Unexpected Redfin ZIP frequency values: "
@@ -536,13 +596,19 @@ def clean_redfin_zip_key_metrics(
     mapped_fields = {
         field[0] for field in LEVEL_FIELDS.values()
     } | {field[0] for field in PROVIDER_YOY_FIELDS.values()} | {DOM_DAYS_SOURCE_FIELD}
-    raw_only_fields = [column for column in actual_columns[8:] if column not in mapped_fields]
+    raw_only_fields = [
+        column for column in redfin_zip_metric_columns(actual_columns)
+        if column not in mapped_fields
+    ]
     atomic_json(
         sidecar,
         {
             "checksum_sha256": str(record["checksum_sha256"]),
             "cleaner_version": CLEANER_VERSION,
             "source_schema_version": schema_version,
+            "source_is_seasonally_adjusted": (
+                "false" if "IS SEASONALLY ADJUSTED" in actual_columns else None
+            ),
             "selected_range": selected_range,
             "geography_checksum_sha256": geography_checksum,
             "raw_only_metric_fields": raw_only_fields,

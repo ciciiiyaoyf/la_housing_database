@@ -1,0 +1,86 @@
+{
+  "as_of": "2026-12-10",
+  "pytest": {
+    "passed": 1647,
+    "seconds": 343.49,
+    "exit_code": 0,
+    "log": "pytest.log"
+  },
+  "focused_followup": {
+    "passed": 38,
+    "seconds": 6.18,
+    "exit_code": 0,
+    "log": "pytest_focused_final.log",
+    "reason": "Configuration guards and custom-output regression added after full-suite collection; all four interpolation test modules rerun."
+  },
+  "pipeline_validate": {
+    "structural_errors": 0,
+    "warning_checks": 7,
+    "warnings": [
+      {
+        "check_id": "hsh_quarterly_report_selected_flow_coverage",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 10,
+        "detail": "Report groups without one or more requested flow families remain explicit; unavailable or unrecognized measures are never represented as zero."
+      },
+      {
+        "check_id": "hsh_quarterly_report_broken_cover_links",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Obsolete cover-image links return 404/410; the same-page official full reports were retrieved and independently checked. Failed URLs remain recorded."
+      },
+      {
+        "check_id": "redfin_zip_provider_percentage_review",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Provider YoY values above 1,000 percentage points require review but are retained."
+      },
+      {
+        "check_id": "redfin_zip_outside_zillow_spine",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 3254,
+        "detail": "Verified LA Redfin ZIP-month observations outside the Zillow spine remain available in clean and fact tables; they do not expand the ZIP panel."
+      },
+      {
+        "check_id": "non_monthly_gaps",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 443,
+        "detail": "Gaps are retained, never silently interpolated."
+      },
+      {
+        "check_id": "stale_latest_observation",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 1,
+        "detail": "Latest date precedes 2026-08-12."
+      },
+      {
+        "check_id": "extreme_zip_zillow_movement",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 4,
+        "detail": "Plausible postal-ZIP Zillow growth outliers are warnings and remain in the data."
+      }
+    ],
+    "exit_code": 0,
+    "log": "pipeline_validate.log"
+  },
+  "interpolation_end_to_end": {
+    "stages_passed": [
+      "inputs",
+      "county",
+      "zip",
+      "assemble",
+      "report",
+      "package"
+    ],
+    "exit_code": 0,
+    "log": "end_to_end.log"
+  },
+  "stata_execution_verified": false
+}

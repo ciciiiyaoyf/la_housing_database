@@ -2,6 +2,7 @@
 
 - Raw files are immutable. Never edit, replace, or delete an archived raw vintage.
 - Never fabricate observations, endpoints, source metadata, or successful ingestion.
+- Use the live DuckDB database as the source of record for forecasting inputs. Check actual nonmissing coverage in its tables, not just geography registrations or existing exports. Do not expand model inputs directly from raw archives or external files; missing source data must first be ingested and validated in DuckDB before being used in a new forecasting run.
 - Use only official public downloads, documented APIs, and provider-published files.
 - Preserve source vintage, retrieval timestamp, checksum, source filename, and geography.
 - Keep postal ZIP codes distinct from Census ZCTAs. Preserve leading zeros in all identifiers.

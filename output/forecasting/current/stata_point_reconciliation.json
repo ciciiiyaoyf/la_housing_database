@@ -1,0 +1,6 @@
+{
+  "status": "pending_native_stata_execution",
+  "native_output_present": false,
+  "cross_platform_reconciled": false,
+  "reason": "No licensed local Stata installation; Python and static checks are not native execution."
+}

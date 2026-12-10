@@ -3,17 +3,163 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from pathlib import Path
 
 import pandas as pd
 
-from src.cleaning.common import finalize, metadata_fields, month_end
+from src.cleaning.common import OBSERVATION_COLUMNS, finalize, metadata_fields, month_end
 from src.geography.comparable_counties import (
     COMPARABLE_COUNTY_FIPS,
     comparable_county_fips,
 )
 
 DATE_COLUMN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ZILLOW_APPEND_TRANSFORMATION_ID = "zillow_preserve_history_append_new_months_v1"
+ZILLOW_SOURCE_IDS = frozenset({
+    "zillow_county_zhvi", "zillow_zip_zhvi",
+    "zillow_county_zori_smoothed_sa", "zillow_zip_zori_smoothed_sa",
+})
+_SERIES_KEYS = ["source_id", "variable_id", "geo_id"]
+_OBSERVATION_KEYS = [*_SERIES_KEYS, "observation_date"]
+
+
+def _validate_new_geographies(
+    accepted_history: pd.DataFrame,
+    incoming: pd.DataFrame,
+    approved_geo_ids: set[str] | None,
+) -> None:
+    """Require new geographies to be registered when a live registry is supplied."""
+    if approved_geo_ids is None:
+        return
+    new_geographies = set(incoming["geo_id"].astype(str)) - set(accepted_history["geo_id"].astype(str))
+    unregistered = sorted(new_geographies - approved_geo_ids)
+    if unregistered:
+        raise ValueError(f"Zillow incoming new geographies outside approved live registry: {unregistered}")
+
+
+def _validate_append_frame(frame: pd.DataFrame, source_id: str, label: str) -> None:
+    """Reject incompatible observations before preserving or appending them."""
+    missing = set(OBSERVATION_COLUMNS) - set(frame.columns)
+    if missing:
+        raise ValueError(f"Zillow {label} missing observation columns: {sorted(missing)}")
+    if frame.empty:
+        return
+    expected_variable = "zori_smoothed_sa" if "_zori_" in source_id else "zhvi"
+    expected = {
+        "source_id": source_id,
+        "variable_id": expected_variable,
+        "unit": "USD/month" if expected_variable == "zori_smoothed_sa" else "USD",
+        "provider": "Zillow Research",
+        "native_frequency": "monthly",
+        "final_frequency": "monthly",
+        "is_seasonally_adjusted": True,
+        "is_imputed": False,
+        "is_interpolated": False,
+    }
+    for column, value in expected.items():
+        if not frame[column].notna().all() or not frame[column].eq(value).all():
+            raise ValueError(f"Zillow {label} incompatible {column}; expected {value!r}")
+    geo_pattern = r"ZIP_\d{5}" if "_zip_" in source_id else r"COUNTY_\d{5}"
+    if not frame["geo_id"].astype("string").str.fullmatch(geo_pattern).fillna(False).all():
+        raise ValueError(f"Zillow {label} invalid geography identifiers")
+    for column in ("source_vintage", "retrieved_at", "source_filename", "checksum_sha256", "transformation_id"):
+        if frame[column].isna().any() or frame[column].astype(str).str.strip().eq("").any():
+            raise ValueError(f"Zillow {label} missing provenance: {column}")
+    if not frame["checksum_sha256"].astype("string").str.fullmatch(r"[0-9a-fA-F]{64}").fillna(False).all():
+        raise ValueError(f"Zillow {label} invalid checksum_sha256")
+    dates = pd.to_datetime(frame["observation_date"], errors="coerce")
+    if dates.isna().any() or not dates.eq(month_end(dates)).all():
+        raise ValueError(f"Zillow {label} observation dates must be valid month ends")
+    if frame.assign(observation_date=dates).duplicated(_OBSERVATION_KEYS).any():
+        raise ValueError(f"Zillow {label} duplicate observation keys")
+    for column, expected_dates in (
+        ("source_observation_date", dates),
+        ("period_end", dates),
+        ("period_start", dates.dt.to_period("M").dt.start_time),
+    ):
+        actual = pd.to_datetime(frame[column], errors="coerce")
+        if actual.isna().any() or not actual.eq(expected_dates).all():
+            raise ValueError(f"Zillow {label} incompatible {column}")
+    numeric = pd.to_numeric(frame["value"], errors="coerce")
+    if (frame["value"].notna() & numeric.isna()).any():
+        raise ValueError(f"Zillow {label} contains nonnumeric values")
+    if numeric.isin([float("inf"), float("-inf")]).any():
+        raise ValueError(f"Zillow {label} contains nonfinite values")
+
+
+def merge_zillow_append_only(
+    accepted_history: pd.DataFrame,
+    incoming: pd.DataFrame,
+    *,
+    source_id: str,
+    approved_geo_ids: set[str] | None = None,
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Keep accepted rows and append genuinely later observations with lineage.
+
+    Existing series use their own accepted calendar endpoint, including null-valued
+    rows. A newly registered geography may only add dates after the source-wide
+    accepted endpoint. Historical revisions, backfills and geography disappearances
+    never change the accepted rows. The caller supplies the live geography registry
+    to validate newly appearing geographies before they can be accepted.
+    """
+    if source_id not in ZILLOW_SOURCE_IDS:
+        raise ValueError(f"Unsupported Zillow append source: {source_id}")
+    _validate_append_frame(accepted_history, source_id, "accepted history")
+    _validate_append_frame(incoming, source_id, "incoming history")
+    _validate_new_geographies(accepted_history, incoming, approved_geo_ids)
+    if set(accepted_history.columns) != set(incoming.columns):
+        raise ValueError("Zillow append frames must have matching observation columns")
+    old = accepted_history.copy(deep=True)
+    new = incoming.loc[:, old.columns].copy(deep=True)
+    old_keys = old.assign(observation_date=pd.to_datetime(old["observation_date"]))
+    new_keys = new.assign(observation_date=pd.to_datetime(new["observation_date"]))
+    old_geos = set(old["geo_id"].astype(str))
+    incoming_geos = set(new["geo_id"].astype(str))
+    if old.empty:
+        additions = new.copy()
+        ignored = new.iloc[0:0]
+        overlap = pd.DataFrame(columns=["value_old", "value_new"])
+        source_endpoint = pd.NaT
+    else:
+        source_endpoint = old_keys["observation_date"].max()
+        endpoints = old_keys.groupby(_SERIES_KEYS, dropna=False)["observation_date"].max()
+        candidate_series = pd.MultiIndex.from_frame(new_keys[_SERIES_KEYS])
+        cutoffs = pd.Series(endpoints.reindex(candidate_series).to_numpy(), index=new.index)
+        cutoffs = pd.to_datetime(cutoffs).fillna(source_endpoint)
+        append_mask = new_keys["observation_date"].gt(cutoffs)
+        additions = new.loc[append_mask].copy()
+        ignored = new.loc[~append_mask]
+        overlap = old_keys[_OBSERVATION_KEYS + ["value"]].merge(
+            new_keys[_OBSERVATION_KEYS + ["value"]], on=_OBSERVATION_KEYS,
+            how="inner", suffixes=("_old", "_new"), validate="one_to_one",
+        )
+    # This ID describes only newly accepted rows. Existing transformation lineage
+    # remains byte-for-byte as represented in the accepted frame's cell values.
+    additions["transformation_id"] = ZILLOW_APPEND_TRANSFORMATION_ID
+    changed = ~(
+        overlap["value_old"].eq(overlap["value_new"]).fillna(False)
+        | (overlap["value_old"].isna() & overlap["value_new"].isna())
+    )
+    merged = pd.concat([old, additions], ignore_index=True)
+    _validate_append_frame(merged, source_id, "merged history")
+    diagnostics: dict[str, object] = {
+        "strategy": "append_only",
+        "transformation_id": ZILLOW_APPEND_TRANSFORMATION_ID,
+        "initial_load": old.empty,
+        "accepted_rows_preserved": len(old),
+        "incoming_rows": len(new),
+        "appended_rows": len(additions),
+        "appended_nonmissing": int(additions["value"].notna().sum()),
+        "overlapping_rows_ignored": len(overlap),
+        "overlapping_value_revisions_ignored": int(changed.sum()),
+        "historical_incoming_rows_ignored": len(ignored) - len(overlap),
+        "prior_source_endpoint": source_endpoint.isoformat() if pd.notna(source_endpoint) else "",
+        "new_geographies": sorted(incoming_geos - old_geos),
+        "missing_incoming_geographies_retained": sorted(old_geos - incoming_geos),
+        "appended_rows_by_geography": {str(k): int(v) for k, v in additions.groupby("geo_id").size().items()},
+    }
+    return merged, diagnostics
 
 
 def _la_rows(path: Path, geography: str) -> pd.DataFrame:
@@ -53,7 +199,15 @@ def clean_zillow(
     record: dict[str, str],
     source_id: str,
     output_path: Path,
+    *,
+    accepted_history: pd.DataFrame | None = None,
+    update_strategy: str = "replace",
+    approved_geo_ids: set[str] | None = None,
 ) -> pd.DataFrame:
+    if update_strategy not in {"replace", "append_only"}:
+        raise ValueError(f"Unsupported Zillow update strategy: {update_strategy}")
+    if update_strategy == "append_only" and accepted_history is None:
+        raise ValueError("Zillow append_only requires accepted history from the live database")
     geography = "zip" if "_zip_" in source_id else "county"
     if "_zori_" in source_id:
         if not source_id.endswith("_zori_smoothed_sa"):
@@ -120,4 +274,25 @@ def clean_zillow(
         "zori_smoothed_sa",
     }
     long["quality_flag"] = None
-    return finalize(long, output_path)
+    if update_strategy == "replace":
+        return finalize(long, output_path)
+    # Reject malformed values before finalize's ordinary numeric normalization
+    # could coerce them to missing values.
+    _validate_append_frame(accepted_history, source_id, "accepted history")
+    _validate_append_frame(long.reindex(columns=OBSERVATION_COLUMNS), source_id, "incoming history")
+    # Check registration before even writing the normalized staging file.
+    _validate_new_geographies(accepted_history, long, approved_geo_ids)
+    # Stage both normalization and merge validation away from the active output.
+    # A malformed new vintage must not replace the accepted clean file.
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".zillow_append_", dir=output_path.parent) as staging:
+        staged = Path(staging)
+        incoming = finalize(long, staged / "incoming.parquet")
+        merged, diagnostics = merge_zillow_append_only(
+            accepted_history, incoming, source_id=source_id,
+            approved_geo_ids=approved_geo_ids,
+        )
+        merged.to_parquet(staged / "merged.parquet", index=False)
+        (staged / "merged.parquet").replace(output_path)
+    merged.attrs["append_diagnostics"] = diagnostics
+    return merged

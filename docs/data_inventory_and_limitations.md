@@ -2,7 +2,7 @@
 
 This repository combines housing, rental, construction, finance, population,
 income, and labor-market data for Los Angeles and related California
-geographies. The working database is a **local snapshot**, not a live provider
+geographies. The working database is a **local DuckDB file**, not a live provider
 connection. A successful query reads the accepted local data; it does not prove
 that every source is current or that every requested concept is available.
 
@@ -75,7 +75,7 @@ inventory gives their exact keys, storage paths, and recorded coverage.
 | `state_annual_controls`, `state_monthly_controls` | State controls at their documented output frequency; monthly insurance controls retain annual source meaning. |
 | `state_quarterly_panel`, `county_quarterly_controls`, metro control panels | Native quarterly or explicitly constructed controls at their actual geography. |
 | `macro_financial_monthly` | Monthly national, California, and LA metropolitan-division macro measures on separate geography rows. GDP is in the quarterly state panel. |
-| `coc_annual_controls` | HUD point-in-time homelessness measures at Continuum-of-Care geography, including the separately identified project composite. |
+| `coc_annual_controls` | Existing annual PIT measures at native CoC geography, plus the separately identified HUD composite. HUD has source priority; the verified LAHSA CA-600 summary supplies 2026 keys absent from HUD. HDIS remains in raw/clean reconciliation tables. |
 | `homebuying_cost_scenarios` | Down-payment, sale-price- or loan-based closing-cost, payment, and cash-to-close scenarios with assumptions retained. |
 | `housing_finance_benchmark` | Version A source-faithful benchmark; IDs end in `_benchmark`. |
 | `housing_finance_monthly_hist` | Version B retrospective modeled history; IDs end in `_monthly_hist`. |
@@ -203,20 +203,23 @@ public redistribution rights.
 ### County, ZIP, and regime coverage
 
 The fixed comparison set is LA, Orange, Riverside, San Bernardino, San Diego,
-Sacramento, Santa Clara, and Alameda. September 22 accepted Zillow and LAUS
-inputs through August 2026. Missing ZIP rent history and missing exact-calendar
-lags remain null, including the October 2025 LAUS gap across the county set.
-The [county audit](../metadata/county_exact_sep22_audit.json) and
-[regime audit](../metadata/regimes_exact_sep22_audit.json) record the independent
-formula, source-value, null-mask, and frozen-model checks.
+Sacramento, Santa Clara, and Alameda. Use [current source coverage](../metadata/source_coverage.csv)
+for accepted endpoints; the September 22 [county audit](../metadata/county_exact_sep22_audit.json)
+and [regime audit](../metadata/regimes_exact_sep22_audit.json) are historical
+formula/source/null-mask checks, not the latest coverage record. Missing ZIP
+rent history and exact-calendar lags remain null. October 2025 county LAUS gaps
+also remain null in canonical observations; only the separately flagged
+[forecasting interpolation layer](forecasting_interpolation.md) constructs the
+authorized macro estimates for model use.
 
 The older `market_tightness_index` uses full-history normalization and at least
 three available components among months of supply, days on market, inventory
 YoY growth, and price-drop share. It is distinct from
 `market_tightness_index_3c_fixed`, which requires all three specified components
-and uses a frozen reference. The old ID is not silently replaced. Tightness,
-market heat, and dependent LA-relative comparisons remained limited by the
-accepted Redfin inputs through May 2026.
+and uses a frozen reference. The old ID is not silently replaced. The December
+10 successor migration replaced the legacy May endpoint with complete accepted
+January 2012-November 2026 Redfin county history and a separate normalization v2.
+Consult current source coverage for each dependent product's actual endpoint.
 
 Canonical regime changed/entry/transition shares use the **currently classified
 ZIP count `N[t]`**, not only ZIPs classified in both quarters. If any currently
@@ -233,7 +236,16 @@ they were not specified or approved by the requirements documents. Any change
 requires a versioned reference/model decision. See the full
 [county and ZIP housing indicators](county_and_zip_housing_indicators.md).
 
-### Redfin successor review hold
+### Historical Redfin successor review (September 2026)
+
+The prior hold described below was resolved by the December 2026 successor
+adapter and normalization v2. It now uses official-index county files with explicit
+NSA flags and complete history replacement. The acquired December 3 release
+covers January 2012-November 2026 for all nine measures in all eight counties.
+See the [current refresh contract](database_build_and_refresh.md#county-download-method-and-history-policy);
+the subsequent [December 10 forecasting rerun](forecasting_results.md) uses the
+refreshed live inputs and the separately documented October 2025 macro layer.
+The migration alone does not rerun forecasting; the finalization command does.
 
 The legacy county download still ended in May 2026 during the review despite
 newer provider publications. Two supplied successor county exports passed
@@ -246,14 +258,14 @@ found a substantive price-drop-share shift: an average 7.687 percentage points
 below the legacy overlapping values and 7.525 points below within the frozen
 reference window. The files did not establish whether definitions, seasonal
 adjustment, or revisions caused it. A reviewed adapter and explicit versioned
-normalization decision are required before combining these histories.
+normalization decision were required before replacing the active history.
 
-`source_refresh_review_holds.redfin_county_monthly` blocks strict refresh from
+At that time, `source_refresh_review_holds.redfin_county_monthly` blocked strict refresh from
 claiming current-release success merely because the legacy endpoint downloads.
-Historical offline builds remain usable with the stated cutoff. An offline
+Historical offline builds remain usable with their stated cutoff. An offline
 rebuild does not acquire newer data; a source refresh must check for revisions.
 The September 25 ZIP refresh uses Redfin's verified public file index; this
-does not resolve the county-series definition and normalization issue. No
+did not resolve the county-series definition and normalization issue. No
 incremental-only revision policy was established by the county review.
 
 The separately refreshed Redfin ZIP source contains 27,538 LA ZIP-period rows
@@ -276,7 +288,7 @@ percentage field stays null. See [Redfin downloads](database_build_and_refresh.m
 | Single-family rental construction | Closed/not pursued. Generic one-unit permits do not identify rental tenure or investor intent. |
 | Quarterly occupied-apartment change and local price-to-income | Annual county/ZCTA ACS constructions exist. Renter-occupied units include more than apartments, and overlapping-vintage differences do not supply quarterly timing. |
 | High-frequency eviction | Annual modeled Eviction Lab county estimates are retained. The documented ETS registry check found no qualifying LA/California product; no annual series is interpolated. |
-| High-frequency homelessness | Annual HUD PIT CoC data and the explicit four-CoC composite exist. The composite is not LA County, and partial/sheltered-only count years remain analytically incomplete. |
+| High-frequency homelessness | The adapters supplement existing annual PIT IDs with the verified 2026 LAHSA CA-600 summary and preserve all HDIS source metrics in DuckDB's provider-native tables. The inspected HDIS release contains 368 wide rows, eight dictionary definitions, and 528 normalized PIT reconciliation rows; these do not fill canonical HUD nulls because reporting years can carry an earlier count and 118 HDIS values coincide with HUD incomplete-count exclusions. HSH/HFH program inflows, caseloads, and housing exits remain distinct from annual PIT stocks. Raw tract tallies omit population components and other CoCs and cannot supply ZIP observations. The county PDF's inconsistent footer does not block the separately verified CoC summary. See [source methods and remaining limits](source_definitions_and_methods.md#homelessness-supplemental-sources). |
 
 AHS excludes households without reported balances from its aggregate proxy and
 does not extrapolate their debt. SIPP debt is broader than first-lien debt;
@@ -294,6 +306,17 @@ vacancy proxy**, not true rental-listing inventory. See the
 [historical quarantine manifest](../metadata/hud_usps_quarantine_manifest.csv).
 
 ## Requirements scope and source authorization
+
+The county reports contribute only newly engaged unsheltered people,
+interim-housing entries/enrollment and permanent-housing exits/placements to
+`raw.hsh_quarterly_flows`, with a minimal `raw.hsh_quarterly_reports` provenance
+index. Full report text, unrelated cells and OCR payloads are excluded from the
+active database. The immutable archive covers the official numbered reports;
+selected-data coverage is recorded separately in
+`data/interim/hsh_quarterly_reports/selected_flow_qa.json`. An archived report
+does not imply all three flow categories were recoverable from it. Original
+program, geography, units and periods remain explicit; counts are not summed or
+mapped to PIT stock variables.
 
 Physical availability does not establish authorization for every research use.
 The Additional Variables methodology, later decision workbooks, finance

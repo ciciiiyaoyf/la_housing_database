@@ -1,0 +1,29 @@
+{
+  "as_of": "2026-12-10",
+  "method_id": "october_2025_macro_linear_v1",
+  "missing_month": "2025-10",
+  "left_month": "2025-09",
+  "right_month": "2025-11",
+  "left_weight": 0.5,
+  "right_weight": 0.5,
+  "unemployment_counties": ["06001", "06037", "06059", "06065", "06067", "06071", "06073", "06085"],
+  "cpi_geography": "METRO_31080",
+  "table": "analytics.forecast_input_imputations",
+  "output_directory": "output/forecasting/interpolation_2026_12_10",
+  "scope": "Only nine October 2025 county unemployment/LA metro CPI cells; original observations and archives remain unchanged",
+  "formula": "0.5 * September level + 0.5 * November level; interpolate levels before model transformations",
+  "official_target_policy": "Reject/retire this layer if an official nonmissing target appears; never overwrite it",
+  "information_policy": "Never apply before the right anchor observation month; revised-history analysis only, not reconstructed release-vintage availability",
+  "assumptions": [
+    "The missing October level lies halfway between September and November levels.",
+    "No seasonal or shutdown-specific adjustment is estimated.",
+    "A filled observation is a constructed estimate, not a BLS observation.",
+    "Conditional forecast intervals do not incorporate uncertainty about the interpolated value."
+  ],
+  "lag": 3,
+  "prior_lambda": 0.2,
+  "common_holdback": 6,
+  "training_floor": "2015-01",
+  "horizons": [3, 6, 12],
+  "example_target": "2027-03"
+}

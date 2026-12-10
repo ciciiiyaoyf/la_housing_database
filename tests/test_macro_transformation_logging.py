@@ -3,7 +3,10 @@
 import pandas as pd
 import pytest
 
-from src.cleaning.runner import MACRO_CLEANING_MODULES, _macro_transformation_details
+from src.cleaning.runner import (
+    HOMELESSNESS_CLEANING_MODULES, MACRO_CLEANING_MODULES,
+    _macro_transformation_details,
+)
 
 
 def _definitions():
@@ -62,6 +65,24 @@ def test_all_nine_macro_sources_log_actual_importable_cleaner_module(source_id, 
     assert details["source_filename"] == _record()["source_filename"]
     assert details["checksum_sha256"] == _record()["checksum_sha256"]
     assert details["retrieved_at"] == _record()["retrieved_at"]
+
+
+@pytest.mark.parametrize("source_id, module", list(HOMELESSNESS_CLEANING_MODULES.items()))
+def test_homelessness_logging_reuses_pit_dictionary_without_expanding_macro_sources(source_id, module):
+    assert source_id not in MACRO_CLEANING_MODULES
+    definition = {
+        "variable_id": "hud_pit_overall_homeless_annual",
+        "transformation": "Preserve native CoC PIT counts; HDIS remains reconciliation only.",
+        "methodological_notes": "No quarterly expansion or county allocation.",
+    }
+    details = _macro_transformation_details(
+        source_id, pd.DataFrame({"variable_id": [definition["variable_id"]]}),
+        (definition,), _record(),
+    )
+    assert details["code_module"] == module
+    assert definition["transformation"] in details["description"]
+    assert definition["methodological_notes"] in details["description"]
+    assert details["checksum_sha256"] == _record()["checksum_sha256"]
 
 
 def test_cleaned_bea_release_date_takes_precedence_over_manifest_fallback():

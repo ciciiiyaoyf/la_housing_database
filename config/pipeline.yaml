@@ -6,28 +6,34 @@ redfin_download_timeout_seconds: 900
 download_chunk_bytes: 1048576
 default_start_date: "2000-01-01"
 stale_after_days: 120
+source_refresh_failure_policy: retain_accepted_continue
+source_history_update_policies:
+  zillow_county_zhvi: append_only
+  zillow_zip_zhvi: append_only
+  zillow_county_zori_smoothed_sa: append_only
+  zillow_zip_zori_smoothed_sa: append_only
 extreme_mom_threshold: 0.25
 extreme_yoy_threshold: 0.60
 market_tightness_min_components: 3
 source_groups:
+  zillow:
+    - zillow_county_zhvi
+    - zillow_zip_zhvi
+    - zillow_county_zori_smoothed_sa
+    - zillow_zip_zori_smoothed_sa
+  homelessness:
+    - hud_pit_coc_2007_2025
+    - ca_hdis_system_performance
+    - lahsa_pit_coc_2026
+    - hsh_county_quarterly_reports
+  homelessness_supplement:
+    - ca_hdis_system_performance
+    - lahsa_pit_coc_2026
+    - hsh_county_quarterly_reports
   redfin:
     - redfin_county_monthly
     - redfin_zip_monthly
-source_refresh_review_holds:
-  redfin_county_monthly: >-
-    As of September 22, 2026, the configured official legacy county download
-    still ends in May 2026 although Redfin has published newer releases through
-    its redesigned Data Center. Direct public files were verified September 25,
-    but their availability does not resolve the methodology review. The user
-    supplied official calendar-month tracker and
-    price-drop CSVs through August 2026. All eight counties have complete inputs,
-    but overlapping price-drop shares average 7.687 percentage points below the
-    legacy series, including a material shift in the frozen reference window.
-    Resolve provider definition and seasonal-adjustment compatibility, implement
-    a tested successor adapter and an explicit versioned normalization decision,
-    then remove this hold. Never splice successor observations into legacy
-    normalized history silently. A successful legacy download is not proof
-    that the newest eligible release has been acquired.
+source_refresh_review_holds: {}
 macro_monthly_delivery:
   required_frequency: monthly
   require_complete_contract: true
@@ -37,7 +43,7 @@ macro_monthly_delivery:
   native_daily_weekly_policy: retain_for_provenance_exclude_from_monthly_delivery
   missing_value_policy: no_interpolation_no_quarterly_repetition_no_geography_broadcast
 comparable_county_analytics:
-  methodology_id: la_comparable_county_analytics_v1
+  methodology_id: la_comparable_county_analytics_v2
   target_county_fips:
     - "06037"
     - "06059"
@@ -68,10 +74,12 @@ comparable_county_analytics:
   standard_deviation_ddof: 0
   require_complete_tightness_components: 3
   require_complete_peer_count: 7
-  frozen_parameters_path: metadata/comparable_county_reference_parameters_v1.json
+  frozen_parameters_path: metadata/comparable_county_reference_parameters_v2.json
   allow_initial_parameter_fit: false
   assumption_status: pending_mentor_confirmation
   assumption_note: >-
+    Version 2 refits the same fixed reference window once using the complete
+    Redfin successor history; Version 1 is preserved for legacy reproducibility.
     The source specification requires fixed historical normalization but does
     not state dates, pooling scope, or SD convention. The initial production
     choice is the common-source pre-COVID window February 2012 through December

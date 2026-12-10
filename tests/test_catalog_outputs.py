@@ -89,7 +89,11 @@ def test_hud_and_irs_catalog_metadata_use_current_source_semantics():
     hud = IMPLEMENTATION[
         "Sheltered vs Unsheltered Homelessness (high frequency)"
     ]
-    assert hud["implemented_source_id"] == "hud_pit_coc_2007_2025"
+    assert set(hud["implemented_source_id"].split("|")) == {
+        "hud_pit_coc_2007_2025", "lahsa_pit_coc_2026", "ca_hdis_system_performance"
+    }
+    assert "same three IDs to 2026" in hud["limitation"]
+    assert "reconciliation only" in hud["limitation"]
     assert "2007-2025" in hud["limitation"]
     assert "row-level" in hud["limitation"]
 
@@ -543,6 +547,24 @@ def test_irs_soi_net_migration_is_documented_and_loaded():
             WHERE irs_soi_net_migration_exemptions IS NOT NULL
             """
         ).fetchone()
+        clean_by_date = connection.execute(
+            """
+            SELECT observation_date, count(*) AS row_count,
+                   count(DISTINCT variable_id) AS variable_count,
+                   count(value) AS nonmissing_count
+            FROM clean.irs_soi_county_migration
+            GROUP BY observation_date
+            ORDER BY observation_date
+            """
+        ).fetchall()
+        county_dates = connection.execute(
+            """
+            SELECT date
+            FROM analytics.county_annual_controls
+            WHERE irs_soi_net_migration_exemptions IS NOT NULL
+            ORDER BY date
+            """
+        ).fetchall()
         duplicate_count = connection.execute(
             """
             SELECT count(*)
@@ -575,12 +597,17 @@ def test_irs_soi_net_migration_is_documented_and_loaded():
         ).fetchall()
 
     assert clean_coverage[0].year == 2011
-    assert clean_coverage[1].year == 2023
-    assert clean_coverage[2] == 13
-    assert clean_coverage[3] == 117
-    assert county_coverage[0].year == 2011
-    assert county_coverage[1].year == 2023
-    assert county_coverage[2] == 13
+    # Official refreshes may extend the endpoint; they must preserve the original
+    # history and every complete nine-variable annual observation set.
+    assert clean_coverage[1].year >= 2023
+    expected_dates = list(pd.date_range("2011-12-31", clean_coverage[1], freq="YE"))
+    assert [pd.Timestamp(row[0]) for row in clean_by_date] == expected_dates
+    assert clean_coverage[2] == len(expected_dates)
+    assert clean_coverage[3] == 9 * len(expected_dates)
+    assert all(row_count == variable_count == nonmissing_count == 9
+               for _, row_count, variable_count, nonmissing_count in clean_by_date)
+    assert county_coverage == clean_coverage[:3]
+    assert [pd.Timestamp(row[0]) for row in county_dates] == expected_dates
     assert duplicate_count == 0
     assert len(acs_supplement_coverage) == 4
     for _, row_count, nonnull_count, first_date, last_date, geography_count in (

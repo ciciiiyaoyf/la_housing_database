@@ -52,6 +52,10 @@ from src.validation.macro_financial import (
     macro_monthly_panel_failures,
 )
 from src.validation.nine_constructions import nine_constructions_failures
+from src.validation.homelessness import homelessness_supplement_failures
+from src.validation.hsh_reports import (
+    hsh_report_failures, hsh_report_warnings, hsh_report_extraction_warnings,
+)
 
 
 GEO_ID_PATTERN = re.compile(
@@ -3140,15 +3144,51 @@ def _redfin_archive_summary(config: ProjectConfig, record: pd.Series) -> dict:
         use_columns = [
             column for column in (begin_column, end_column, last_updated_column) if column
         ]
-        frame = pd.read_csv(
+        reader = pd.read_csv(
             path,
             usecols=use_columns if use_columns else None,
+            chunksize=100_000,
             **read_options,
         )
     except Exception as exc:
         return {"note": f"{type(exc).__name__}: {exc}"}
+    row_count = 0
+    anchors: dict[str, str] = {}
+    bounds: dict[str, tuple[object, object]] = {}
+    with reader:
+        while True:
+            try:
+                frame = next(reader)
+            except StopIteration:
+                break
+            except Exception as exc:
+                # A failed later chunk must not produce a successful partial
+                # archive report. Retain the existing read-error note contract.
+                return {"note": f"{type(exc).__name__}: {exc}"}
+            row_count += len(frame)
+            for column in use_columns:
+                values = frame[column]
+                if column not in anchors:
+                    nonnull = values.dropna()
+                    if nonnull.empty:
+                        continue
+                    anchors[column] = nonnull.iloc[0]
+                # pandas infers its format from the first non-null value in
+                # the full column. Prefix that same value on every chunk so
+                # chunk boundaries cannot change which dates are coerced.
+                dates = pd.to_datetime(
+                    pd.concat([pd.Series([anchors[column]]), values], ignore_index=True),
+                    errors="coerce",
+                ).iloc[1:]
+                first, latest = dates.min(), dates.max()
+                if pd.isna(first):
+                    continue
+                if column in bounds:
+                    old_first, old_latest = bounds[column]
+                    first, latest = min(first, old_first), max(latest, old_latest)
+                bounds[column] = first, latest
     result: dict[str, object] = {
-        "row_count": len(frame),
+        "row_count": row_count,
         "note": None,
     }
     for label, column in (
@@ -3158,15 +3198,11 @@ def _redfin_archive_summary(config: ProjectConfig, record: pd.Series) -> dict:
         ("latest_period_end", end_column),
         ("provider_last_updated", last_updated_column),
     ):
-        if column is None:
+        if column not in bounds:
             result[label] = None
             continue
-        dates = pd.to_datetime(frame[column], errors="coerce")
-        if label.startswith("first"):
-            value = dates.min()
-        else:
-            value = dates.max()
-        result[label] = value.date().isoformat() if pd.notna(value) else None
+        value = bounds[column][0 if label.startswith("first") else 1]
+        result[label] = value.date().isoformat()
     return result
 
 
@@ -4139,6 +4175,23 @@ def _variable_metadata_failures(config: ProjectConfig) -> pd.DataFrame:
     return pd.DataFrame(failures, columns=["location", "reason"])
 
 
+def forecast_interpolation_failures(config: ProjectConfig) -> pd.DataFrame:
+    """An optional modeling layer must remain narrow and tied to live anchors."""
+    database = config.root / config.pipeline['database_path']
+    if not database.exists():
+        return pd.DataFrame()
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            present = connection.execute("""SELECT count(*) FROM information_schema.tables
+                WHERE table_schema='analytics' AND table_name='forecast_input_imputations'""").fetchone()[0]
+        if present:
+            from src.forecasting.interpolation import load_layer
+            load_layer(database)
+    except (ValueError, KeyError, TypeError, duckdb.Error) as exc:
+        return pd.DataFrame([{'detail': str(exc)}])
+    return pd.DataFrame()
+
+
 def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
     logger = logging.getLogger("la_housing.qa")
     final = config.root / "data" / "final"
@@ -4198,6 +4251,32 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
             failures.append(failure)
 
     primary_key = ["observation_date", "geo_id", "variable_id", "source_vintage"]
+    check(
+        "hsh_quarterly_report_selected_flow_coverage", "warning",
+        hsh_report_extraction_warnings(config),
+        "Report groups without one or more requested flow families remain explicit; "
+        "unavailable or unrecognized measures are never represented as zero.",
+    )
+    check(
+        "hsh_quarterly_report_broken_cover_links", "warning",
+        hsh_report_warnings(config),
+        "Obsolete cover-image links return 404/410; the same-page official full "
+        "reports were retrieved and independently checked. Failed URLs remain recorded.",
+    )
+    check(
+        "hsh_quarterly_report_archive_contract", "error",
+        hsh_report_failures(config, fact),
+        "Selected flow values, source labels, units, geography, reporting periods and "
+        "checksummed provenance must reconcile. Active broad PDF payload tables are "
+        "prohibited; no HSH flows enter canonical PIT facts.",
+    )
+    check(
+        "homelessness_supplement_contract", "error",
+        homelessness_supplement_failures(config, fact),
+        "Supplemental PIT sources must preserve annual native CoC values, provider "
+        "missingness, complete native HDIS records, provenance, HUD precedence over LAHSA, "
+        "and exclusion of HDIS reconciliation rows from canonical facts.",
+    )
     check(
         "nine_constructions_native_grain_delivery", "error",
         nine_constructions_failures(config),
@@ -5179,6 +5258,11 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
             require_complete=bool(config.pipeline.get("macro_monthly_delivery", {}).get("require_complete_contract", False)),
         ),
         "Monthly macro delivery must reconcile to monthly facts for all authorized series; daily/weekly observations and the explicitly retained quarterly GDP are excluded.",
+    )
+    check(
+        'forecast_october2025_interpolation_contract', 'error',
+        forecast_interpolation_failures(config),
+        'If present, the separate modeling layer must match only authorized October 2025 macro gaps and current checksummed September/November anchors; canonical values remain missing.',
     )
     _coverage_reports(config, fact, county, zip_panel)
     summary = pd.DataFrame([result.__dict__ for result in results])

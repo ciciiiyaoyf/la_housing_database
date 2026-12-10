@@ -180,8 +180,13 @@ sources:
   auto_download: true
   license_or_use_notes: Zillow Research data; use with source attribution and review
     provider terms.
-  revision_notes: Full history may be revised with each monthly release; Zillow notes
-    download paths can change.
+  revision_notes: >-
+    Provider history may revise and download paths may change. Archive each raw
+    vintage immutably. General cleaning preserves all accepted live DuckDB rows,
+    nulls and provenance; append later calendar dates per series only. New approved
+    geographies start after the source-wide accepted endpoint. Retain omitted
+    geography histories; ignore overlapping revisions and historical backfills.
+    An existing accepted database is required; finance B/C raw loaders are separate.
 - source_id: zillow_zip_zhvi
   provider: Zillow Research
   dataset_name: ZIP ZHVI, all homes, middle tier, smoothed and seasonally adjusted
@@ -197,7 +202,13 @@ sources:
   auto_download: true
   license_or_use_notes: Zillow Research data; provider regions are postal ZIP codes,
     not Census ZCTAs.
-  revision_notes: Full history may be revised with each monthly release.
+  revision_notes: >-
+    Provider history may revise. Archive each raw vintage immutably. General
+    cleaning preserves all accepted live DuckDB rows, nulls and provenance;
+    append later calendar dates per series only. New approved postal ZIPs start
+    after the source-wide accepted endpoint. Retain omitted ZIP histories; ignore
+    overlapping revisions and historical backfills. An existing accepted database
+    is required; ZIPs are not Census ZCTAs.
 - source_id: zillow_county_zori_smoothed_sa
   provider: Zillow Research
   dataset_name: County ZORI, all homes plus multifamily, smoothed and seasonally adjusted
@@ -213,8 +224,13 @@ sources:
   auto_download: true
   license_or_use_notes: Official Zillow Research ZORI smoothed and seasonally adjusted
     product.
-  revision_notes: Full history may be revised with each monthly release; this is the
-    sole active ZORI product.
+  revision_notes: >-
+    Sole active ZORI product. Provider history may revise; archive each raw vintage
+    immutably. General cleaning preserves all accepted live DuckDB rows, nulls and
+    provenance; append later calendar dates per series only. New approved
+    geographies start after the source-wide accepted endpoint. Retain omitted
+    geography histories; ignore overlapping revisions and historical backfills.
+    An existing accepted database is required.
 - source_id: zillow_zip_zori_smoothed_sa
   provider: Zillow Research
   dataset_name: ZIP ZORI, all homes plus multifamily, smoothed and seasonally adjusted
@@ -230,17 +246,22 @@ sources:
   auto_download: true
   license_or_use_notes: Official Zillow Research ZORI smoothed and seasonally adjusted
     product; provider ZIPs are not Census ZCTAs.
-  revision_notes: Full history may be revised with each monthly release; this is the
-    sole active ZORI product.
+  revision_notes: >-
+    Sole active ZORI product. Provider history may revise; archive each raw vintage
+    immutably. General cleaning preserves all accepted live DuckDB rows, nulls and
+    provenance; append later calendar dates per series only. New approved postal
+    ZIPs start after the source-wide accepted endpoint. Retain omitted ZIP
+    histories; ignore overlapping revisions and historical backfills. An existing
+    accepted database is required; ZIPs are not Census ZCTAs.
 - source_id: redfin_county_monthly
   provider: Redfin Data Center
-  dataset_name: Housing Market Tracker monthly county data
+  dataset_name: Public monthly county housing-market and price-drop data
   source_page_url: https://www.redfin.com/news/data-center/downloads/
-  download_url: https://redfin-public-data.s3.us-west-2.amazonaws.com/redfin_market_tracker/county_market_tracker.tsv000.gz
+  download_url: https://redfin-public-data.s3.us-west-2.amazonaws.com/redfin_data_center/index.json
   native_frequency: monthly
   geography_levels:
   - county
-  file_format: tsv.gz
+  file_format: zip
   key_variables:
   - median_sale_price
   - homes_sold
@@ -249,16 +270,27 @@ sources:
   - months_of_supply
   - days_on_market
   - price_drop_share
+  - pending_sales
+  - sale_to_list_ratio
   enabled: true
   auto_download: true
+  access_method: official_public_download
   license_or_use_notes: Official Redfin public-data object linked to the Data Center
     product.
-  revision_notes: Subject to revision. Redfin changed the Data Center pipeline in
-    May 2026; cleaner retains seasonal-adjustment fields. The legacy county
-    object reacquired September 22, 2026 still ends in May 2026. Newer Redfin
-    publications exist, but a compatible successor county download has not yet
-    been verified. Strict refresh is held for provider-release review in
-    config/pipeline.yaml; historical observations remain usable as dated.
+  methodology_notes: >-
+    Resolve housing_market.monthly.county.all and price_drops.monthly.county.all
+    from the official public index. Archive both original national CSVs, index,
+    and per-member provenance in one immutable ZIP bundle. Select the eight
+    configured California counties and explicit NSA calendar-month rows.
+    INVENTORY is the month-end stock, never ACTIVE LISTINGS. Divide published
+    percent-active-with-price-drops and average-sale-to-list percentages by 100.
+  revision_notes: >-
+    Successor schema redfin_county_public_monthly_v2 replaces the active full
+    county history at each refresh; never append new months to legacy levels.
+    Reject loss of any previously nonmissing live-DuckDB county/variable/month
+    observation; allow revised values and added dates without splicing.
+    Legacy raw vintages remain immutable. Fixed-reference comparable-county
+    normalization uses separately frozen v2 parameters for the successor history.
 - source_id: redfin_zip_monthly
   provider: Redfin Data Center
   dataset_name: Housing Market Tracker ZIP measures, rolling three months
@@ -279,69 +311,99 @@ sources:
   enabled: true
   auto_download: true
   access_method: official_public_download
-  manual_reason: Automatic acquisition resolves the public national ZIP CSV from
-    Redfin's official file index. An unchanged official file matching one of the
-    three versioned source formats can also be imported with --local-file.
+  manual_reason: "Automatic acquisition resolves the public national ZIP CSV from Redfin's official file index. An unchanged official file matching one of the four versioned source formats can also be imported with --local-file."
   manual_filename: all_zips.csv
   selected_start_date: '2019-01-01'
   rolling_window_months: 3
   expected_columns:
-  - LAST UPDATED
-  - FREQUENCY
-  - PERIOD BEGIN
-  - PERIOD END
-  - REGION ID
-  - REGION TYPE
-  - REGION NAME
-  - METRO
-  - HOMES SOLD
-  - HOMES SOLD MOM (%)
-  - HOMES SOLD YOY (%)
-  - MEDIAN SALE PRICE NSA ($)
-  - MEDIAN SALE PRICE NSA MOM (%)
-  - MEDIAN SALE PRICE NSA YOY (%)
-  - MEDIAN DAYS ON MARKET (DAYS)
-  - MEDIAN DAYS ON MARKET MOM (DAYS)
-  - MEDIAN DAYS ON MARKET YOY (DAYS)
-  - AVERAGE SALE TO LIST RATIO (%)
-  - AVERAGE SALE TO LIST RATIO MOM (PPTS)
-  - AVERAGE SALE TO LIST RATIO YOY (PPTS)
-  - SHARE SOLD ABOVE ORIGINAL LIST (%)
-  - SHARE SOLD ABOVE ORIGINAL LIST MOM (PPTS)
-  - SHARE SOLD ABOVE ORIGINAL LIST YOY (PPTS)
-  - NEW LISTINGS
-  - NEW LISTINGS MOM (%)
-  - NEW LISTINGS YOY (%)
-  - ACTIVE LISTINGS
-  - ACTIVE LISTINGS MOM (%)
-  - ACTIVE LISTINGS YOY (%)
-  - INVENTORY
-  - INVENTORY MOM (%)
-  - INVENTORY YOY (%)
-  - PENDING SALES
-  - PENDING SALES MOM (%)
-  - PENDING SALES YOY (%)
-  - MEDIAN NEW LISTING PRICE ($)
-  - MEDIAN NEW LISTING PRICE MOM (%)
-  - MEDIAN NEW LISTING PRICE YOY (%)
-  - MEDIAN NEW LISTING PRICE PER SQ.FT. ($)
-  - MEDIAN NEW LISTING PRICE PER SQ.FT. MOM (%)
-  - MEDIAN NEW LISTING PRICE PER SQ.FT. YOY (%)
-  - MEDIAN SALE PRICE PER SQ.FT. ($)
-  - MEDIAN SALE PRICE PER SQ.FT. MOM (%)
-  - MEDIAN SALE PRICE PER SQ.FT. YOY (%)
-  - MONTHS OF SUPPLY
-  - MONTHS OF SUPPLY MOM (%)
-  - MONTHS OF SUPPLY YOY (%)
-  - PERCENT OFF MARKET IN TWO WEEKS (%)
-  - PERCENT OFF MARKET IN TWO WEEKS MOM (PPTS)
-  - PERCENT OFF MARKET IN TWO WEEKS YOY (PPTS)
-  methodology_notes: Archive the provider's full national CSV unchanged. The cleaner
-    accepts the exact legacy 20-column, successor 22-column, and official full
-    50-column formats. Only the explicitly mapped measures and ZIPs verified to
-    primary county FIPS 06037 enter clean analytics, within the selected dates.
-    Every observation is an overlapping Rolling 3 Months window dated by PERIOD END.
-    Additional provider fields, including inventory, remain raw-only.
+  - "LAST UPDATED"
+  - "FREQUENCY"
+  - "PERIOD BEGIN"
+  - "PERIOD END"
+  - "REGION ID"
+  - "REGION TYPE"
+  - "REGION NAME"
+  - "IS SEASONALLY ADJUSTED"
+  - "METRO"
+  - "HOMES SOLD"
+  - "HOMES SOLD MOM (%)"
+  - "HOMES SOLD YOY (%)"
+  - "MEDIAN SALE PRICE NSA ($)"
+  - "MEDIAN SALE PRICE NSA MOM (%)"
+  - "MEDIAN SALE PRICE NSA YOY (%)"
+  - "MEDIAN DAYS ON MARKET (DAYS)"
+  - "MEDIAN DAYS ON MARKET MOM (DAYS)"
+  - "MEDIAN DAYS ON MARKET YOY (DAYS)"
+  - "AVERAGE SALE TO LIST RATIO (%)"
+  - "AVERAGE SALE TO LIST RATIO MOM (PPTS)"
+  - "AVERAGE SALE TO LIST RATIO YOY (PPTS)"
+  - "SHARE SOLD ABOVE ORIGINAL LIST (%)"
+  - "SHARE SOLD ABOVE ORIGINAL LIST MOM (PPTS)"
+  - "SHARE SOLD ABOVE ORIGINAL LIST YOY (PPTS)"
+  - "NEW LISTINGS"
+  - "NEW LISTINGS MOM (%)"
+  - "NEW LISTINGS YOY (%)"
+  - "ACTIVE LISTINGS"
+  - "ACTIVE LISTINGS MOM (%)"
+  - "ACTIVE LISTINGS YOY (%)"
+  - "INVENTORY"
+  - "INVENTORY MOM (%)"
+  - "INVENTORY YOY (%)"
+  - "PENDING SALES"
+  - "PENDING SALES MOM (%)"
+  - "PENDING SALES YOY (%)"
+  - "MEDIAN NEW LISTING PRICE ($)"
+  - "MEDIAN NEW LISTING PRICE MOM (%)"
+  - "MEDIAN NEW LISTING PRICE YOY (%)"
+  - "MEDIAN NEW LISTING PRICE PER SQ.FT. ($)"
+  - "MEDIAN NEW LISTING PRICE PER SQ.FT. MOM (%)"
+  - "MEDIAN NEW LISTING PRICE PER SQ.FT. YOY (%)"
+  - "MEDIAN SALE PRICE PER SQ.FT. ($)"
+  - "MEDIAN SALE PRICE PER SQ.FT. MOM (%)"
+  - "MEDIAN SALE PRICE PER SQ.FT. YOY (%)"
+  - "MONTHS OF SUPPLY"
+  - "MONTHS OF SUPPLY MOM (MONTHS)"
+  - "MONTHS OF SUPPLY YOY (MONTHS)"
+  - "PERCENT OFF MARKET IN TWO WEEKS (%)"
+  - "PERCENT OFF MARKET IN TWO WEEKS MOM (PPTS)"
+  - "PERCENT OFF MARKET IN TWO WEEKS YOY (PPTS)"
+  - "AVERAGE SALE TO ORIGINAL LIST RATIO (%)"
+  - "AVERAGE SALE TO ORIGINAL LIST RATIO MOM (PPTS)"
+  - "AVERAGE SALE TO ORIGINAL LIST RATIO YOY (PPTS)"
+  - "SHARE SOLD ABOVE LIST (%)"
+  - "SHARE SOLD ABOVE LIST MOM (PPTS)"
+  - "SHARE SOLD ABOVE LIST YOY (PPTS)"
+  - "SHARE SOLD BELOW LIST (%)"
+  - "SHARE SOLD BELOW LIST MOM (PPTS)"
+  - "SHARE SOLD BELOW LIST YOY (PPTS)"
+  - "SHARE SOLD BELOW ORIGINAL LIST (%)"
+  - "SHARE SOLD BELOW ORIGINAL LIST MOM (PPTS)"
+  - "SHARE SOLD BELOW ORIGINAL LIST YOY (PPTS)"
+  - "SHARE SOLD AT LIST (%)"
+  - "SHARE SOLD AT LIST MOM (PPTS)"
+  - "SHARE SOLD AT LIST YOY (PPTS)"
+  - "SHARE SOLD AT ORIGINAL LIST (%)"
+  - "SHARE SOLD AT ORIGINAL LIST MOM (PPTS)"
+  - "SHARE SOLD AT ORIGINAL LIST YOY (PPTS)"
+  - "AGE OF INVENTORY (DAYS)"
+  - "AGE OF INVENTORY MOM (DAYS)"
+  - "AGE OF INVENTORY YOY (DAYS)"
+  - "INVENTORY OVER 60 DAYS"
+  - "INVENTORY OVER 60 DAYS MOM (%)"
+  - "INVENTORY OVER 60 DAYS YOY (%)"
+  - "PERCENT INVENTORY OVER 60 DAYS (%)"
+  - "PERCENT INVENTORY OVER 60 DAYS MOM (PPTS)"
+  - "PERCENT INVENTORY OVER 60 DAYS YOY (PPTS)"
+  - "OFF MARKET IN ONE WEEK"
+  - "OFF MARKET IN ONE WEEK MOM (%)"
+  - "OFF MARKET IN ONE WEEK YOY (%)"
+  - "PERCENT OFF MARKET IN ONE WEEK (%)"
+  - "PERCENT OFF MARKET IN ONE WEEK MOM (PPTS)"
+  - "PERCENT OFF MARKET IN ONE WEEK YOY (PPTS)"
+  - "OFF MARKET IN TWO WEEKS"
+  - "OFF MARKET IN TWO WEEKS MOM (%)"
+  - "OFF MARKET IN TWO WEEKS YOY (%)"
+  methodology_notes: "Archive the provider's complete national CSV unchanged. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
   license_or_use_notes: Official Redfin Data Center download; the complete
     national file remains immutable raw data and provider postal ZIPs are not Census
     ZCTAs.
@@ -614,6 +676,7 @@ sources:
     terms.
   revision_notes: Historical values may be revised; immutable raw vintages preserve
     retrievals.
+  methodology_notes: "State quarterly purchase-only downloads accept the exact index_nsa/index_sa and indx_nsa/indx_sa header spellings. Ambiguous or missing required columns stop cleaning. Values, quarterly frequency, geography and SA/NSA meaning are unchanged."
 - source_id: fhfa_hpi_metro_purchase_only
   provider: Federal Housing Finance Agency
   dataset_name: Purchase-Only House Price Index for the 100 Largest Metropolitan Areas
@@ -895,19 +958,10 @@ sources:
   - irs_soi_net_migration_agi
   enabled: true
   auto_download: true
-  methodology_notes: Annual county migration inferred from IRS tax return address
-    changes. Exemptions approximate people, returns approximate tax filing units,
-    and AGI is reported in thousands of current dollars. This is migration, not a
-    complete immigration measure; nonfilers and some international movers are not
-    fully represented.
+  methodology_notes: "Annual county migration inferred from IRS tax return address changes. Exemptions approximate people, returns approximate tax filing units, and AGI is reported in thousands of current dollars. This is migration, not a complete immigration measure; nonfilers and some international movers are not fully represented. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   license_or_use_notes: Official IRS SOI public statistics; cite IRS SOI Tax Stats
     Migration Data and review provider notes.
-  revision_notes: Historical files may be revised. The pipeline archives separate
-    official county inflow and county outflow CSV files for each filing-year pair
-    and calculates net migration as inflow minus outflow. The current reliable CSV
-    pattern covers 2010-2011 through 2022-2023. IRS identifies 2022-2023 as the
-    beginning of an enhanced matching process and new series; those observations
-    carry an explicit provider-methodology-break quality flag.
+  revision_notes: "Historical files may be revised. The pipeline archives separate official county inflow and county outflow CSV files for each filing-year pair and calculates net migration as inflow minus outflow. The current reliable CSV pattern covers 2010-2011 through 2023-2024. IRS identifies 2022-2023 as the beginning of an enhanced matching process and new series; those observations carry an explicit provider-methodology-break quality flag."
 - source_id: cdc_wonder_natality_county
   provider: CDC WONDER / National Center for Health Statistics
   dataset_name: Natality, 2007-2024, year by county
@@ -1629,6 +1683,8 @@ sources:
     CENSUS_API_KEY is required for a future refresh. Used as an input to an
     explicitly documented mortgage-debt proxy; ACS does not
     directly publish outstanding mortgage balances.
+# Supplemental homelessness source contracts and compatibility findings:
+# docs/source_definitions_and_methods.md#homelessness-supplemental-sources
 - source_id: hud_pit_coc_2007_2025
   provider: U.S. Department of Housing and Urban Development
   dataset_name: 2007-2025 Point-in-Time Estimates by Continuum of Care
@@ -1662,6 +1718,92 @@ sources:
     provider workbook, retrieval timestamp, and checksum.
   revision_notes: The active official workbook covers 2007-2025. Archive every
     retrieval because PIT estimates and workbook structure may be revised.
+- source_id: ca_hdis_system_performance
+  provider: California Interagency Council on Homelessness
+  dataset_name: CA System Performance Measures Statewide and by CoC
+  source_page_url: https://lab.data.ca.gov/dataset/ca-system-performance-measures-statewide-and-by-coc
+  download_url: https://data.ca.gov/api/3/action/datastore_search?resource_id=e02178d9-1d34-4798-9979-f50af9f1742e
+  native_frequency: annual
+  geography_levels: [continuum_of_care, county, state]
+  file_format: zip
+  raw_subdir: ca_hdis
+  access_method: documented_public_ckan_api
+  destination_clean_table: clean.ca_hdis_system_performance
+  destination_analytical_table: ''
+  selected_start_date: '2020-01-01'
+  selected_end_date: '2025-12-31'
+  key_variables: [hud_pit_overall_homeless_annual, hud_pit_unsheltered_homeless_annual]
+  enabled: true
+  auto_download: true
+  methodology_notes: >-
+    Archive complete CKAN package, DataStore records, and dictionary responses.
+    Retain every native location/metric/period field as text in
+    raw.ca_hdis_system_performance, including explicit California and Los Angeles
+    County rows. Map only PIT Count and M1b at native CoC geography to the existing
+    total and unsheltered PIT IDs in a separate clean reconciliation table.
+    HDIS rows are not promoted into canonical facts: M1b can refer to the most
+    recent count year rather than the reporting-column year. Preserve N/A,
+    including 2021; never derive sheltered counts or quarterly observations.
+    Quarterly publication does not change annual observation frequency.
+  license_or_use_notes: Official public California Open Data API; no credential required.
+  revision_notes: Retain each immutable API snapshot and complete pagination evidence; preserve provider dictionary inconsistencies without silently correcting source text.
+- source_id: lahsa_pit_coc_2026
+  provider: Los Angeles Homeless Services Authority
+  dataset_name: 2026 Greater Los Angeles Homeless Count Los Angeles CoC Data Summary
+  source_page_url: https://www.lahsa.org/documents?id=10076-hc26-coc-data-summary
+  download_url: https://www.lahsa.org/item.ashx?id=10076-hc26-coc-data-summary.pdf
+  native_frequency: annual_point_in_time
+  geography_levels: [continuum_of_care]
+  file_format: pdf
+  raw_subdir: lahsa
+  access_method: official_public_document
+  destination_clean_table: clean.lahsa_pit_coc_2026
+  destination_analytical_table: analytics.coc_annual_controls
+  selected_start_date: '2026-01-01'
+  selected_end_date: '2026-12-31'
+  key_variables: [hud_pit_overall_homeless_annual, hud_pit_sheltered_homeless_annual, hud_pit_unsheltered_homeless_annual]
+  enabled: true
+  auto_download: true
+  methodology_notes: >-
+    Extract only the All Persons total/sheltered/unsheltered estimates from the
+    official full CA-600 summary, not raw sub-tract counts. Verify 2026 title,
+    LA CoC geography, consistent footer dates, unique count row, and component
+    reconciliation. Preserve January 2026 count-period context; December 31 is
+    an annual indexing convention, not the count date. Exclude Long Beach,
+    Pasadena, and Glendale; no county, composite, ZIP, or tract rows are derived.
+    Retain existing PIT variable IDs. Prefer HUD at overlapping keys, including
+    nulls; use LAHSA for keys absent from HUD. HDIS remains reconciliation-only.
+  license_or_use_notes: Official public LAHSA PDF; normal Documents page session/referrer, no credential required.
+  revision_notes: Preserve data-as-of and PDF-created dates separately. Archive each new checksummed retrieval; this source is explicitly the 2026 CA-600 release.
+- source_id: hsh_county_quarterly_reports
+  provider: Los Angeles County Homeless Initiative / Homeless Services and Housing
+  dataset_name: Selected homelessness system flows from county quarterly reports
+  source_page_url: https://homeless.lacounty.gov/quarterly-reports/
+  download_url: https://homeless.lacounty.gov/quarterly-reports/
+  native_frequency: mixed_report_periods
+  geography_levels: [county, service_planning_area, provider_reported_geography]
+  file_format: pdf|html|json
+  raw_subdir: hsh_quarterly_reports
+  access_method: official_public_report_archive
+  destination_clean_table: raw.hsh_quarterly_flows
+  destination_analytical_table: ''
+  key_variables: []
+  enabled: true
+  auto_download: true
+  methodology_notes: >-
+    Discover all pagination, report pages, and PDF links from the official archive.
+    Preserve immutable response bytes and per-file provenance. Retain only
+    newly engaged unsheltered persons, interim-housing entries/enrollment, and
+    permanent-housing exits/placements selected by explicit source labels.
+    Keep original program, geography, units, period labels and source-cell
+    provenance. Full PDF text, generic cells and OCR payloads are internal
+    extraction evidence, excluded from active database tables. Store selected
+    native flows and a minimal report provenance index without new analytical
+    variable IDs or harmonization into PIT stocks. Publication dates are not
+    observation dates. Preserve quarterly, fiscal-year and cumulative periods;
+    never infer quarters from report numbers, allocate geography or sum programs.
+  license_or_use_notes: Official public county reports; no credentials required.
+  revision_notes: Preserve each retrieved vintage, original filename, URL, retrieval timestamp and SHA-256. Rediscover the published archive on refresh; never overwrite raw files.
 - source_id: hud_usps_ncwm_quarterly
   provider: HUD-USPS
   dataset_name: HUD aggregated USPS administrative data on residential address vacancies

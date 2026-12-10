@@ -1,23 +1,55 @@
 # Los Angeles Housing Database
 
-Use the local **DuckDB database** to explore Los Angeles housing data, retrieve
-tables or individual series with SQL, and load query results directly into Python
-for modeling and forecasting research. The database includes observations,
-analytical panels, variable definitions, and provenance.
+This project uses a local, writable **DuckDB database** for housing research and
+forecasting across Los Angeles postal ZIP codes and eligible California counties.
+GitHub contains the code, configuration, documentation, tests, and selected reviewed
+results. The database and source archives must be provisioned separately.
 
-To reproduce the completed housing forecasting exercises, run
-`python run_forecasting.py` in the project environment with the working DuckDB
-provisioned. The [Week 1 forecast guide](docs/forecasting_week1.md) explains the
-sample split and links the memo, model estimates, accuracy tables, and figures.
-The complete answers are available in [Word](output/forecasting/week1/week1_exercises.docx),
-[PDF](output/forecasting/week1/week1_exercises.pdf), and
-[Markdown](output/forecasting/week1/week1_exercises.md). Every task and question
-within Exercises 1–7 has its own numbered response, followed by the three final
-interpretation answers.
-The final answers quantify forecast-horizon and specification sensitivity, with
-separate comparisons for prices, rents, permits, inventory, and counties.
-The [full-project model design](docs/forecasting_model_design.md) translates those
-results into proposed lag structures, growth measures, inputs, and validation steps.
+## Current forecasting framework
+
+The current reviewed delivery is dated **December 10, 2026**. Start with the
+[model results](docs/forecasting_results.md) and the
+[assumptions and failure register](docs/forecasting_assumptions_and_failures.md).
+These explain what was estimated, which inputs or models failed, the fallback
+comparisons, and the limits of the evidence.
+
+| Current work | Status and guide |
+|---|---|
+| County and LA postal-ZIP forecasts | Eight counties have accepted core data in live DuckDB. LA ZIP eligibility is checked against all 477 reference entries; the current choices cover 274 price ZIPs and 74 rent ZIPs. See the [finalization guide](docs/forecasting_finalization.md). |
+| October 2025 macro interpolation | Eight unemployment values and one LA-area CPI value are estimated in a separate, flagged table. Original observations remain unchanged. See [why interpolation was needed and its exact construction](docs/forecasting_interpolation.md). |
+| M3/M8 restoration | All 21 affected county choices and 631 affected ZIP choices now fit stably. Recent price errors often favor the complete-data fallback; restoration does not establish improved accuracy. |
+| M5 financing comparison | The finalization reruns the retained 20%-down payment specification and two matched controls. The separate earlier 10%/20% scenario comparison is documented in the assumptions register; 10% is not silently presented as part of the final shortlist. |
+| M6 and M7 | M6 is discontinued for this iteration. M7 is one exploratory debt comparison, excluded from final model selection. Unresolved financing inputs are documented as future work. |
+| Native Stata | All Stata code is in the separate [stata/ folder](stata/README.md), with setup, commands, inputs, and limitations. Native execution remains unverified because a licensed installation was unavailable. |
+| Future projections | Current operational forecasts start in October 2026. March 2027 is five monthly forecast steps from that endpoint. Exact training dates and input flags are included in the result tables. |
+
+Read the [detailed interpolation report](output/pdf/BVAR_Interpolation_2026_12_10.pdf)
+and the selected reviewed tables under [current results](output/forecasting/current/).
+Those are published evidence from the stated run, not a live connection to the
+local database. Full generated experiments remain under ignored `output/` paths.
+Older narrative reports and intermediate results are retained in Git history or
+the local ignored archive; they are not the active model-selection framework.
+
+With the working project provisioned, run the current full modeling workflow from
+the project root:
+
+```powershell
+.\.venv\Scripts\python.exe run_final_forecasting.py --stage all
+```
+
+On macOS/Linux, use `.venv/bin/python` instead. This command runs the fixed
+county/ZIP comparisons, retained M5 and exploratory M7, the operational selection,
+and the approved interpolation extension. It does not download new source data.
+To rerun only the interpolation extension after the base comparison is available,
+use `python run_interpolated_forecasting.py --stage all` in the activated project
+environment. Read the reproduction guides before changing data or parameters.
+
+After reviewing a completed rerun, `python scripts/publish_forecasting_evidence.py`
+updates the declared Git-visible result/failure tables and their checksum manifest.
+Commit and push those artifacts with the corresponding code and documentation;
+running a forecast alone does not update GitHub.
+
+## Start here
 
 **First-time collaborator setup: steps 1–4, in order.** Each step contains its
 Windows and macOS/Linux commands; the collaborator uses only the matching
@@ -55,13 +87,60 @@ indicator family. Finance, homebuying scenarios, and regime datasets use more
 specific groups so related measures are easier to find. These headings organize
 the picker; variable definitions, Domain filters, and exported values stay the same.
 
+## Free hosted viewer trial
+
+[Open the public read-only trial](https://la-housing-data-trial.pages.dev/).
+It updates only when a maintainer republishes a generated build. The website's
+dataset menu and build timestamp identify the version currently deployed.
+
+The hosted viewer lets readers open the website without cloning
+the project or installing Python. It publishes **27 entries:
+23 datasets from the local browser catalog and four structured HDIS/HSH supplements**,
+including general observations, finance Versions A/B/C, county/ZIP/control panels,
+regimes, scenarios, and the nine housing constructions. The supplements include
+HDIS native metrics and noncanonical PIT
+comparisons, plus HSH selected report flows and the report index. It excludes the
+two restricted sources described below. This is the public viewing/export layer;
+the working research database remains local.
+
+Click **Preview data** to move directly to the results area. The first 20
+matching rows appear as files load, while a progress message counts the remaining
+matches. The final count is shown when scanning finishes; CSV downloads include
+every matching row.
+
+For charts of **Nine housing constructions**, select a measure first. The place
+and row-type menus show combinations with numeric observations in the published
+data. A sole applicable row type is selected automatically. County-level
+unemployment cannot be charted for a postal ZIP. County-wide ZIP regime summaries
+also need a regime, and transitions need a source and destination regime.
+The chart reports its available date coverage; missing periods remain gaps.
+
+A maintainer with the provisioned project builds it with
+`python run_static_browser.py`. The command prints a new folder under
+`output/public_browser/`; its `site/` subfolder is the standalone website to
+upload to a static host. The [free hosting guide](docs/query_and_export_commands.md#free-hosted-viewer-trial)
+explains Cloudflare Pages Direct Upload, the included `pages.dev` address, and
+later updates. No domain purchase is needed for the trial. Generating a folder
+does not publish a website or establish a live URL.
+
+The viewer preserves existing observations, nulls, identifiers, frequency rules,
+definitions, and provenance. It does not fetch new releases: maintainers refresh
+and validate the working project, regenerate the site, and deploy the new build.
+The eight HUD-USPS variables and three Moody's-derived BAA10Y variables are
+excluded, along with raw archives, archived NSA rent vintages, private project
+files, and the DuckDB file. Free hosting still has asset/upload limits; it is not
+unlimited database hosting. Contributors who change code or data continue to use the full
+working project and writable DuckDB through the Git/CLI workflow below, with
+ignored data and required build inputs provisioned separately.
+
 ## Before you start
 
 A collaborator needs repository access, an internet connection, and enough local
 space for the working database, source archives, build products, and local backups.
-The Git clone contains code, configuration, and tracked metadata/documentation.
-The database and raw/generated data are excluded from Git and must be provisioned
-separately as part of the full working project, as explained in step 3.
+The Git clone contains code, configuration, tracked metadata/documentation, and
+the selected reviewed results linked above. The database, raw archives, full
+model-input panels and other generated products are excluded from Git and must
+be provisioned or rebuilt separately, as explained in step 3.
 
 | Window or prompt | Purpose |
 |---|---|
@@ -272,7 +351,8 @@ location, preserving these paths and their matching provenance records:
 - Ignored provenance files such as `metadata/raw_file_manifest.csv` and
   `metadata/version_a_raw_file_manifest.csv`, together with the matching build
   records and the code revision used to produce the data.
-- Required provenance and validation evidence under `output/qa/`.
+- Required provenance and validation evidence under `output/qa/`, including
+  `output/qa/hsh_quarterly_reports/inventory.json` for the county-report archive.
 
 Both people close database applications before transferring a database file.
 Preserve existing local work before placing supplied files; never overwrite an
@@ -290,6 +370,10 @@ If the database needs to be built from provisioned inputs, follow
 Its `run_pipeline.py --stage all --offline` command rebuilds the general layers;
 it does not supply missing archives or reconstruct all finance layers. A complete
 workspace must also contain the required finance inputs and products.
+Zillow append-only cleaning additionally requires the existing accepted DuckDB
+history, including its original row provenance. A missing database or missing
+accepted Zillow source history stops cleaning: provision or restore the accepted
+working state first. The newest raw CSV alone cannot reconstruct that history.
 `run_system_refresh.py` requires an existing database and frozen finance A files;
 it is not an empty-clone installer.
 
@@ -417,6 +501,27 @@ explains, in order, how to:
 
 The [data inventory](docs/data_inventory_and_limitations.md) describes product
 choices and links to source/finance methods for interpreting modeled values.
+For homelessness, the supplemental-source adapters retain the three existing
+annual PIT IDs. The verified LAHSA 2026 summary supplies CA-600 observations
+where HUD has no key; HUD remains preferred, including its intentional nulls.
+HDIS's complete provider records, dictionary, and PIT comparisons are materialized
+as `raw.ca_hdis_system_performance`,
+`metadata.ca_hdis_system_performance_dictionary`, and
+`clean.ca_hdis_system_performance`. Its service measures remain provider-native,
+and its PIT rows are for reconciliation because the reporting year can differ
+from the count year. See the [homelessness methods](docs/source_definitions_and_methods.md#homelessness-supplemental-sources)
+for exact tables, stock-versus-program-flow distinctions, geography limits, and
+the source selection rule. These tables are produced by the normal source
+acquisition and database build; a source-reference document alone does not update
+an existing database.
+The county reports contribute only three selected flow families to
+`raw.hsh_quarterly_flows`: newly engaged unsheltered people, interim-housing
+entries/enrollment, and permanent-housing exits/placements.
+`raw.hsh_quarterly_reports` retains a minimal PDF provenance index.
+The native schema dictionary is `metadata.hsh_quarterly_report_dictionary`.
+Original periods, units, programs and geography labels remain distinct; these
+source-native records add no analytical variable IDs. Full PDF text, unrelated
+cells and OCR payloads are excluded from active database tables.
 After exploration, `.quit` closes DuckDB and returns to the terminal.
 
 ## 6. Use query results for modeling
@@ -465,10 +570,55 @@ workflow locally. Use step 8 to retrieve accepted code changes first, then selec
 a refresh command that matches the intended data update.
 
 **The whole-project update command is `run_system_refresh.py`.**
-It refreshes the configured general sources and tables, rebuilds finance B,
-builds or validates the finance C cutoff, and validates the integrated database.
+It refreshes eligible sources using each source's configured rules: the four
+Zillow price/rent sources append new months while other sources use their normal
+refresh methods. No separate Zillow command is required. Held, manual, or failed
+sources retain their accepted data and appear in the results; they do not prevent
+eligible sources from updating. The combined database must pass validation.
 `run_pipeline.py --stage refresh` is the narrower choice for general data only;
 it does not recompute finance B/C. The maintainer chooses one workflow.
+
+Under the current Zillow append-only policy, the integrated command also retains
+finance B/C automatically and reports the outstanding finance-input policy work.
+Their raw-file loader must be adapted before those products can follow the same
+history-preservation rule. Frozen Version A remains unchanged.
+
+**Zillow refresh preserves accepted history.** For county and postal-ZIP ZHVI
+and smoothed, seasonally adjusted ZORI, existing live DuckDB observations,
+including nulls and their provenance, remain unchanged. Refresh appends only
+later calendar months for each existing series. Newly appearing, approved
+geographies can start only after the source-wide accepted endpoint; omitted
+geographies retain their earlier observations. Historical provider revisions and
+backfills are archived but are not applied to accepted rows. See the
+[Zillow history policy](docs/source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh)
+for the exact rules and provisioning requirements.
+
+For an optional Zillow-only update, select all four sources together:
+
+```powershell
+.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source zillow
+```
+
+This selects county and postal-ZIP prices (`zhvi`) and active smoothed,
+seasonally adjusted rents (`zori_smoothed_sa`), then rebuilds and validates
+DuckDB and updates the saved exports. Existing observations remain unchanged;
+only eligible later months are appended. A successful check with no newer
+provider months adds no observations. The source group does not select Redfin,
+HDIS, or other sources with unresolved refresh requirements.
+Zillow refresh rejects `--start-date` and `--end-date`, since those rebuild
+filters could truncate accepted history; filter queries or exports afterward.
+
+If using the integrated command instead, run
+`run_system_refresh.py --source zillow --skip-version-b --skip-version-c` with
+the same Python executable. Those flags explicitly skip finance B/C; without
+them, the current preservation-policy hold retains B/C and reports the reason.
+The unfiltered command already includes Zillow alongside the other sources.
+
+The append-only Zillow update uses the general-data workflow and does not rebuild
+finance B/C. Their current county-Zillow loader reads a selected raw snapshot
+directly, so rebuilding those products would not implement this preservation
+policy. The whole-project command therefore retains B/C while this policy is
+active; adapting finance inputs and lineage requires a separate methodology change.
 
 The whole-project command requires a **fully provisioned research workspace**:
 installed packages, existing source archives, permitted
@@ -497,7 +647,7 @@ the command for the matching operating system and waits for the prompt to return
 .venv/bin/python run_system_refresh.py
 ```
 
-The default finance C information cutoff is **today's UTC date**. To choose a
+When a finance C build is eligible, its default information cutoff is **today's UTC date**. To choose a
 specific cutoff, the maintainer uses the guide's `--information-cutoff` instructions. Existing
 C vintages and frozen A remain preserved. Fixed source editions are checked within
 their configured scope; this command does not silently replace them with newer
@@ -521,8 +671,8 @@ echo $?
 | Result | What to do before modeling |
 |---|---|
 | `0` | Refresh completed for the configured scope. Review coverage, QA, and fixed-edition limitations. |
-| `2` | Rebuild completed, but manual source checks or other reported actions remain. Resolve or document those limitations before choosing model inputs. |
-| `1` | Refresh failed and may have updated only some products. Read the reported error and refresh reports; do not treat this as a completed update. |
+| `2` | Eligible updates were published after validation, but some sources or finance products retained their previous data. Read every reported reason before choosing model inputs. |
+| `1` | A fatal preflight, missing-baseline, build, or structural QA error stopped completion. Read the run logs; do not treat this as a completed update. |
 
 **Reopen the CSV Data Browser after updating the database.** Before refreshing,
 stop its server with **Ctrl+C** in the terminal that launched it and close the
@@ -545,12 +695,12 @@ refresh logs and actions to resolve before modeling.
 Redfin ZIP acquisition uses the provider's public file index and downloads its
 national CSV directly (about 1.3 GB); no browser automation or API key is needed.
 The cleaner keeps the newer days-on-market YoY change in days separate from the
-legacy percentage measure. **The county Redfin source still has a methodology
-review hold. A whole-project, all-general-source, or combined Redfin refresh cannot
-finish successfully while that hold remains.** The command reports the blocker;
-successful ZIP acquisition does not clear it. See
-[Redfin downloads](docs/database_build_and_refresh.md#redfin-downloads) for the
-current source status and the independent ZIP refresh.
+legacy percentage measure. County acquisition now resolves the official public
+monthly housing-market and price-drop CSVs from the same index. Each refresh
+replaces the full active county history from the newer release, preserving old
+raw vintages and avoiding a splice between revised and legacy levels. County
+normalization uses separately frozen v2 parameters. See
+[Redfin downloads](docs/database_build_and_refresh.md#redfin-downloads).
 
 For **only the general sources and tables**, the maintainer can choose the
 following alternative. It includes cleaning, rebuilding, validation, and exports,
@@ -570,8 +720,8 @@ command, not an additional setup step.
 ```
 
 To select **both Redfin county and ZIP sources**, the smaller alternative below
-acquires and cleans those sources, then rebuilds shared outputs once. It remains
-subject to the county hold and does not recompute finance B/C.
+acquires and cleans those sources, then validates a candidate database before
+publishing it. It does not recompute finance B/C.
 
 **Windows PowerShell — both Redfin sources:**
 
@@ -625,7 +775,11 @@ starts the same browser. Keep the new launcher terminal running while using the
 page. Choose the dataset and filters again, then click **Preview data** or
 **Download CSV**. Leave **Through** blank to include all available later dates.
 Reopening displays supported datasets from the current local database; adding a
-new source table to the browser menu requires browser integration.
+new source table to the browser menu requires browser integration. The selected
+HSH report flows and original HDIS supplementary tables remain available through
+SQL, with a separate selected HSH CSV export; the expanded static publication
+contract includes these supplements separately from the local browser catalog.
+
 ## 8. Update an existing copy
 
 Reuse the full working project and `.venv`. Git updates code and tracked metadata;
@@ -693,9 +847,11 @@ The integrated-refresh preflight is available as
 `.\.venv\Scripts\python.exe run_system_refresh.py --check` on Windows or
 `.venv/bin/python run_system_refresh.py --check` on macOS/Linux. It reports known
 requirements without downloading or rebuilding. It does not check every source
-file or prove the full data transfer is complete. **The current Redfin county
-methodology hold blocks a complete all-source refresh.** Resolve the reported
-issue or document the narrower update; do not describe a failed run as complete.
+file or prove the full data transfer is complete. Redfin county now uses the
+official successor download and replaces its complete active history after
+validation; its archived raw vintages remain unchanged. The all-source command
+can publish validated updates with code 2 when other sources or finance products
+are retained. Read the retained-source report; a code-1 run is not complete.
 
 After a build or refresh, inspect its logs and run validation separately:
 
@@ -780,9 +936,11 @@ The maintainer installs the pulled code's requirements. **Windows PowerShell:**
 
 The maintainer then builds the intended database using the
 [build and refresh guide](docs/database_build_and_refresh.md). The command
-depends on the change and available source inputs. The existing Redfin county
-refresh hold remains in force; a blocked all-source refresh is not a successful
-complete refresh. Report the actual updated sources and coverage.
+depends on the change and available source inputs. Redfin county uses its
+validated successor download; Zillow price/rent updates preserve accepted
+history and append eligible months. Other sources and finance products can
+still require manual action. Report the actual updated sources and coverage;
+code 2 does not mean every source is current.
 
 **B. Validate before the final review and commit.** The maintainer closes DuckDB
 with `.quit`, stops the Data Browser with **Ctrl+C** in its terminal, and closes
@@ -1009,7 +1167,7 @@ database backups or perform background synchronization.
 | Package installation reports an error | Stop before the next step. Check the internet connection and Python version; give the complete error to the maintainer if retrying does not resolve it. |
 | Database not found | Complete step 3; cloning alone does not provide the database. |
 | Missing raw archives, manifests, or frozen finance inputs | Complete the working-data provisioning in step 3; `git pull` does not supply these files. |
-| Whole-project refresh reports the Redfin county hold | Follow the reported methodology review requirement. Do not bypass the hold or claim a complete refresh. |
+| Redfin county successor refresh fails validation | Inspect the source status and publication report. Raw archives remain immutable; a failed candidate does not replace live DuckDB. |
 | GitHub authentication fails | Run `gh auth status` and complete step 1 with the repository-authorized account. |
 | `duckdb.exe` cannot be found | Return to the project folder and rerun step 2's `pip install -r requirements.txt` command. |
 | SQL produces a PowerShell error | Start DuckDB first; paste SQL at its `D` prompt. |
@@ -1029,18 +1187,24 @@ Explorer problem. The original message helps the maintainer identify the cause.
 
 ## Where to find things
 
-This README covers setup and the first SQL query. Each of the seven guides below
-has one purpose. Replaced guides and dated narrative reports remain in Git history.
+This README covers the current research workflow, setup and the first SQL query.
+The guides below cover maintained methods and results. Superseded narrative
+reports remain in Git history or the ignored local archive.
 Each top-level module folder has a short `README.md` explaining its role,
 key files, and inputs/outputs. Nested modules are described in their parent guide.
 
 | Guide | Read it for… |
 |---|---|
+| [Current model results](docs/forecasting_results.md) | Selected models, comparison evidence, actual training dates, and published result files. |
+| [Assumptions and failure register](docs/forecasting_assumptions_and_failures.md) | Input/model assumptions, exclusions, failed specifications, fallbacks, and unresolved work. |
+| [Forecasting reproduction](docs/forecasting_finalization.md) | Fixed specifications, model selection, county/ZIP scope, and reproducible Python commands. |
+| [October 2025 interpolation](docs/forecasting_interpolation.md) | Reason for the missing values, exact estimates, provenance, timing restrictions, and sensitivity tests. |
+| [Native Stata](stata/README.md) | Separate native code, estimation inputs, execution steps, and unverified items. |
 | [DuckDB SQL guide](docs/duckdb_sql_guide.md) | Primary workflow: view tables, query data, and prepare model inputs. |
 | [Data inventory and limitations](docs/data_inventory_and_limitations.md) | Available layers, coverage records, missing targets, and limitations. |
 | [CSV browser and export commands](docs/query_and_export_commands.md) | Alternative downloads, Excel import, repeatable export filters, and metadata meanings. |
 | [Database build and refresh](docs/database_build_and_refresh.md) | Acquisition, rebuilds, updates, provenance, and QA. |
-| [Source definitions and methods](docs/source_definitions_and_methods.md) | Rental availability, insurance, debt, construction, and eviction methods. |
+| [Source definitions and methods](docs/source_definitions_and_methods.md) | Rental availability, insurance, debt, construction, eviction, and supplemental homelessness sources. |
 | [Housing finance versions](docs/housing_finance_versions.md) | Benchmark A, retrospective B, and real-time C. |
 | [County and ZIP housing indicators](docs/county_and_zip_housing_indicators.md) | Momentum, tightness, valuation, heat, and market regimes. |
 
@@ -1048,14 +1212,15 @@ key files, and inputs/outputs. Nested modules are described in their parent guid
 |---|---|
 | `Open_Data_Browser.cmd` | Windows launcher for the alternative CSV browser. |
 | `run_system_refresh.py` | One-command data refresh and rebuild; see the update schedule in the build and refresh guide. |
-| [docs/](docs/README.md) | Index of the seven guides above. |
+| [docs/](docs/README.md) | Index of the maintained modeling and database guides. |
 | `metadata/data_dictionary.csv` | Variable names, IDs, definitions, units, and classifications. |
 | [metadata/](metadata/README.md) | Inventories, coverage, provenance, audit evidence, and frozen model parameters. |
 | [config/](config/README.md) | Sources, variables, geography references, and method settings. |
 | [database/](database/README.md) | Local DuckDB file used for SQL and analysis; not included in Git. |
 | [data/](data/README.md) | Storage-layer map for source archives, clean inputs, and final analytical products. |
 | [output/](output/README.md) | Generated CSVs, coverage, QA reports, and local historical report archives. |
-| [src/](src/README.md) | Pipeline modules and their responsibilities. |
+| [src/](src/README.md) | Pipeline and modeling modules and their responsibilities. |
+| [stata/](stata/README.md) | Separate native Stata/Mata code and execution guide. |
 | [scripts/](scripts/README.md) | Source refresh helpers, audits, browser page, and preserved document tools. |
 | [sql/](sql/README.md) | Saved model-input query, database schemas, optional views, and checks. |
 | [tests/](tests/README.md) | Verification and required local fixtures. |
@@ -1073,7 +1238,8 @@ in a local build.
 maintained build. The local database's contents determine which data are available.
 
 The [housing finance guide](docs/housing_finance_versions.md) compares Versions A/B/C.
-Historical workbooks and previews from the former `outputs/` folder are retained
-locally under `output/archive/legacy_reports/`. The six previously published
-workbooks also remain in Git history. Their useful explanations are consolidated
-in the data and finance guides; current inventories take precedence over those historical reports.
+Current source adapters and accepted-history rules are documented in the
+[build and refresh guide](docs/database_build_and_refresh.md) and
+[source methods](docs/source_definitions_and_methods.md). The live database's
+nonmissing coverage, rather than geography registration or an older report,
+determines whether an input can be used in a new forecast.

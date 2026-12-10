@@ -1,0 +1,1 @@
+geo_id,outcome,selection_horizon,horizon,variant,spec_id,estimator,origin,target_month,actual,predicted,error,status,reason,radius,stable,train_start,imputation_anchor_month_not_after_origin,real_time_release_availability_verified,rent_join_review_flag,information_status,used_for_selection

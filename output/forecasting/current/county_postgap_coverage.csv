@@ -1,0 +1,22 @@
+geo_id,outcome,selection_horizon,horizon,latest_actual,expected_origin_count,first_origin,last_origin,reason
+COUNTY_06001,i,12,12,2026-11,1,2025-11,2025-11,Post-gap observed targets available
+COUNTY_06001,p,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06037,p,3,3,2026-10,9,2025-11,2026-07,Post-gap observed targets available
+COUNTY_06037,p,6,6,2026-10,6,2025-11,2026-04,Post-gap observed targets available
+COUNTY_06037,p,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06059,i,12,12,2026-11,1,2025-11,2025-11,Post-gap observed targets available
+COUNTY_06065,p,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06065,r,3,3,2026-10,9,2025-11,2026-07,Post-gap observed targets available
+COUNTY_06065,r,6,6,2026-10,6,2025-11,2026-04,Post-gap observed targets available
+COUNTY_06065,r,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06067,i,12,12,2026-11,1,2025-11,2025-11,Post-gap observed targets available
+COUNTY_06067,p,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06067,r,3,3,2026-10,9,2025-11,2026-07,Post-gap observed targets available
+COUNTY_06067,r,6,6,2026-10,6,2025-11,2026-04,Post-gap observed targets available
+COUNTY_06067,r,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06071,r,3,3,2026-10,9,2025-11,2026-07,Post-gap observed targets available
+COUNTY_06071,r,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06073,r,6,6,2026-10,6,2025-11,2026-04,Post-gap observed targets available
+COUNTY_06073,r,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim
+COUNTY_06085,i,12,12,2026-11,1,2025-11,2025-11,Post-gap observed targets available
+COUNTY_06085,p,12,12,2026-10,0,,,No observed post-gap 12-month target; no accuracy claim

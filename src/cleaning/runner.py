@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 import pandas as pd
@@ -32,12 +33,25 @@ from src.cleaning.hud_pit import (
     LA_FOUR_COC_IDS,
     clean_hud_pit,
 )
+from src.cleaning.hdis import clean_hdis
+from src.cleaning.lahsa import clean_lahsa
+from src.cleaning.hsh_reports import clean_hsh_reports
+from src.cleaning.hsh_selected_flows import (
+    TRANSFORMATION_ID as HSH_SELECTION_TRANSFORMATION_ID,
+    clean_hsh_selected_flows,
+)
 from src.cleaning.official import clean_hvs
 from src.cleaning.redfin import clean_redfin
+from src.cleaning.redfin_county import (
+    clean_redfin_county_bundle, load_accepted_redfin_county_history,
+)
 from src.cleaning.redfin_zip import clean_redfin_zip_key_metrics
 from src.cleaning.sipp import SOURCE_IDS as SIPP_SOURCE_IDS
 from src.cleaning.sipp import clean_sipp_state_sensitivity
 from src.cleaning.zillow import clean_zillow
+from src.cleaning.zillow_history import (
+    ZILLOW_APPEND_SOURCES, load_accepted_zillow_history, zillow_history_policy,
+)
 from src.cleaning.macro_rates import RATE_SERIES, clean_macro_rates
 from src.cleaning.macro_labor import clean_macro_labor
 from src.cleaning.macro_bea_claims import clean_macro_bea_claims
@@ -52,6 +66,8 @@ REQUIRED_PAUSED_VARIABLE_SOURCE_IDS = frozenset(
     {
         CA_DOI_SOURCE_ID,
         CA_CPI_SOURCE_ID,
+        "ca_hdis_system_performance",
+        "lahsa_pit_coc_2026",
         *CENSUS_PEP_SOURCE_IDS,
     }
 )
@@ -64,6 +80,10 @@ MACRO_CLEANING_MODULES = {
     "dol_ca_ui_claims": "src.cleaning.macro_bea_claims",
     "bea_ca_real_gdp": "src.cleaning.macro_bea_claims",
 }
+HOMELESSNESS_CLEANING_MODULES = {
+    "ca_hdis_system_performance": "src.cleaning.hdis",
+    "lahsa_pit_coc_2026": "src.cleaning.lahsa",
+}
 
 
 def _macro_transformation_details(
@@ -74,13 +94,13 @@ def _macro_transformation_details(
 ) -> dict[str, str]:
     """Add exact dictionary formulas, actual module and archived-source lineage.
 
-    Legacy source log rows are unchanged. For a macro transformation group, every
+    Legacy source log rows are unchanged. For a registered transformation group, every
     emitted variable must have an explicit dictionary transformation; a generic
     normalization description must not conceal a growth or aggregation rule.
     Cleaned provider-last-updated metadata takes precedence over the archive
     fallback, because BEA's release date is parsed from the provider ZIP member.
     """
-    module = MACRO_CLEANING_MODULES.get(source_id)
+    module = MACRO_CLEANING_MODULES.get(source_id) or HOMELESSNESS_CLEANING_MODULES.get(source_id)
     if module is None:
         return {}
     definitions = {str(item["variable_id"]): item for item in variables}
@@ -250,6 +270,35 @@ def _source_archive_paths_by_period_and_direction(
     return selected
 
 
+def _hsh_archive_files(config: ProjectConfig, vintage: str | None = None) -> list[tuple]:
+    """Select the latest PDF vintage per observed report/download link."""
+    manifest = config.root / "metadata/raw_file_manifest.csv"
+    if not manifest.is_file():
+        return []
+    rows = pd.read_csv(manifest, dtype=str).fillna("")
+    if "artifact_role" not in rows:
+        return []
+    rows = rows.loc[
+        rows["source_id"].eq("hsh_county_quarterly_reports")
+        & rows["artifact_role"].eq("quarterly_report_pdf")
+    ].copy()
+    if rows.empty:
+        return []
+    rows["_retrieved"] = pd.to_datetime(rows["retrieved_at"], utc=True, errors="raise", format="mixed")
+    if vintage:
+        rows = rows.loc[rows["_retrieved"] < pd.Timestamp(vintage, tz="UTC") + pd.Timedelta(days=1)]
+    rows = rows.sort_values("_retrieved").drop_duplicates(["report_number", "download_url"], keep="last")
+    selected = []
+    for record in rows.drop(columns="_retrieved").to_dict("records"):
+        if not record.get("source_publication_date"):
+            record["source_publication_date"] = None
+        path = config.root / record["relative_path"]
+        if not path.is_file():
+            raise FileNotFoundError(f"Archived county report PDF is missing: {path}")
+        selected.append((path, record))
+    return selected
+
+
 def clean_sources(
     config: ProjectConfig,
     source_filter: str | None = None,
@@ -261,6 +310,49 @@ def clean_sources(
     cleaned: list[pd.DataFrame] = []
     transformations: list[dict] = []
     for source in config.selected_sources(source_filter):
+        if source.source_id == "hsh_county_quarterly_reports":
+            archive_files = _hsh_archive_files(config, vintage)
+            if not archive_files:
+                raise FileNotFoundError("No archived county quarterly-report PDFs available")
+            output_dir = config.root / "data/interim/hsh_quarterly_reports"
+            # Broad parser outputs are an internal extraction cache, never active
+            # database payloads. Reuse only the exact selected archive vintages.
+            required_cache = [output_dir / f"{name}.parquet" for name in ("reports", "pages", "tables", "cells", "qr32_verified_sample")]
+            cache_matches = False
+            if all(path.is_file() for path in required_cache):
+                cached = pd.read_parquet(output_dir / "reports.parquet")
+                cached_keys = set(zip(cached["report_number"].astype(int), cached["source_url"], cached["checksum_sha256"], cached["retrieved_at"], cached["source_filename"], cached["source_vintage"]))
+                requested_keys = {(int(record["report_number"]), record["download_url"], record["checksum_sha256"], record["retrieved_at"], record["source_filename"], record["data_vintage"]) for _, record in archive_files}
+                cache_matches = len(cached) == len(archive_files) and cached_keys == requested_keys
+            if not cache_matches:
+                clean_hsh_reports(archive_files, output_dir)
+            selected = clean_hsh_selected_flows(output_dir, output_dir / "selected_flows.parquet")
+            for table_name, native_frame in {"raw.hsh_quarterly_flows": selected}.items():
+                transformations.append({
+                    "transformation_id": HSH_SELECTION_TRANSFORMATION_ID,
+                    "source_id": source.source_id,
+                    "input_file": "|".join(record["relative_path"] for _, record in archive_files),
+                    "output_file": (output_dir / "selected_flows.parquet").relative_to(config.root).as_posix(),
+                    "input_rows_or_shape": f"{len(archive_files)} immutable official report PDFs",
+                    "output_rows": len(native_frame),
+                    "description": (
+                        "Select only newly engaged unsheltered persons, interim-housing entries/enrollment, "
+                        "and permanent-housing exits/placements using explicit source metric labels. "
+                        "Preserve original program, geography, units, period labels, numeric source tokens, "
+                        "page/cell location and archive provenance. Exclude unrelated measures and full PDF "
+                        "text/OCR payloads from active DuckDB tables; retain a minimal report provenance index. "
+                        "Do not sum programs, infer quarters from report numbers, convert frequency, or create "
+                        "analytical variable IDs; no canonical fact rows are produced. "
+                        "See metadata.hsh_quarterly_report_dictionary and selected_flow_qa.json. Destination: " + table_name
+                    ),
+                    "code_module": "src.cleaning.hsh_selected_flows",
+                    "source_vintage": "|".join(sorted({record["data_vintage"] for _, record in archive_files})),
+                    "checksum_sha256": "|".join(record["checksum_sha256"] for _, record in archive_files),
+                    "retrieved_at": "|".join(record["retrieved_at"] for _, record in archive_files),
+                    "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                })
+            logger.info("Selected %s county-report flow observations", len(selected))
+            continue
         if source.source_id == BPS_ANNUAL_SOURCE_ID:
             archive_files = source_archive_paths(
                 config.root, source.source_id, vintage
@@ -414,8 +506,18 @@ def clean_sources(
                 elif source.source_id in {"dol_ca_ui_claims", "bea_ca_real_gdp"}:
                     frame = clean_macro_bea_claims(path, record, source.source_id, output_path)
                 elif source.source_id.startswith("zillow_"):
+                    history_policy = zillow_history_policy(config, source.source_id)
+                    accepted_history = None
+                    approved_geo_ids = None
+                    if history_policy == "append_only":
+                        if vintage is not None:
+                            raise ValueError("A historical-vintage clean cannot replace append-only accepted Zillow history")
+                        accepted_history, approved_geo_ids = load_accepted_zillow_history(config, source.source_id)
                     frame = clean_zillow(
-                        path, record, source.source_id, output_path
+                        path, record, source.source_id, output_path,
+                        accepted_history=accepted_history,
+                        update_strategy=history_policy,
+                        approved_geo_ids=approved_geo_ids,
                     )
                 elif source.source_id == "redfin_zip_monthly":
                     frame = clean_redfin_zip_key_metrics(
@@ -431,6 +533,13 @@ def clean_sources(
                         / "interim"
                         / "redfin_zip_monthly_observations.parquet",
                         config.root / "output" / "coverage",
+                    )
+                elif source.source_id == "redfin_county_monthly" and (
+                    record.get("source_schema_version") == "redfin_county_public_monthly_v2"
+                ):
+                    frame = clean_redfin_county_bundle(
+                        path, record, output_path,
+                        accepted_history=load_accepted_redfin_county_history(config),
                     )
                 elif source.source_id.startswith("redfin_"):
                     frame = clean_redfin(
@@ -495,6 +604,10 @@ def clean_sources(
                             LA_FOUR_COC_COMPOSITE_ID: LA_FOUR_COC_IDS
                         },
                     )
+                elif source.source_id == "ca_hdis_system_performance":
+                    frame = clean_hdis(path, record, output_path)
+                elif source.source_id == "lahsa_pit_coc_2026":
+                    frame = clean_lahsa(path, record, output_path)
                 elif source.source_id.startswith("cdc_wonder_"):
                     frame = clean_cdc_wonder(
                         path, record, source.source_id, output_path
@@ -525,6 +638,9 @@ def clean_sources(
             except Exception as exc:
                 logger.error("Cleaning failed for %s: %s", source.source_id, exc)
                 if strict or (
+                    (source.source_id in ZILLOW_APPEND_SOURCES
+                     and zillow_history_policy(config, source.source_id) == "append_only")
+                    or
                     source.source_id.startswith("census_acs_")
                     or source.source_id in REQUIRED_PAUSED_VARIABLE_SOURCE_IDS
                     or source_filter in {
@@ -566,10 +682,74 @@ def clean_sources(
                 else None
             )
             lineage = hud_lineage or bps_annual_lineage
-            for transformation_id, group in frame.groupby("transformation_id"):
+            append_diagnostics = frame.attrs.get("append_diagnostics")
+            log_frame = frame
+            if append_diagnostics is not None:
+                coverage_path = config.root / "output" / "coverage" / f"{source.source_id}_append_only.json"
+                coverage_path.parent.mkdir(parents=True, exist_ok=True)
+                coverage_path.write_text(
+                    json.dumps(append_diagnostics, indent=2, default=str), encoding="utf-8"
+                )
+                # The merge contract retains accepted rows first, then additions.
+                # Never attribute retained observations to today's downloaded file.
+                log_frame = frame.iloc[append_diagnostics["accepted_rows_preserved"]:]
+            for transformation_id, group in log_frame.groupby("transformation_id"):
                 macro_details = _macro_transformation_details(
                     source.source_id, group, config.variables, record
                 )
+                if append_diagnostics is not None:
+                    macro_details = {
+                        "description": (
+                            "Preserve all accepted DuckDB Zillow observations, nulls and provenance unchanged; "
+                            "append dates later than each existing series' accepted calendar endpoint. "
+                            "New approved geographies append only after the source-wide endpoint. "
+                            "Ignore historical revisions and backfills, retain absent geographies, "
+                            "and never interpolate or fill missing housing values."
+                        ),
+                        "code_module": "src.cleaning.zillow",
+                        "source_filename": record["source_filename"],
+                        "checksum_sha256": record["checksum_sha256"],
+                        "retrieved_at": record["retrieved_at"],
+                    }
+                elif source.source_id == "redfin_county_monthly" and (
+                    record.get("source_schema_version") == "redfin_county_public_monthly_v2"
+                ):
+                    macro_details = {
+                        "description": (
+                            "Verify immutable bundle member checksums; select eight California "
+                            "counties, explicit NSA flags and exact calendar months from the "
+                            "official housing-market and price-drop CSVs. Use INVENTORY for "
+                            "month-end inventory. Divide PERCENT ACTIVE WITH PRICE DROPS (%) "
+                            "and AVERAGE SALE TO LIST RATIO (%) by 100. Replace the full active "
+                            "county history from this release without splicing legacy levels; "
+                            "reject loss of previously nonmissing live DuckDB county/variable/month "
+                            "keys, preserve nulls and per-member provenance in the raw bundle."
+                        ),
+                        "code_module": "src.cleaning.redfin_county",
+                    }
+                elif source.source_id == "fhfa_hpi_state_purchase_only":
+                    macro_details = {
+                        "description": (
+                            "Normalize exact index_nsa/index_sa or indx_nsa/indx_sa "
+                            "provider header spellings; reject ambiguous or missing "
+                            "required columns. Select California purchase-only HPI, "
+                            "preserve published values, quarterly dates and separate "
+                            "SA/NSA variables without interpolation."
+                        ),
+                        "code_module": "src.cleaning.fhfa",
+                    }
+                elif source.source_id == "irs_soi_county_migration":
+                    macro_details = {
+                        "description": (
+                            "Decode immutable official CSV bytes using UTF-8-sig "
+                            "with Latin-1 fallback for legacy files. Preserve leading-zero "
+                            "FIPS identifiers and select the Los Angeles County total "
+                            "migration inflow/outflow rows for each complete filing-year "
+                            "pair. Net returns, exemptions and AGI equal inflow minus "
+                            "outflow; retain units, dates and provider-methodology flags."
+                        ),
+                        "code_module": "src.cleaning.irs_migration",
+                    }
                 transformations.append(
                     {
                         "transformation_id": transformation_id,
@@ -580,6 +760,11 @@ def clean_sources(
                             else record["source_filename"]
                         ),
                         "output_file": (
+                            "data/clean/ca_hdis_system_performance.parquet"
+                            "|data/interim/ca_hdis_system_performance_native.parquet"
+                            "|data/interim/ca_hdis_system_performance_dictionary.parquet"
+                            if source.source_id == "ca_hdis_system_performance"
+                            else
                             "data/clean/redfin_zip_monthly_la_county.parquet"
                             "|data/interim/redfin_zip_monthly_observations.parquet"
                             if source.source_id == "redfin_zip_monthly"
@@ -603,7 +788,11 @@ def clean_sources(
                                 "rolling-three-month windows, and retain provider YoY "
                                 "percent and days changes as distinct variables. Fields "
                                 "absent from a source contract stay null; additional "
-                                "reviewed all-metrics fields remain raw-only. Emit the "
+                                "reviewed all-metrics fields remain raw-only. Accept the "
+                                "87-column official_all_metrics_nsa_v4 contract only "
+                                "when every source row explicitly declares seasonal "
+                                "adjustment false; added metrics and renamed months-of-supply "
+                                "change fields remain raw-only. Emit the "
                                 "LA clean table plus long observations with schema-version lineage."
                                 if source.source_id == "redfin_zip_monthly"
                                 else (
@@ -656,13 +845,46 @@ def clean_sources(
                     }
                 )
             logger.info("Cleaned %s: %s observations", source.source_id, len(frame))
+            if source.source_id == "ca_hdis_system_performance":
+                native_path = config.root / "data/interim/ca_hdis_system_performance_native.parquet"
+                transformations.append(
+                    {
+                        "transformation_id": "ca_hdis_provider_native_v1",
+                        "source_id": source.source_id,
+                        "input_file": record["source_filename"],
+                        "output_file": (
+                            "data/interim/ca_hdis_system_performance_native.parquet|"
+                            "data/interim/ca_hdis_system_performance_dictionary.parquet"
+                        ),
+                        "input_rows_or_shape": "complete DataStore records and provider dictionary",
+                        "output_rows": len(pd.read_parquet(native_path)),
+                        "description": (
+                            "Preserve all provider location/metric/period fields and N/A text, "
+                            "including statewide and explicitly published county rows, with "
+                            "source provenance. Retain the provider dictionary verbatim, including "
+                            "its 2025 label inconsistency. No rescaling, geography allocation, "
+                            "frequency conversion, or new analytical variable IDs."
+                        ),
+                        "code_module": "src.cleaning.hdis",
+                        "source_vintage": record["data_vintage"],
+                        "source_filename": record["source_filename"],
+                        "checksum_sha256": record["checksum_sha256"],
+                        "retrieved_at": record["retrieved_at"],
+                        "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                    }
+                )
         except Exception as exc:
             logger.error(
                 "Transformation logging failed for %s: %s",
                 source.source_id,
                 exc,
             )
-            if source_filter == HUD_USPS_SOURCE_ID:
+            if (
+                source_filter == HUD_USPS_SOURCE_ID
+                or source.source_id in REQUIRED_PAUSED_VARIABLE_SOURCE_IDS
+                or (source.source_id in ZILLOW_APPEND_SOURCES
+                    and zillow_history_policy(config, source.source_id) == "append_only")
+            ):
                 raise
             if strict:
                 raise
@@ -682,7 +904,11 @@ def clean_sources(
             prior = prior.loc[
                 prior["source_id"].isin(active_sources) | monthly_finance_rows
             ]
-            replaced_sources = set(current["source_id"])
+            replaced_sources = {
+                source_id for source_id in current["source_id"]
+                if source_id not in ZILLOW_APPEND_SOURCES
+                or zillow_history_policy(config, source_id) != "append_only"
+            }
             preserve_hud_quarantine = prior[
                 prior["source_id"].eq(HUD_USPS_SOURCE_ID)
                 & prior["transformation_id"].eq(
@@ -696,8 +922,22 @@ def clean_sources(
                 sort=False,
             )
             current = pd.concat([prior, current], ignore_index=True, sort=False)
-        current = current.drop_duplicates(
-            ["transformation_id", "source_id", "source_vintage"], keep="last"
+        append_mask = current["source_id"].map(
+            lambda source_id: source_id in ZILLOW_APPEND_SOURCES
+            and zillow_history_policy(config, source_id) == "append_only"
         )
+        event_columns = [
+            "transformation_id", "source_id", "source_vintage",
+            "checksum_sha256", "source_filename", "retrieved_at",
+        ]
+        for column in event_columns:
+            if column not in current:
+                current[column] = None
+        current = pd.concat([
+            current.loc[~append_mask].drop_duplicates(
+                ["transformation_id", "source_id", "source_vintage"], keep="last"
+            ),
+            current.loc[append_mask].drop_duplicates(event_columns, keep="last"),
+        ], ignore_index=True, sort=False)
         current.to_csv(transformation_path, index=False)
     return cleaned, transformations

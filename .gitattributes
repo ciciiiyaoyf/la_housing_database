@@ -1,4 +1,6 @@
-# Preserve PDF cross-reference byte offsets on Windows checkouts.
-output/forecasting/week1/week1_memo.pdf binary
-output/forecasting/week1/week1_exercises.pdf binary
-output/forecasting/week1/week1_exercises.docx binary
+# Preserve report byte offsets and the published evidence checksum contract.
+*.pdf binary
+*.docx binary
+*.xlsx binary
+output/forecasting/current/*.csv -text whitespace=cr-at-eol,-blank-at-eof
+output/forecasting/current/*.json -text whitespace=cr-at-eol,-blank-at-eof

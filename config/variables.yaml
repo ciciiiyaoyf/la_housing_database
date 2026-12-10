@@ -826,8 +826,14 @@ variables:
   smoothing: smoothed
   transformation: wide-to-long and month-end normalization
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Middle-tier all-homes ZHVI product.
+  revision_policy: archive every retrieval; preserve accepted live DuckDB rows and append later calendar dates per series only
+  methodological_notes: >-
+    Middle-tier all-homes ZHVI product. Accepted values, nulls and original row
+    provenance remain unchanged. New approved geographies start after the
+    source-wide accepted endpoint; omitted geographies retain history. Historical
+    provider revisions and backfills remain raw-only. Cleaning requires existing
+    accepted DuckDB history. Finance B/C raw-snapshot inputs follow their separate
+    methodology and are not rebuilt by this general-data append-only refresh.
 - variable_id: zori_smoothed_sa
   display_name: Zillow Observed Rent Index - smoothed seasonally adjusted
   definition: Typical observed market-rate rent for all homes plus multifamily with smoothing and seasonal adjustment
@@ -841,8 +847,14 @@ variables:
   smoothing: smoothed
   transformation: wide-to-long and month-end normalization
   missing_value_policy: preserve null without substitution
-  revision_policy: archive every retrieval
-  methodological_notes: Sole active rent index; exposed as zori in analytical panels.
+  revision_policy: archive every retrieval; preserve accepted live DuckDB rows and append later calendar dates per series only
+  methodological_notes: >-
+    Sole active rent index; exposed as zori in analytical panels. Accepted values,
+    nulls and original row provenance remain unchanged. New approved geographies
+    start after the source-wide accepted endpoint; omitted geographies retain
+    history. Historical provider revisions and backfills remain raw-only.
+    Cleaning requires existing accepted DuckDB history; archived NSA products
+    remain excluded.
 - variable_id: redfin_zip_homes_sold_rolling_3m
   display_name: Redfin ZIP homes sold - rolling 3 months
   definition: Closed home sales observed over an overlapping three-calendar-month window
@@ -857,7 +869,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Key Metrics product; do not sum adjacent rolling observations or interpret as single-month sales.
+  methodological_notes: "Key Metrics product; do not sum adjacent rolling observations or interpret as single-month sales. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_median_sale_price_nsa_rolling_3m
   display_name: Redfin ZIP median sale price NSA - rolling 3 months
   definition: Median closed-sale price over an overlapping three-calendar-month window
@@ -872,7 +884,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Transaction-price indicator; not a substitute for ZHVI.
+  methodological_notes: "Transaction-price indicator; not a substitute for ZHVI. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_median_days_on_market_rolling_3m
   display_name: Redfin ZIP median days on market - rolling 3 months
   definition: Median listing-to-contract days over an overlapping three-calendar-month window
@@ -887,7 +899,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Key Metrics product; adjacent observations overlap.
+  methodological_notes: "Key Metrics product; adjacent observations overlap. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_new_listings_rolling_3m
   display_name: Redfin ZIP new listings - rolling 3 months
   definition: New listings observed over an overlapping three-calendar-month window
@@ -902,7 +914,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Do not sum adjacent rolling observations.
+  methodological_notes: "Do not sum adjacent rolling observations. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_active_listings_rolling_3m
   display_name: Redfin ZIP active listings - rolling 3 months
   definition: Provider active-listings metric for an overlapping three-calendar-month window
@@ -917,7 +929,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept as active_listings and never relabeled as active_inventory.
+  methodological_notes: "Kept as active_listings and never relabeled as active_inventory. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_pending_sales_rolling_3m
   display_name: Redfin ZIP pending sales - rolling 3 months
   definition: Pending sales observed over an overlapping three-calendar-month window
@@ -932,7 +944,7 @@ variables:
   transformation: source value dated by period end
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Do not sum adjacent rolling observations.
+  methodological_notes: "Do not sum adjacent rolling observations. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_homes_sold_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP homes sold provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month homes sold
@@ -947,7 +959,7 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept separate from pipeline-calculated YoY.
+  methodological_notes: "Kept separate from pipeline-calculated YoY. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_median_sale_price_nsa_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP median sale price NSA provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month NSA median sale price
@@ -962,7 +974,7 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept separate from pipeline-calculated YoY.
+  methodological_notes: "Kept separate from pipeline-calculated YoY. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_median_days_on_market_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP median days on market provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month median days on market
@@ -977,7 +989,7 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Legacy percent field only; absent and retained as null in the successor days-based export. Never substitute the provider days change or pipeline-calculated YoY.
+  methodological_notes: "Legacy percent field only; absent and retained as null in the successor days-based export. Never substitute the provider days change or pipeline-calculated YoY. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_median_days_on_market_yoy_days_provider_rolling_3m
   display_name: Redfin ZIP median days on market provider YoY change in days - rolling 3 months
   definition: Provider-reported year-over-year change in median listing-to-contract days for an overlapping three-calendar-month window
@@ -992,7 +1004,7 @@ variables:
   transformation: retain the provider-reported change in days dated by period end
   missing_value_policy: preserve null; unavailable in the legacy percent-based source contract
   revision_policy: archive every retrieval
-  methodological_notes: Successor field observed in the September 3 2026 provider release; distinct from the legacy percentage variable and from the pipeline-calculated YoY percent. Negative changes are valid. No conversion between days and percent.
+  methodological_notes: "Successor field observed in the September 3 2026 provider release; distinct from the legacy percentage variable and from the pipeline-calculated YoY percent. Negative changes are valid. No conversion between days and percent. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_new_listings_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP new listings provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month new listings
@@ -1007,7 +1019,7 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept separate from pipeline-calculated YoY.
+  methodological_notes: "Kept separate from pipeline-calculated YoY. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_active_listings_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP active listings provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month active listings
@@ -1022,7 +1034,7 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept separate from pipeline-calculated YoY and never relabeled as inventory.
+  methodological_notes: "Kept separate from pipeline-calculated YoY and never relabeled as inventory. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: redfin_zip_pending_sales_yoy_pct_provider_rolling_3m
   display_name: Redfin ZIP pending sales provider YoY - rolling 3 months
   definition: Provider-reported year-over-year change in rolling-three-month pending sales
@@ -1037,143 +1049,151 @@ variables:
   transformation: retain provider percentage-point value
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Kept separate from pipeline-calculated YoY.
+  methodological_notes: "Kept separate from pipeline-calculated YoY. Accept exact reviewed 20-, 22-, 50-, and 87-column contracts. The 87-column official_all_metrics_nsa_v4 contract requires IS SEASONALLY ADJUSTED=false on every row. Existing active metric mappings, units, rolling-three-month windows and versioned LA postal ZIP filter are unchanged; newly added metrics, inventory and renamed months-of-supply change fields remain raw-only."
 - variable_id: median_sale_price
   display_name: Median sale price
   definition: Median closed-sale price
   provider: Redfin Data Center
-  original_field: median_sale_price
+  original_field: "MEDIAN SALE PRICE NSA ($)"
   unit: USD
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly value
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: All Residential property type.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Explicit NSA sale-price field; all residential provider coverage.
+
 - variable_id: homes_sold
   display_name: Homes sold
   definition: Closed home sales
   provider: Redfin Data Center
-  original_field: homes_sold
+  original_field: "HOMES SOLD"
   unit: count
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly value
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Provider monthly series; weekly rolling windows are not aggregated.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: active_inventory
   display_name: Active inventory
   definition: Provider inventory metric
   provider: Redfin Data Center
-  original_field: inventory
+  original_field: "INVENTORY"
   unit: count
   native_frequency: monthly
   final_frequency: monthly
   geography: county
-  seasonal_adjustment: product field retained
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly stock value
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: County stock measure; ZIP Key Metrics active listings use a separate variable and are never mapped
-    here.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Month-end homes available for sale excluding listings older than one year; never map ACTIVE LISTINGS here.
+
 - variable_id: new_listings
   display_name: New listings
   definition: Newly listed homes
   provider: Redfin Data Center
-  original_field: new_listings
+  original_field: "NEW LISTINGS"
   unit: count
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly flow value
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Flow measure.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: pending_sales
   display_name: Pending sales
   definition: Homes going pending
   provider: Redfin Data Center
-  original_field: pending_sales
+  original_field: "PENDING SALES"
   unit: count
   native_frequency: monthly
   final_frequency: monthly
   geography: county
-  seasonal_adjustment: product field retained
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly value
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Loaded only when supplied consistently.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: months_of_supply
   display_name: Months of supply
   definition: Inventory relative to sales pace
   provider: Redfin Data Center
-  original_field: months_of_supply
+  original_field: "MONTHS OF SUPPLY"
   unit: months
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly ratio
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Provider ratio; not summed.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: days_on_market
   display_name: Median days on market
   definition: Median days from listing to contract
   provider: Redfin Data Center
-  original_field: median_dom
+  original_field: "MEDIAN DAYS ON MARKET (DAYS)"
   unit: days
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
   transformation: provider monthly median
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Provider median; not averaged across source rows.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: price_drop_share
   display_name: Share with price drops
   definition: Share of active listings with a price drop
   provider: Redfin Data Center
-  original_field: price_drops
+  original_field: "PERCENT ACTIVE WITH PRICE DROPS (%)"
   unit: proportion
   native_frequency: monthly
   final_frequency: monthly
-  geography: county|postal_zip
-  seasonal_adjustment: product field retained
+  geography: county
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
-  transformation: provider monthly share
+  transformation: successor published percentage divided by 100; legacy ratio retained only in dated archives
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Ratio; not summed.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Separate price_drops CSV share of active listings with qualifying price reductions (1% through 50%); PRICE DROPS is a count and is not this share.
+
 - variable_id: sale_to_list_ratio
   display_name: Average sale-to-list ratio
   definition: Sale price divided by list price
   provider: Redfin Data Center
-  original_field: avg_sale_to_list
+  original_field: "AVERAGE SALE TO LIST RATIO (%)"
   unit: ratio
   native_frequency: monthly
   final_frequency: monthly
   geography: county
-  seasonal_adjustment: product field retained
+  seasonal_adjustment: not seasonally adjusted; explicit false source flag required
   smoothing: none
-  transformation: provider monthly ratio
+  transformation: successor published percentage divided by 100; legacy ratio retained only in dated archives
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
-  methodological_notes: Ratio; not summed.
+  revision_policy: immutable raw vintages; full successor history replacement; reject loss of previously nonmissing live DuckDB keys
+  methodological_notes: Official successor calendar-month county CSV; eight configured counties; no interpolation. Full revised history replaces legacy levels; never splice releases. Provider all residential coverage.
+
 - variable_id: unemployment_rate
   display_name: Unemployment rate
   definition: Unemployed share of civilian labor force
@@ -1414,7 +1434,7 @@ variables:
   transformation: source-specific normalization; no frequency expansion
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
+  methodological_notes: "Added for broad data-collection audit; preserve native geography and frequency. State quarterly purchase-only downloads accept the exact index_nsa/index_sa and indx_nsa/indx_sa header spellings. Ambiguous or missing required columns stop cleaning. Values, quarterly frequency, geography and SA/NSA meaning are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: fhfa_hpi_ca_purchase_only_sa
   display_name: FHFA CA purchase-only HPI SA
@@ -1430,7 +1450,7 @@ variables:
   transformation: source-specific normalization; no frequency expansion
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
+  methodological_notes: "Added for broad data-collection audit; preserve native geography and frequency. State quarterly purchase-only downloads accept the exact index_nsa/index_sa and indx_nsa/indx_sa header spellings. Ambiguous or missing required columns stop cleaning. Values, quarterly frequency, geography and SA/NSA meaning are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: fhfa_hpi_la_metropolitan_division_purchase_only_nsa
   display_name: FHFA LA metro division purchase-only HPI NSA
@@ -1560,8 +1580,7 @@ variables:
   transformation: Extract LA County total migration inflow from official IRS county inflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Returns approximate tax filing units; this is migration based on tax return address changes, not complete
-    immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Returns approximate tax filing units; this is migration based on tax return address changes, not complete immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_returns
   display_name: IRS SOI LA County out-migration returns
@@ -1577,8 +1596,7 @@ variables:
   transformation: Extract LA County total migration outflow from official IRS county outflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Returns approximate tax filing units; this is migration based on tax return address changes, not complete
-    immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Returns approximate tax filing units; this is migration based on tax return address changes, not complete immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_returns
   display_name: IRS SOI LA County net migration returns
@@ -1594,7 +1612,7 @@ variables:
   transformation: Calculate inflow returns minus outflow returns by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
   revision_policy: recompute when IRS inputs update
-  methodological_notes: Slow-moving county migration proxy; returns approximate households/tax filing units. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Slow-moving county migration proxy; returns approximate households/tax filing units. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: irs_soi_in_migration_exemptions
   display_name: IRS SOI LA County in-migration exemptions
@@ -1610,7 +1628,7 @@ variables:
   transformation: Extract LA County total migration inflow exemptions from official IRS county inflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_exemptions
   display_name: IRS SOI LA County out-migration exemptions
@@ -1626,7 +1644,7 @@ variables:
   transformation: Extract LA County total migration outflow exemptions from official IRS county outflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_exemptions
   display_name: IRS SOI LA County net migration exemptions
@@ -1642,8 +1660,7 @@ variables:
   transformation: Calculate inflow exemptions minus outflow exemptions by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
   revision_policy: recompute when IRS inputs update
-  methodological_notes: Preferred public proxy for the Housing Variables net migration row because exemptions approximate
-    people better than tax returns. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Preferred public proxy for the Housing Variables net migration row because exemptions approximate people better than tax returns. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: irs_soi_in_migration_agi
   display_name: IRS SOI LA County in-migration AGI
@@ -1659,7 +1676,7 @@ variables:
   transformation: Extract LA County total migration inflow AGI from official IRS county inflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_agi
   display_name: IRS SOI LA County out-migration AGI
@@ -1675,7 +1692,7 @@ variables:
   transformation: Extract LA County total migration outflow AGI from official IRS county outflow CSV.
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
-  methodological_notes: AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_agi
   display_name: IRS SOI LA County net migration AGI
@@ -1691,7 +1708,7 @@ variables:
   transformation: Calculate inflow AGI minus outflow AGI by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
   revision_policy: recompute when IRS inputs update
-  methodological_notes: Net AGI migration is useful for migration composition; it is not a population count. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break.
+  methodological_notes: "Net AGI migration is useful for migration composition; it is not a population count. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: hvs_rental_vacancy_rate_ca
   display_name: HVS California rental vacancy rate
@@ -3868,7 +3885,7 @@ variables:
   smoothing: "ZORI smoothing plus overlapping ACS five-year survey windows"
   transformation: "match only the exact December 31 ZORI YoY observation to the ACS ending year and multiply by the lower structural exposure bound"
   missing_value_policy: "preserve null unless both same-date inputs are finite and the exposure bound is in [0,1]"
-  revision_policy: "recompute from archived Zillow and same-vintage ACS inputs"
+  revision_policy: recompute from accepted append-only Zillow observations and same-vintage ACS inputs
   methodological_notes: "This annual exposure-scaled sensitivity is not observed rent growth within legally noncontrolled units. It does not identify controlled and noncontrolled rent changes separately, does not carry ACS estimates into other months, and does not populate the exact exposure_adjusted_noncontrolled_rent_growth target."
   observed_constructed_proxy_or_scenario: "constructed structural sensitivity bound"
   is_observed: false
@@ -3891,7 +3908,7 @@ variables:
   smoothing: "ZORI smoothing plus overlapping ACS five-year survey windows"
   transformation: "match only the exact December 31 ZORI YoY observation to the ACS ending year and multiply by the upper structural exposure bound"
   missing_value_policy: "preserve null unless both same-date inputs are finite and the exposure bound is in [0,1]"
-  revision_policy: "recompute from archived Zillow and same-vintage ACS inputs"
+  revision_policy: recompute from accepted append-only Zillow observations and same-vintage ACS inputs
   methodological_notes: "This annual exposure-scaled sensitivity is not observed rent growth within legally noncontrolled units. If ZORI growth is negative, numeric ordering of the products reverses even though the exposure inputs remain lower/upper bounds. It does not carry ACS estimates into other months or populate the exact exposure_adjusted_noncontrolled_rent_growth target."
   observed_constructed_proxy_or_scenario: "constructed structural sensitivity bound"
   is_observed: false
@@ -5781,7 +5798,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: matched-month positive-value ratio; preserve missing component months
   missing_value_policy: require positive ZHVI and positive ZORI; otherwise null
-  revision_policy: rebuild from archived Zillow source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Canonical Zillow/Zillow version. It is a valuation ratio, not a cap rate, and must never be spliced with a future rebased FHFA/ZORI version.
   observed_constructed_proxy_or_scenario: derived observed
   is_observed: false
@@ -5800,7 +5817,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: matched-month positive-value inverse of price_to_rent_ratio_zillow
   missing_value_policy: require positive ZHVI and positive ZORI; otherwise null
-  revision_policy: rebuild from archived Zillow source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Gross implied asking-rent yield before vacancy, operating costs, taxes, insurance, financing, and other expenses; not a net cap rate.
   observed_constructed_proxy_or_scenario: derived observed
   is_observed: false
@@ -6368,20 +6385,20 @@ variables:
   active_status: Active
   observed_constructed_proxy_or_scenario: observed annual state control
 - variable_id: hud_pit_overall_homeless_annual
-  display_name: HUD PIT overall homelessness
+  display_name: PIT overall homelessness
   definition: Point-in-Time overall homeless persons at native Continuum of Care geography; optional LA project composite is an explicit sum of four named CoCs.
-  provider: U.S. Department of Housing and Urban Development
-  original_field: Overall Homeless
+  provider: HUD; LAHSA for verified supplemental CA-600 counts; California HDIS for reconciliation only
+  original_field: HUD Overall Homeless; LAHSA All Persons Total; HDIS PIT Count (reconciliation)
   unit: people
   native_frequency: annual_point_in_time
   final_frequency: annual
   geography: continuum_of_care|explicit_coc_composite
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: preserve native CoC values; sum only the explicit CA-600/CA-606/CA-607/CA-612 composite
+  transformation: preserve native CoC values; prefer HUD rows including nulls, then verified LAHSA rows for keys absent from HUD; keep HDIS PIT mappings reconciliation-only; sum only the explicit HUD CA-600/CA-606/CA-607/CA-612 composite
   missing_value_policy: preserve reported values but suppress analytical overall counts whenever the row-level HUD Count Type is sheltered-only, partial-unsheltered, or no-count
-  revision_policy: rebuild from each immutable checksummed official HUD workbook vintage
-  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement.
+  revision_policy: rebuild from immutable checksummed provider archives using explicit HUD over LAHSA precedence; do not select by retrieval recency across providers
+  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement. Existing IDs are retained across providers. LAHSA full CA-600 estimates extend 2026; raw sub-tract counts are not substituted. December 31 is an annual index, while LAHSA count context is January and its exact count night remains null. HDIS PIT Count maps to total and M1b to unsheltered only in clean reconciliation; M1b can reference an earlier count year. Other HDIS service measures remain native fields, not new analytical variables.
   market_segment: Population
   variable_role: Annual control
   data_domain: homelessness
@@ -6394,20 +6411,20 @@ variables:
   active_status: Active
   observed_constructed_proxy_or_scenario: observed native; constructed explicit composite
 - variable_id: hud_pit_sheltered_homeless_annual
-  display_name: HUD PIT sheltered homelessness
+  display_name: PIT sheltered homelessness
   definition: Point-in-Time sheltered homeless persons at native Continuum of Care geography; optional LA project composite is an explicit sum of four named CoCs.
-  provider: U.S. Department of Housing and Urban Development
-  original_field: Sheltered Total Homeless
+  provider: HUD; LAHSA for verified supplemental CA-600 counts; California HDIS for reconciliation only
+  original_field: HUD Sheltered Total Homeless; LAHSA All Persons Sheltered
   unit: people
   native_frequency: annual_point_in_time
   final_frequency: annual
   geography: continuum_of_care|explicit_coc_composite
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: preserve native CoC values; sum only the explicit CA-600/CA-606/CA-607/CA-612 composite
+  transformation: preserve native CoC values; prefer HUD rows including nulls, then verified LAHSA rows for keys absent from HUD; keep HDIS PIT mappings reconciliation-only; sum only the explicit HUD CA-600/CA-606/CA-607/CA-612 composite
   missing_value_policy: preserve provider missingness; suppress no-count observations and require all four analytical values for a composite sum
-  revision_policy: rebuild from each immutable checksummed official HUD workbook vintage
-  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement.
+  revision_policy: rebuild from immutable checksummed provider archives using explicit HUD over LAHSA precedence; do not select by retrieval recency across providers
+  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement. Existing IDs are retained across providers. LAHSA full CA-600 estimates extend 2026; raw sub-tract counts are not substituted. December 31 is an annual index, while LAHSA count context is January and its exact count night remains null. HDIS PIT Count maps to total and M1b to unsheltered only in clean reconciliation; M1b can reference an earlier count year. Other HDIS service measures remain native fields, not new analytical variables.
   market_segment: Population
   variable_role: Annual control
   data_domain: homelessness
@@ -6420,20 +6437,20 @@ variables:
   active_status: Active
   observed_constructed_proxy_or_scenario: observed native; constructed explicit composite
 - variable_id: hud_pit_unsheltered_homeless_annual
-  display_name: HUD PIT unsheltered homelessness
+  display_name: PIT unsheltered homelessness
   definition: Point-in-Time unsheltered homeless persons at native Continuum of Care geography; optional LA project composite is an explicit sum of four named CoCs.
-  provider: U.S. Department of Housing and Urban Development
-  original_field: Unsheltered Homeless
+  provider: HUD; LAHSA for verified supplemental CA-600 counts; California HDIS for reconciliation only
+  original_field: HUD Unsheltered Homeless; LAHSA All Persons Unsheltered; HDIS M1b (reconciliation)
   unit: people
   native_frequency: annual_point_in_time
   final_frequency: annual
   geography: continuum_of_care|explicit_coc_composite
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: preserve native CoC values; sum only the explicit CA-600/CA-606/CA-607/CA-612 composite
+  transformation: preserve native CoC values; prefer HUD rows including nulls, then verified LAHSA rows for keys absent from HUD; keep HDIS PIT mappings reconciliation-only; sum only the explicit HUD CA-600/CA-606/CA-607/CA-612 composite
   missing_value_policy: preserve reported values but suppress analytical unsheltered counts whenever the row-level HUD Count Type is sheltered-only, partial-unsheltered, or no-count
-  revision_policy: rebuild from each immutable checksummed official HUD workbook vintage
-  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement.
+  revision_policy: rebuild from immutable checksummed provider archives using explicit HUD over LAHSA precedence; do not select by retrieval recency across providers
+  methodological_notes: Neither a native CoC nor the explicit four-CoC project composite is relabeled Los Angeles County. Provider Count Types are canonicalized and applied row by row, including mixed 2021 count types. Annual PIT counts do not satisfy a high-frequency requirement. Existing IDs are retained across providers. LAHSA full CA-600 estimates extend 2026; raw sub-tract counts are not substituted. December 31 is an annual index, while LAHSA count context is January and its exact count night remains null. HDIS PIT Count maps to total and M1b to unsheltered only in clean reconciliation; M1b can reference an earlier count year. Other HDIS service measures remain native fields, not new analytical variables.
   market_segment: Population
   variable_role: Annual control
   data_domain: homelessness
@@ -6536,7 +6553,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact calendar-twelve-month positive-value log difference multiplied by 100
   missing_value_policy: require positive current and exact-calendar lagged ZHVI; preserve source gaps
-  revision_policy: recompute from the newest archived Zillow vintage on each harmonization run
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Document-required long-horizon home-price momentum; distinct from the legacy fractional zhvi_growth_yoy field.
   is_observed: false
   is_constructed: true
@@ -6555,7 +6572,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact calendar-three-month positive-value log difference multiplied by 400
   missing_value_policy: require positive current and exact-calendar lagged ZHVI; preserve source gaps
-  revision_policy: recompute from the newest archived Zillow vintage on each harmonization run
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Document-required short-horizon home-price turning-point measure.
   is_observed: false
   is_constructed: true
@@ -6574,7 +6591,7 @@ variables:
   smoothing: inherited from ZORI
   transformation: exact calendar-twelve-month positive-value log difference multiplied by 100
   missing_value_policy: require positive current and exact-calendar lagged active ZORI; preserve source gaps without substitution
-  revision_policy: recompute from the newest archived active Zillow ZORI vintage on each harmonization run
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Uses only the sole active all-homes-plus-multifamily smoothed seasonally adjusted ZORI product.
   is_observed: false
   is_constructed: true
@@ -6593,7 +6610,7 @@ variables:
   smoothing: inherited from ZORI
   transformation: exact calendar-three-month positive-value log difference multiplied by 400
   missing_value_policy: require positive current and exact-calendar lagged active ZORI; preserve source gaps without substitution
-  revision_policy: recompute from the newest archived active Zillow ZORI vintage on each harmonization run
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Document-required short-horizon rent turning-point measure using the sole active ZORI product.
   is_observed: false
   is_constructed: true
@@ -6612,7 +6629,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact calendar-one-month positive-ratio log difference
   missing_value_policy: require positive ratios in both exact matched months; preserve source gaps
-  revision_policy: recompute from archived Zillow source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: The source document requires retaining price-to-rent change but does not choose a horizon; one-month and twelve-month log changes are maintained as explicit project assumptions pending mentor confirmation.
   is_observed: false
   is_constructed: true
@@ -6631,7 +6648,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact calendar-twelve-month positive-ratio log difference
   missing_value_policy: require positive ratios in both exact matched months; preserve source gaps
-  revision_policy: recompute from archived Zillow source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Longer-horizon companion to the one-month price-to-rent change; the two horizons make the otherwise unspecified document requirement explicit.
   is_observed: false
   is_constructed: true
@@ -6650,7 +6667,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-month positive-ratio log difference against Los Angeles County
   missing_value_policy: require positive ZIP and Los Angeles County ratios in the same month; preserve nulls
-  revision_policy: recompute from archived Zillow county and ZIP vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Positive values indicate a ZIP valued more highly relative to rent than Los Angeles County overall; postal ZIPs are never relabeled Census ZCTAs.
   is_observed: false
   is_constructed: true
@@ -6689,11 +6706,12 @@ variables:
   transformation: pooled fixed-reference population-SD z-scores with all three cooling-positive components sign-reversed
   missing_value_policy: require all three same-county same-month components; inventory is excluded
   revision_policy: apply frozen reference means and SDs to refreshed source observations
-  methodological_notes: Higher means tighter. Initial fixed reference is the pooled eight-county February 2012-December 2019 window; dates, pooling, and population SD are explicit project assumptions pending mentor confirmation.
+  methodological_notes: Higher means tighter. Initial fixed reference is the pooled eight-county February 2012-December 2019 window; dates, pooling, and population SD are explicit project assumptions pending mentor confirmation. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: market_tightness_components_3c
   display_name: Three-component market tightness input count
   definition: Count of nonmissing required inputs among months of supply, days on market, and price-drop share.
@@ -6727,11 +6745,12 @@ variables:
   transformation: equal-weight two-component fixed-reference composite
   missing_value_policy: require both standardized inputs for the same county-month
   revision_policy: apply frozen reference parameters to refreshed observations
-  methodological_notes: Built for ranking and monitoring the eight specified counties; positive values mean hotter conditions relative to the fixed reference distribution.
+  methodological_notes: Built for ranking and monitoring the eight specified counties; positive values mean hotter conditions relative to the fixed reference distribution. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: county_housing_market_heat_rank
   display_name: County housing market heat rank
   definition: Descending same-month rank of the heat index among the eight target counties.
@@ -6764,7 +6783,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations; do not average only available peers
-  revision_policy: recompute from newest archived source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Reported only on the Los Angeles County row; positive means LA home-price momentum exceeds the complete peer set.
   is_observed: false
   is_constructed: true
@@ -6783,7 +6802,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations
-  revision_policy: recompute from newest archived source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Primary short-horizon relative home-price performance measure; no population weighting is used.
   is_observed: false
   is_constructed: true
@@ -6802,7 +6821,7 @@ variables:
   smoothing: inherited from active ZORI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations from the sole active ZORI product
-  revision_policy: recompute from newest archived source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Reported only on the Los Angeles County row; no population weighting or available-peer substitution.
   is_observed: false
   is_constructed: true
@@ -6821,7 +6840,7 @@ variables:
   smoothing: inherited from active ZORI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations from the sole active ZORI product
-  revision_policy: recompute from newest archived source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Primary short-horizon relative rent performance measure; no population weighting is used.
   is_observed: false
   is_constructed: true
@@ -6859,7 +6878,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require positive matched ZHVI/ZORI ratios for LA and all seven peers
-  revision_policy: recompute from newest archived source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Kept separate from momentum and tightness rather than folded into one composite.
   is_observed: false
   is_constructed: true
@@ -6878,7 +6897,7 @@ variables:
   smoothing: 24-month rolling window
   transformation: exact-calendar one-month log changes followed by a complete 24-observation population SD window
   missing_value_policy: require 24 consecutive nonmissing monthly log changes; never bridge a missing month
-  revision_policy: recompute from archived Zillow source vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: The monthly rolling measure is retained at quarter end as an input to the frozen ZIP regime model; postal ZIPs are not Census ZCTAs.
   is_observed: false
   is_constructed: true
@@ -7031,11 +7050,12 @@ variables:
   transformation: apply frozen reference parameters without refitting
   missing_value_policy: preserve missing source values
   revision_policy: frozen parameters; refreshed observations only
-  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index.
+  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: days_on_market_z_fixed
   display_name: Fixed-reference days-on-market z-score
   definition: Days on market standardized by the frozen pooled eight-county reference mean and population SD.
@@ -7050,11 +7070,12 @@ variables:
   transformation: apply frozen reference parameters without refitting
   missing_value_policy: preserve missing source values
   revision_policy: frozen parameters; refreshed observations only
-  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index.
+  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: price_drop_share_z_fixed
   display_name: Fixed-reference price-drop-share z-score
   definition: Price-drop share standardized by the frozen pooled eight-county reference mean and population SD.
@@ -7069,11 +7090,12 @@ variables:
   transformation: apply frozen reference parameters without refitting
   missing_value_policy: preserve missing source values
   revision_policy: frozen parameters; refreshed observations only
-  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index.
+  methodological_notes: Diagnostic input to the sign-reversed three-component tightness index. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: zhvi_momentum_3m_z_fixed_for_heat
   display_name: Fixed-reference ZHVI momentum z-score for county heat
   definition: Three-month annualized ZHVI log momentum standardized using the frozen heat reference parameters.
@@ -7088,11 +7110,12 @@ variables:
   transformation: apply frozen pooled heat-component parameters
   missing_value_policy: preserve missing momentum
   revision_policy: frozen parameters; refreshed observations only
-  methodological_notes: One of two equal-weight county heat components.
+  methodological_notes: One of two equal-weight county heat components. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: market_tightness_z_fixed_for_heat
   display_name: Fixed-reference tightness z-score for county heat
   definition: The exact three-component tightness index standardized using the frozen heat reference parameters.
@@ -7107,11 +7130,12 @@ variables:
   transformation: apply frozen pooled heat-component parameters
   missing_value_policy: preserve missing tightness values
   revision_policy: frozen parameters; refreshed observations only
-  methodological_notes: One of two equal-weight county heat components.
+  methodological_notes: One of two equal-weight county heat components. Active normalization v2 was fitted once on full successor county history; legacy v1 parameters remain archived.
   is_observed: false
   is_constructed: true
   is_proxy: false
   active_status: Active
+
 - variable_id: county_housing_market_heat_count
   display_name: Same-month county heat coverage count
   definition: Number of the eight target counties with a nonmissing heat index in the month.
@@ -7163,7 +7187,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-month many-to-one reference join
   missing_value_policy: preserve a missing county ratio
-  revision_policy: recompute from archived county Zillow vintages
+  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
   methodological_notes: Reference input only; it is not a ZIP observation or a cap rate.
   is_observed: false
   is_constructed: true

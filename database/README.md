@@ -1,9 +1,43 @@
 # Local DuckDB query database
 
+`analytics.forecast_input_imputations` is an optional, explicitly constructed
+modeling layer for nine October 2025 unemployment/CPI cells. Official missing
+values remain unchanged in clean tables and canonical facts. The layer stores
+the two observed anchors and full source provenance, and is rebuilt by
+`python run_interpolated_forecasting.py --stage inputs`. Forecast readers validate
+it against current canonical inputs. It is not a replacement source table.
+See [the interpolation contract](../docs/forecasting_interpolation.md).
+
 `housing.duckdb` is the integrated local database for direct DuckDB SQL analysis.
 It also supports the optional Data Browser and query/export tools. It exposes
 metadata, raw-manifest, clean, analytics, and quality schemas. It is a writable
 local working database. Opening it does not contact providers.
+
+The homelessness build includes the physical tables
+`raw.ca_hdis_system_performance` (all provider location/metric/annual-text rows),
+`metadata.ca_hdis_system_performance_dictionary`, and
+`metadata.homelessness_source_metric_mapping`. The HDIS normalized table
+`clean.ca_hdis_system_performance` is for PIT reconciliation only.
+`clean.lahsa_pit_coc_2026` contains the verified CA-600 summary using the three
+existing PIT IDs. Canonical facts and `analytics.coc_annual_controls` prefer HUD,
+then LAHSA only for absent HUD keys; they never fill HUD nulls with HDIS values.
+The native HDIS tables are regenerated from archived inputs and recreated on
+each build, so they are part of the database rather than an external audit file.
+The [source methods](../docs/source_definitions_and_methods.md#homelessness-supplemental-sources)
+explain why county/tract records and program flows are not equivalent PIT inputs.
+
+County reports contribute `raw.hsh_quarterly_flows`, limited to newly engaged
+unsheltered people, interim-housing entries/enrollment and permanent-housing
+exits/placements, plus the minimal `raw.hsh_quarterly_reports` provenance index.
+`metadata.hsh_quarterly_report_dictionary` defines these selected native fields.
+Original source labels, reporting periods, program scope, units and geography
+remain distinct. Report tables do not add analytical IDs or replace PIT stocks.
+Use [the county-report SQL examples](../sql/hsh_quarterly_reports.sql) to inspect
+selected flow coverage and source evidence. The
+report number identifies its listing page; distinct PDF checksums distinguish
+documents from repeated cross-links and overlapping attachments.
+Full PDF text, generic cells, unrelated measures and OCR payloads are excluded
+from active database tables, including after incremental registration.
 
 The graphical DuckDB workflow can create `sql_workspace.duckdb` in this folder
 for notebook storage while attaching `housing.duckdb` read-only. That workspace
@@ -13,7 +47,8 @@ of the housing observations. See the SQL guide's graphical-interface section.
 The actual database file is excluded from Git, as are raw archives, generated
 data, benchmark inputs, and local raw-file manifests. Each person needs the
 complete working project: the Git checkout, this database, permitted archived
-and manual inputs, and matching provenance and frozen-finance files. Provision
+and manual inputs, and matching provenance and frozen-finance files. Required
+QA evidence includes `output/qa/hsh_quarterly_reports/inventory.json`. Provision
 these working files separately from the maintainer, preserving their relative
 paths and checksums; see [database setup](../README.md#3-get-a-local-database) and
 [build prerequisites](../docs/database_build_and_refresh.md#what-a-rebuild-requires).

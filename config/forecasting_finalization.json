@@ -1,0 +1,60 @@
+{
+  "as_of": "2026-12-10",
+  "issue_month": "2026-12",
+  "example_target": "2027-03",
+  "lag": 3,
+  "prior_lambda": 0.2,
+  "common_holdback": 6,
+  "training_floor": "2015-01",
+  "minimum_response_rows": 36,
+  "horizons": [
+    3,
+    6,
+    12
+  ],
+  "validation_origins": [
+    "2020-12",
+    "2021-03",
+    "2021-06",
+    "2021-09",
+    "2021-12"
+  ],
+  "retrospective_origins": [
+    "2023-01",
+    "2023-04",
+    "2023-07",
+    "2023-10",
+    "2024-01",
+    "2024-04",
+    "2024-07",
+    "2024-10",
+    "2025-01",
+    "2025-04"
+  ],
+  "competitive_families": [
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M8"
+  ],
+  "m5": "Refit the existing 20-percent payment, rate-only and rate-plus-price comparison on refreshed live DuckDB; no new financing scenarios",
+  "m6": "Discontinued for this iteration; no estimation",
+  "m7": "One LA County raw-debt comparison, fixed July and October 2025 origins, hindsight-only; excluded from selection",
+  "equity": "Deferred",
+  "selection": "Complete five matched validation origins and stable model; minimize RMSE. Retrospective period never ranks candidates.",
+  "operational_fallback": "Preserve frozen validation winner; next validation-ranked eligible specification only if winner cannot run on complete current data or is unstable. No retrospective scores used.",
+  "stata": "Native Stata 17+ package; execution unverified because no licensed runtime is installed",
+  "future_test": "Reserve forecast origins after the issue date; no such actuals are currently available",
+  "inputs": "Live DuckDB only; refit historical/current ZIP, county and retained-design M5 calculations after refreshed inputs; strict live reconciliation before exports",
+  "extended_zip_geography": "Deferred; LA postal ZIPs and eight eligible California counties prioritized",
+  "output_directory": "output/forecasting/finalization_2026_12_10",
+  "m5_source_directory": "output/forecasting/m5_payment_revision_2026_12_10",
+  "previous_output_directory": "output/forecasting/finalization_2026_12_09",
+  "interpolation": {
+    "enabled": true,
+    "configuration": "config/forecasting_interpolation.json",
+    "output_directory": "output/forecasting/interpolation_2026_12_10",
+    "policy": "Use the authorized nine-cell October 2025 macro midpoint layer for stable current models under unchanged validation ranking; preserve canonical gaps and report mixed post-gap accuracy."
+  }
+}

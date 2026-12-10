@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from src.common.config import load_config
-from src.cleaning.redfin_zip import OFFICIAL_COLUMNS
+from src.cleaning.redfin_zip import OFFICIAL_SEASONAL_COLUMNS
 from src.geography.comparable_counties import COMPARABLE_LAUS_SERIES_IDS
 
 
@@ -31,10 +31,18 @@ def test_config_has_unique_sources_and_la_geography():
     assert redfin_zip.auto_download
     assert redfin_zip.access_method == "official_public_download"
     assert not redfin_zip.selected_end_date
-    assert "redfin_county_monthly" in config.pipeline["source_refresh_review_holds"]
+    assert "redfin_county_monthly" not in config.pipeline["source_refresh_review_holds"]
+    redfin_county = config.selected_sources("redfin_county_monthly")[0]
+    assert redfin_county.access_method == "official_public_download"
+    assert redfin_county.download_url.endswith("redfin_data_center/index.json")
+    assert redfin_county.file_format == "zip"
+    normalization = config.pipeline["comparable_county_analytics"]
+    assert normalization["methodology_id"] == "la_comparable_county_analytics_v2"
+    assert normalization["frozen_parameters_path"].endswith("_v2.json")
+    assert normalization["allow_initial_parameter_fit"] is False
     assert redfin_zip.native_frequency == "rolling_3_months"
     assert redfin_zip.rolling_window_months == 3
-    assert redfin_zip.expected_columns == OFFICIAL_COLUMNS
+    assert redfin_zip.expected_columns == OFFICIAL_SEASONAL_COLUMNS
     bls = next(
         source
         for source in config.sources

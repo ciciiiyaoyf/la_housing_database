@@ -198,3 +198,107 @@ def test_read_only_connection_blocks_refresh_before_network(successful_refresh, 
     assert calls == []
     log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
     assert ".quit" in log.loc[0, "error"]
+
+
+def test_general_action_required_continues_integrated_refresh_and_finance(successful_refresh, monkeypatch):
+    config = successful_refresh
+    calls = []
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 2)
+    monkeypatch.setattr("src.system_refresh._source_actions", lambda *args: ["held_source: accepted history retained"])
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda version, argv: calls.append(version) or 0)
+    monkeypatch.setattr("src.system_refresh.build_database", lambda actual_config: calls.append("database"))
+    assert main([]) == 2
+    assert calls == ["B", "C", "database"]
+    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
+    assert bool(log.loc[0, "general_completed"])
+    assert bool(log.loc[0, "integrated_completed"])
+    assert log.loc[0, "general_exit_code"] == 2
+    assert log.loc[0, "status"] == "completed_with_action_required"
+    assert "held_source" in log.loc[0, "action_required_detail"]
+
+
+def test_general_action_required_without_details_cannot_be_reported_as_success(successful_refresh, monkeypatch, capsys):
+    config = successful_refresh
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 2)
+    monkeypatch.setattr("src.system_refresh._source_actions", lambda *args: [])
+    assert main([]) == 2
+    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
+    assert log.loc[0, "action_required_count"] == 1
+    assert "Detailed source actions were not available" in log.loc[0, "action_required_detail"]
+    assert log.loc[0, "status"] == "completed_with_action_required"
+    output = capsys.readouterr()
+    assert "general sources: completed_with_action_required" in output.out
+    assert "unresolved updates retained their accepted data" in output.err
+
+
+@pytest.mark.parametrize("skip_flags,expected_b,expected_c,action_count", [
+    ([], "retained_pending_input_policy", "retained_pending_input_policy", 2),
+    (["--skip-version-b"], "skipped", "retained_pending_input_policy", 1),
+    (["--skip-version-c"], "retained_pending_input_policy", "skipped", 1),
+    (["--skip-version-b", "--skip-version-c"], "skipped", "skipped", 0),
+])
+def test_append_only_zillow_automatically_retains_incompatible_finance_inputs(
+    successful_refresh, monkeypatch, capsys, skip_flags, expected_b, expected_c, action_count,
+):
+    config = successful_refresh
+    config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
+    calls = []
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: calls.append("general") or 0)
+    monkeypatch.setattr(
+        "src.system_refresh.monthly_finance_main",
+        lambda *args: pytest.fail("Raw finance loader cannot apply the accepted Zillow history policy"),
+    )
+    monkeypatch.setattr(
+        "src.system_refresh._existing_c_cutoff",
+        lambda *args: pytest.fail("Retained or skipped C must not inspect/rebuild a cutoff"),
+    )
+    for function in ("build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
+        monkeypatch.setattr(f"src.system_refresh.{function}", lambda actual_config, name=function: calls.append(name))
+    assert main(skip_flags) == (2 if action_count else 0)
+    assert calls[0] == "general"
+    if action_count:
+        assert "build_database" not in calls
+    assert calls[-4:] == ["build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"]
+    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
+    assert bool(log.loc[0, "general_completed"]) and bool(log.loc[0, "integrated_completed"])
+    assert not bool(log.loc[0, "version_b_rebuilt"]) and not bool(log.loc[0, "version_c_rebuilt"])
+    assert log.loc[0, "version_b_action"] == expected_b
+    assert log.loc[0, "version_c_action"] == expected_c
+    assert log.loc[0, "action_required_count"] == action_count
+    output = capsys.readouterr()
+    if action_count:
+        assert "raw Zillow input loader" in output.err
+        assert "retained_pending_input_policy" in output.out
+    else:
+        assert "raw Zillow input loader" not in output.err
+
+
+@pytest.mark.parametrize("skip_finance", [False, True])
+def test_preflight_reports_automatic_finance_hold_without_network(successful_refresh, monkeypatch, capsys, skip_finance):
+    config = successful_refresh
+    config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda *args: pytest.fail("Check must not acquire data"))
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Check must not rebuild finance"))
+    flags = ["--check"] + (["--skip-version-b", "--skip-version-c"] if skip_finance else [])
+    assert main(flags) == (0 if skip_finance else 2)
+    output = capsys.readouterr()
+    assert ("Finance B: existing output retained" in output.out) is (not skip_finance)
+    assert ("Finance C: existing output retained" in output.out) is (not skip_finance)
+    assert "No data downloaded or rebuilt" in output.out
+    assert not (config.root / "metadata/system_refresh_run_log.csv").exists()
+
+
+def test_general_retained_sources_and_finance_hold_are_both_reported(successful_refresh, monkeypatch):
+    config = successful_refresh
+    config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 2)
+    monkeypatch.setattr("src.system_refresh._source_actions", lambda *args: ["redfin_county_monthly: methodology hold remains"])
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Finance is held"))
+    assert main([]) == 2
+    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
+    assert log.loc[0, "action_required_count"] == 3
+    assert "methodology hold remains" in log.loc[0, "action_required_detail"]
+    assert "Finance B" in log.loc[0, "action_required_detail"]
+    assert "Finance C" in log.loc[0, "action_required_detail"]
+    assert log.loc[0, "general_exit_code"] == 2
+    assert log.loc[0, "version_c_action"] == "retained_pending_input_policy"

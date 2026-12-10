@@ -431,24 +431,24 @@ def test_redfin_group_keeps_county_review_hold_after_both_downloads_succeed(
     assert report["archive_verified"].all()
 
 
-def test_group_refresh_runs_shared_pipeline_stages_once(tmp_path, monkeypatch):
-    from src import pipeline
+def test_group_refresh_runs_one_validated_candidate_workflow(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from src import pipeline, refresh_all
 
     config = _config(tmp_path, _source("redfin_county_monthly"), _source("redfin_zip_monthly"), _source("unrelated"))
     config.pipeline["source_groups"] = {"redfin": ["redfin_county_monthly", "redfin_zip_monthly"]}
     monkeypatch.setattr(pipeline, "load_config", lambda: config)
     calls = []
 
-    def record_stage(stage, arguments, *, refresh_latest=False):
-        assert refresh_latest is True
-        assert arguments.source == "redfin"
-        calls.append(stage)
+    def record_refresh(actual, source_filter=None):
+        assert actual is config
+        calls.append(source_filter)
+        return SimpleNamespace(action_ids=[])
 
-    monkeypatch.setattr(pipeline, "_run_stage", record_stage)
+    monkeypatch.setattr(refresh_all, "refresh_all_sources", record_refresh)
+    monkeypatch.setattr(pipeline, "_run_stage", lambda *args, **kwargs: pytest.fail("No live stage rebuild"))
     assert pipeline.main(["--stage", "refresh", "--source", "redfin"]) == 0
-    assert calls == list(pipeline.PIPELINE_STAGES)
-    assert calls.count("harmonize") == calls.count("build-database") == 1
-    assert calls.count("validate") == calls.count("export") == 1
+    assert calls == ["redfin"]
 
 
 def test_clean_verification_cannot_clear_provider_hold_or_accept_coverage_baseline(

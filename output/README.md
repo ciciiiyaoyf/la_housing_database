@@ -1,40 +1,59 @@
-# Output module
+# Generated results and published evidence
 
-This README belongs to `output/` and describes the whole module.
+The current GitHub-visible forecasting results are in
+[`forecasting/current/`](forecasting/current/), with the reviewed
+[interpolation report](pdf/BVAR_Interpolation_2026_12_10.pdf). Read the
+[current-results guide](../docs/forecasting_results.md) and the
+[assumption and failure register](../docs/forecasting_assumptions_and_failures.md)
+before interpreting the tables. These are research outputs dated December 10,
+2026, not a continuously updated prediction service.
 
-**On GitHub and in a fresh clone**, this module contains:
+| Published evidence | Meaning |
+|---|---|
+| `current_model_choices.csv` | The active county and LA ZIP selection for each outcome/horizon, with model and interpolation flags. |
+| `current_forecasts.csv`, `march_2027_forecasts.csv` | Forecast levels, training periods, information endpoints and target dates; March may have multiple selection policies per ZIP. |
+| `postgap_comparison_by_location.csv`, `zip_postgap_summary.csv` | Recent interpolated-original versus complete-data fallback errors; they do not change the frozen validation ranking. |
+| `bvar_vs_baselines_by_location.csv`, `bvar_vs_baselines_summary.csv` | Base validation and retrospective comparisons against AR(3) and no-change models. |
+| `imputed_inputs.csv`, `interpolation_transformation_log.csv` | All nine constructed macro values, both anchors, method, flags and source lineage. |
+| `county_*`, `zip_*` failure/diagnostic/coverage files | Exact exclusions, failed jobs, unstable fitted systems, current decisions, and data availability. Empty failure files mean no recorded failures for that specific scope. |
+| `m5_*`, `m7_*` | Retained payment and exploratory mortgage-debt results, distinct from the primary selected-model map. |
+| `source_status.csv`, `source_coverage.csv` | Latest targeted refresh ledger and validated nonmissing coverage. The last targeted ledger is not an all-source refresh certificate. |
+| `qa_results.json`, `publication_validation.json` | Calculation-delivery checks and the separate pre-push verification, respectively. A check is not native Stata execution. |
+| `publication_manifest.json` | Exact source location, role, file size and SHA-256 for each published evidence file. |
 
-```text
-output/
-  README.md
-  exports/
-    variable_dictionary.csv
-  forecasting/week1/
-    # Week 1 memo, figures, inventory, regression and evaluation tables, run log
+Rebuild current calculations in the fully provisioned working project, then
+publish only the declared evidence allowlist:
+
+```powershell
+.\.venv\Scripts\python.exe run_final_forecasting.py --stage all
+.\.venv\Scripts\python.exe scripts/publish_forecasting_evidence.py
 ```
 
-The [variable dictionary](exports/variable_dictionary.csv) contains definitions,
-not housing observations. The [Week 1 forecasting submission](forecasting/week1/)
-contains the reviewed historical backtests. Its row-level input extract and
-the working database are provisioned or regenerated locally.
+The latter copies saved reviewed results; it does not refresh data, rerun models,
+change observations, or push to GitHub. Its allowlist is
+`config/forecasting_publication.json`. Commit the refreshed evidence, the code,
+configuration and documentation together after verification. The current dated
+experiment is deliberately fixed; adopting a new issue date requires reviewing
+its configuration, coverage, assessments and documentation.
 
-| Local folder | Purpose and when it appears |
+The full calculation directories `forecasting/finalization_2026_12_10/` and
+`forecasting/interpolation_2026_12_10/` remain local. They contain native input
+panels, row-level provenance, coefficients, complete calculations and delivery
+packages. Stata instructions are in [`stata/README.md`](../stata/README.md).
+Git does not provision the writable database, raw archives, or native input
+panels. Collaborators require separately provisioned working data and a local
+rebuild; no database snapshot or legacy installer is distributed.
+
+| Local generated folder | Purpose |
 |---|---|
-| `exports/` | Holds the published dictionary; query and pipeline exports add data CSVs, Parquet files, and matching definitions here. |
-| `coverage/` | Created by pipeline checks for date, geography, source, missingness, and vintage coverage. |
-| `qa/` | Created by validation for structural checks, review warnings, and completeness evidence. |
-| `archive/legacy_reports/` | Preserved only in the existing maintainer workspace: historical workbooks, previews, and supporting files retired from `outputs/`. A fresh clone does not recreate this archive. Previously published workbooks remain in Git history. |
+| `exports/` | Query exports and definitions; only the reviewed variable dictionary is tracked by default. |
+| `coverage/`, `qa/` | Source/geography/date coverage, structural checks, warnings and source-specific QA. |
+| `refresh/`, `system_refresh/` | Acquisition attempts, retained-source actions and build evidence; not a guarantee every source refreshed. |
+| `public_browser/` | Generated static viewer builds; deployment is a separate operation. |
+| `archive/` | Superseded reports and presentation artifacts, excluded from Git. Earlier published versions remain in Git history. |
 
-These files can be consumed by tests, analysts, or reproducibility checks. Do not
-remove them simply because they are generated. Use this single `output/` location
-for generated exports, checks, and reports. Archived reports are not pipeline inputs
-or the current data inventory; use [metadata](../metadata/README.md) and the
-[data guide](../docs/data_inventory_and_limitations.md).
-
-Wide query exports include a `<name>.variables.csv` mapping columns and scenario
-rows to variable IDs, units, and temporal types. Keep it with the data. Browser
-downloads use the browser's selected Downloads folder. Licensed HUD-USPS detail
-remains excluded from ordinary exports. QA reports record a particular run;
-structural failures stop validation, while review warnings require interpretation.
-
-[Project tutorial](../README.md) · [Build and refresh guide](../docs/database_build_and_refresh.md)
+The former published Week 1 artifacts are retired to ignored
+`archive/retired_week1_2026_12_10/`. Their maintained regression harness can still
+produce a new local run; old scores are not current model evidence. Raw archived
+source vintages remain immutable in `data/raw/`; this cleanup never moves or
+edits them. Preserve local QA/provenance needed for reproducibility.

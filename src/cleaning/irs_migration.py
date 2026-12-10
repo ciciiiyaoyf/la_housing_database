@@ -69,7 +69,12 @@ def _extract_total_row(path: Path, record: dict[str, str]) -> dict[str, object]:
     direction = record.get("migration_direction")
     if direction not in {"inflow", "outflow"}:
         raise ValueError(f"IRS migration raw record missing direction: {path.name}")
-    source = pd.read_csv(path, dtype=str, encoding="latin1")
+    # Current official CSVs use UTF-8 with a BOM; older vintages can contain
+    # Latin-1 county names. Decode without altering the immutable archive.
+    try:
+        source = pd.read_csv(path, dtype=str, encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        source = pd.read_csv(path, dtype=str, encoding="latin1")
     source = _standardize_columns(source)
     required = {
         "dest_statefips",

@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, timezone
 
 from src.cleaning import clean_sources
+from src.cleaning.zillow_history import validate_zillow_refresh_dates
 from src.common.config import load_config
 from src.common.io import append_csv, ensure_directories
 from src.common.logging import configure_logging
@@ -41,7 +42,10 @@ def parser() -> argparse.ArgumentParser:
     command = argparse.ArgumentParser(description=__doc__)
     command.add_argument("--stage", choices=STAGES, required=True)
     command.add_argument(
-        "--source", help="Configured source_id or source group; redfin selects county and ZIP sources"
+        "--source", help=(
+            "Configured source_id or source group; zillow selects county and ZIP "
+            "prices and active rents; redfin selects county and ZIP sources"
+        )
     )
     command.add_argument("--start-date", help="Inclusive ISO date filter")
     command.add_argument("--end-date", help="Inclusive ISO date filter")
@@ -128,6 +132,13 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.stage == "refresh" and arguments.vintage:
         command.error("--stage refresh does not accept --vintage")
     config = load_config()
+    if arguments.stage == "refresh":
+        try:
+            validate_zillow_refresh_dates(
+                config, arguments.source, arguments.start_date, arguments.end_date,
+            )
+        except ValueError as exc:
+            command.error(str(exc))
     ensure_directories(config.root)
     logger = configure_logging(config.root, arguments.log_level)
     stages = (
@@ -140,9 +151,33 @@ def main(argv: list[str] | None = None) -> int:
     status = "succeeded"
     error = ""
     try:
-        for stage in stages:
-            logger.info("Starting stage: %s", stage)
-            _run_stage(stage, arguments, refresh_latest=refresh_latest)
+        if refresh_latest and arguments.source in {None, "redfin", "redfin_county_monthly"}:
+            from src.refresh_all import refresh_all_sources
+
+            if arguments.local_file:
+                if arguments.source is None:
+                    raise ValueError("--local-file requires selecting its source explicitly.")
+                raise ValueError("Redfin county refresh requires the official complete-history download; --local-file is not supported.")
+            if arguments.start_date or arguments.end_date:
+                if arguments.source is None:
+                    raise ValueError("All-source refresh preserves accepted history; apply date filters in queries after refresh.")
+                raise ValueError("Redfin county refresh replaces the complete successor history; apply date filters in queries after refresh.")
+            summary = (
+                refresh_all_sources(config)
+                if arguments.source is None
+                else refresh_all_sources(config, source_filter=arguments.source)
+            )
+            if summary.action_ids:
+                status = "completed_with_action_required"
+        else:
+            for stage in stages:
+                logger.info("Starting stage: %s", stage)
+                _run_stage(stage, arguments, refresh_latest=refresh_latest)
+    except (KeyboardInterrupt, SystemExit) as exc:
+        status = "failed"
+        error = f"Refresh interrupted: {type(exc).__name__}"
+        logger.warning(error)
+        raise
     except Exception as exc:
         status = "failed"
         error = f"{type(exc).__name__}: {exc}"
@@ -167,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 }
             ],
         )
-    return 0 if status == "succeeded" else 1
+    return {"succeeded": 0, "completed_with_action_required": 2, "failed": 1}[status]
 
 
 if __name__ == "__main__":

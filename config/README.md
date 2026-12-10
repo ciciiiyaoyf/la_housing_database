@@ -1,9 +1,34 @@
 # Configuration
 
+`forecasting_finalization.json` freezes the December 10 scope and decisions:
+M1-M4/M8 comparisons, retained M5 payment results, no M6, one exploratory M7,
+fixed lag3/lambda0.20 and validation-only choices. Earlier payment configuration
+remains a historical experiment; the finalization command does not rerun its10%
+alternative. Native Stata execution and untouched future evaluation remain open.
+
+`forecasting_interpolation.json` authorizes exactly nine October 2025 macro
+estimates in a separate DuckDB layer. It fixes the anchor months, midpoint
+weights, geography whitelist, model settings and information restrictions.
+`forecasting_publication.json` lists the reviewed result and failure files copied
+by `python scripts/publish_forecasting_evidence.py` into Git-visible
+`output/forecasting/current/`. It does not publish raw panels or databases.
+See the [assumption and failure register](../docs/forecasting_assumptions_and_failures.md).
+
+`pipeline.yaml` sets `source_refresh_failure_policy: retain_accepted_continue`
+for an unfiltered refresh: failed sources retain readable accepted products,
+eligible sources continue, and the combined candidate must pass validation.
+Source-specific policies still determine how each successful input is updated.
+
 Defines which sources, variables, geographies, and methods the pipeline uses.
 
 `forecasting_week1.yaml` fixes the monthly validation and test origins, horizons,
 training windows, county comparison and candidate models for the Week 1 backtest.
+
+`forecasting_m5_payment.yaml` fixes LA County, the January 2015 expanding window,
+lag 3, prior lambda 0.20, matched historical origins, and separate 20%-down and
+10%-down mortgage-payment versions of M5. Both variants are estimated; their
+proportional levels must not be placed together in one VAR. This configuration
+does not remove source-refresh review holds or change earlier frozen selections.
 
 | Files | Role |
 |---|---|
@@ -22,10 +47,69 @@ method changes require a documented version update and validation.
 both county and ZIP sources. Group selection preserves each source's validation
 and refresh holds; it does not change observations or source definitions.
 
+The `zillow` group selects the four active county/ZIP ZHVI and smoothed-SA ZORI
+sources. Use `run_pipeline.py --stage refresh --source zillow` to acquire,
+append eligible new months to accepted live DuckDB history, rebuild and validate
+the general database, and update exports. Its four append-only policies remain
+in `source_history_update_policies`; the group does not change the variables,
+geographic scope, finance B/C methods, or unrelated source holds.
+
+No source group is needed for the normal all-source command. Both
+`run_pipeline.py --stage refresh` and `run_system_refresh.py` select every enabled
+general source and apply each source's configured update policy automatically.
+The all-source workflow retains accepted data for held/manual/failed sources and
+reports those actions while eligible sources continue. The integrated runner
+also retains B/C while county Zillow uses append-only history, because the finance
+raw-file loader has not implemented that policy. Targeted source groups remain
+strict; grouping does not waive a source's checks or release hold.
+
+The `homelessness` source group selects `hud_pit_coc_2007_2025`,
+`ca_hdis_system_performance`, `lahsa_pit_coc_2026`, and
+`hsh_county_quarterly_reports`; `homelessness_supplement` selects the latter three.
+The county report source selects only newly engaged unsheltered people, interim
+entries/enrollment and permanent-housing exits/placements. It has no analytical
+IDs; native selected flows have a separate field dictionary. The PIT source contracts reuse
+existing annual PIT IDs. LAHSA supplies the verified full 2026 CA-600 summary;
+HDIS retains every provider metric in native database tables and maps only two
+PIT measures into a separate reconciliation table. Canonical facts prefer HUD
+over LAHSA, preserve HUD's excluded-count nulls, and omit HDIS because a reporting
+column does not establish its underlying count year. Quarterly API publication
+does not authorize quarterly PIT variables. See the
+[source methods](../docs/source_definitions_and_methods.md#homelessness-supplemental-sources).
+
 The
 [full-project collaboration workflow](../README.md#collaborate-on-the-full-project)
 uses Git for code and tracked metadata, separately provisioned working data,
 and local builds of the actual DuckDB database. Credentials stay outside YAML
 and tracked project files.
+
+## Static viewer publication contract
+
+[static_browser.yaml](static_browser.yaml), used by `run_static_browser.py`, explicitly
+selects all 23 existing browser-catalog datasets, structured HDIS/HSH supplements,
+and their source dependencies.
+Its exclusion contract removes eight HUD-USPS and three BAA10Y variables from
+public outputs, including the two BAA10Y columns in the macro panel. This is a
+publication scope, not a new ingestion or economic-method configuration.
+Keep restricted HUD-USPS detail and Moody's-derived BAA10Y out of public data
+and public source metadata; adding a dataset requires reviewing
+its source terms, dependencies, provenance, and export tests.
+
+The package retains the existing variable definitions and all published
+frequency/geography distinctions. Its generated transformation log records
+`static_browser_presentation_export_v2`, the serialization step. Build metadata
+does not replace provider vintage or retrieval metadata. See the
+[free hosted viewer guide](../docs/query_and_export_commands.md#free-hosted-viewer-trial)
+for generation, upload limits, and update instructions. The export includes
+general long observations and finance A/B/C alongside wide panels; retain
+estimate variants and all information-cutoff vintages in their own rows.
+HDIS/HSH source-record exports use their documented fields, without assigning
+new analytical variable IDs or inferring ambiguous dates and geography. HDIS
+PIT comparisons remain separate from canonical CoC controls.
+
+The `nine-constructions` entry opts into `include_chart_series` and names the
+fixed chart availability dictionary. This exports a navigation index of actual
+numeric coverage by measure, place, row type, and regime identifiers. It does
+not aggregate observations or substitute a county value for a ZIP value.
 
 [Project tutorial](../README.md) · [Build and refresh guide](../docs/database_build_and_refresh.md)

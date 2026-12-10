@@ -1,0 +1,10 @@
+{
+  "before_fact_count": 2767315,
+  "before_fact_hash": 14693503874223396435,
+  "captured_at_utc": "2026-12-10T09:32:00.617142+00:00",
+  "after_fact_count": 2767315,
+  "after_fact_hash": 14693503874223396435,
+  "unchanged": true,
+  "previous_files_unchanged": 169,
+  "verified_at_utc": "2026-12-10T18:05:32.717125+00:00"
+}

@@ -204,6 +204,55 @@ NONCONTROLLED_RENT_GROWTH_STRUCTURAL_SENSITIVITY_COLUMNS = (
 ACS_NONCONTROLLED_STRUCTURAL_PROXY_START_YEAR = 2020
 ACS_COMPONENT_RECONCILIATION_TOLERANCE = 1e-9
 
+HOMELESSNESS_PIT_IDS = frozenset({
+    "hud_pit_overall_homeless_annual",
+    "hud_pit_sheltered_homeless_annual",
+    "hud_pit_unsheltered_homeless_annual",
+})
+HOMELESSNESS_SOURCE_PRIORITY = {
+    "hud_pit_coc_2007_2025": 0,
+    "lahsa_pit_coc_2026": 1,
+    "ca_hdis_system_performance": 2,
+}
+
+
+def _select_homelessness_sources(frame: pd.DataFrame) -> pd.DataFrame:
+    """Choose one canonical provider per PIT key, retaining canonical nulls.
+
+    Source precedence is independent of publication/retrieval recency and value
+    availability. Revisions are ordered only within the preferred provider.
+    HDIS reporting years do not certify PIT count years: its clean observations
+    remain reconciliation inputs and never fill absent canonical keys.
+    Every non-PIT observation passes through unchanged.
+    """
+    mask = frame["variable_id"].isin(HOMELESSNESS_PIT_IDS)
+    pit = frame.loc[mask].copy()
+    if pit.empty:
+        return frame.copy()
+    keys = ["observation_date", "geo_id", "variable_id"]
+    if pit[keys + ["source_id"]].isna().any().any():
+        raise ValueError("PIT source selection requires complete observation/source keys")
+    unknown = set(pit["source_id"]) - set(HOMELESSNESS_SOURCE_PRIORITY)
+    if unknown:
+        raise ValueError(f"PIT sources have no explicit selection priority: {sorted(unknown)}")
+    revision_key = keys + ["source_id", "source_vintage", "retrieved_at"]
+    if pit.duplicated(revision_key).any():
+        raise ValueError("PIT source contains duplicate observation/revision keys")
+    pit = pit.loc[pit["source_id"].ne("ca_hdis_system_performance")].copy()
+    pit["_pit_source_priority"] = pit["source_id"].map(HOMELESSNESS_SOURCE_PRIORITY)
+    for field in ("source_vintage", "retrieved_at"):
+        pit[f"_pit_{field}"] = pd.to_datetime(
+            pit[field], errors="coerce", utc=True, format="mixed"
+        )
+    pit = pit.sort_values(
+        ["_pit_source_priority", "_pit_source_vintage", "_pit_retrieved_at"],
+        ascending=[True, False, False], kind="stable", na_position="last",
+    ).drop_duplicates(keys, keep="first")
+    pit = pit.drop(columns=[
+        "_pit_source_priority", "_pit_source_vintage", "_pit_retrieved_at"
+    ])
+    return pd.concat([frame.loc[~mask], pit], ignore_index=True)
+
 
 def _read_clean_files(config: ProjectConfig) -> pd.DataFrame:
     root = config.root
@@ -2514,6 +2563,8 @@ def build_analytical_outputs(
     }
     fact = _read_clean_files(config)
     fact = fact.loc[fact["variable_id"].isin(ingestible_variable_ids)].copy()
+    pit_source_inputs = fact.loc[fact["variable_id"].isin(HOMELESSNESS_PIT_IDS)].copy()
+    fact = _select_homelessness_sources(fact)
     native_fact_rows = len(fact)
     fact = _add_ca_doi_monthly_control(fact)
     fact = _date_filter(fact, start_date, end_date)
@@ -3559,7 +3610,7 @@ def build_analytical_outputs(
     supplemental_transformations = pd.DataFrame(
         [
             {
-                "transformation_id": "la_comparable_county_analytics_v1",
+                "transformation_id": config.pipeline["comparable_county_analytics"]["methodology_id"],
                 "source_id": "multiple",
                 "input_file": (
                     "data/clean/zillow_county_zhvi.parquet|"
@@ -3569,7 +3620,7 @@ def build_analytical_outputs(
                 ),
                 "output_file": (
                     "data/final/comparable_county_monthly_analytics.parquet|"
-                    "metadata/comparable_county_reference_parameters_v1.json"
+                    + str(config.pipeline["comparable_county_analytics"]["frozen_parameters_path"])
                 ),
                 "input_rows_or_shape": len(comparable_inputs),
                 "output_rows": len(comparable_counties),
@@ -3726,6 +3777,39 @@ def build_analytical_outputs(
             "retrieved_at": _joined_lineage(macro_inputs, "retrieved_at"),
             "executed_at": executed_at,
         }])], ignore_index=True)
+    if not pit_source_inputs.empty:
+        selected_pit = fact.loc[fact["variable_id"].isin(HOMELESSNESS_PIT_IDS)]
+        panel_transformations = pd.concat([
+            panel_transformations,
+            pd.DataFrame([{
+                "transformation_id": "homelessness_pit_source_selection_v1",
+                "source_id": "multiple",
+                "input_file": "|".join(
+                    f"data/clean/{source_id}.parquet"
+                    for source_id in sorted(pit_source_inputs["source_id"].unique())
+                ),
+                "output_file": "data/final/fact_housing_observation.parquet|data/final/coc_annual_controls.parquet",
+                "input_rows_or_shape": len(pit_source_inputs),
+                "output_rows": len(selected_pit),
+                "description": (
+                    "Select each annual geography-date-PIT-variable key using HUD, "
+                    "then verified-count-year LAHSA 2026 source precedence. "
+                    "Select latest source vintage/retrieval only within the chosen "
+                    "provider. Retain selected nulls, including HUD incomplete "
+                    "counts; never backfill them with another provider. HDIS "
+                    "reporting years do not certify PIT count years: retain HDIS "
+                    "in clean/raw reconciliation tables and exclude even HDIS-only "
+                    "keys from canonical facts. Preserve "
+                    "native CoC/composite geography and existing variable IDs."
+                ),
+                "code_module": "src.harmonization.build._select_homelessness_sources",
+                "source_vintage": _joined_lineage(pit_source_inputs, "source_vintage"),
+                "source_filename": _joined_lineage(pit_source_inputs, "source_filename"),
+                "checksum_sha256": _joined_lineage(pit_source_inputs, "checksum_sha256"),
+                "retrieved_at": _joined_lineage(pit_source_inputs, "retrieved_at"),
+                "executed_at": executed_at,
+            }]),
+        ], ignore_index=True)
     transformations = pd.concat([prior, panel_transformations], ignore_index=True)
     transformations = transformations.drop_duplicates(
         ["transformation_id", "source_id", "source_vintage"], keep="last"

@@ -11,6 +11,7 @@ import duckdb
 import pandas as pd
 import yaml
 
+from src.cleaning.zillow_history import validate_zillow_refresh_dates, zillow_history_policy
 from src.common.config import ProjectConfig, load_config
 from src.common.io import append_csv, ensure_directories
 from src.database import build_database
@@ -34,7 +35,11 @@ def parser() -> argparse.ArgumentParser:
         ),
     )
     command.add_argument(
-        "--source", help="Optionally refresh a general source_id or group; redfin selects county and ZIP sources"
+        "--source", help=(
+            "Optionally refresh a general source_id or group; zillow selects county "
+            "and ZIP prices and active rents. Existing finance B/C are retained "
+            "automatically while their raw inputs conflict with the append-only policy."
+        )
     )
     command.add_argument("--start-date", help="Optional supported-source start date")
     command.add_argument("--end-date", help="Optional supported-source end date")
@@ -129,7 +134,34 @@ def _source_actions(config: ProjectConfig, source_filter: str | None) -> list[st
     return actions
 
 
+def _finance_history_policy_actions(
+    config: ProjectConfig, arguments: argparse.Namespace,
+) -> dict[str, str]:
+    """Keep B/C fixed until their separate raw-input loader honors accepted history.
+
+    Finance B/C currently read whole raw county-ZHVI vintages. Rebuilding them
+    would apply historical provider revisions that the general append-only
+    contract deliberately rejects. A source filter does not change those
+    finance inputs, so this automatic hold applies to any integrated refresh.
+    """
+    if zillow_history_policy(config, "zillow_county_zhvi") != "append_only":
+        return {}
+    return {
+        version: (
+            f"Finance {version}: existing output retained because its raw Zillow "
+            "input loader does not implement the accepted-history append-only policy. "
+            "Rebuilding requires an explicit input-method adaptation; no finance "
+            "values were recomputed."
+        )
+        for version, skipped in (("B", arguments.skip_version_b), ("C", arguments.skip_version_c))
+        if not skipped
+    }
+
+
 def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str]:
+    validate_zillow_refresh_dates(
+        config, arguments.source, arguments.start_date, arguments.end_date,
+    )
     _check_database_access(config)
     verify_version_a_freeze(config.root)
     selected = config.selected_sources(arguments.source)
@@ -140,6 +172,7 @@ def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str
             actions.append(f"{source.source_id}: {holds[source.source_id]}")
         elif not source.auto_download and not arguments.local_file:
             actions.append(f"{source.source_id}: {source.manual_reason or 'Official manual release check required.'}")
+    actions.extend(_finance_history_policy_actions(config, arguments).values())
     return actions
 
 
@@ -167,27 +200,44 @@ def main(argv: list[str] | None = None) -> int:
     status = "succeeded"
     error = ""
     general_completed = False
+    general_exit_code = None
     version_b_rebuilt = False
+    version_b_action = "skipped" if arguments.skip_version_b else "not_started"
     version_c_action = "skipped" if arguments.skip_version_c else "not_started"
     integrated_completed = False
     version_a_action = "not_verified"
     actions: list[str] = []
     try:
         _preflight(config, arguments)
+        finance_retention = _finance_history_policy_actions(config, arguments)
         version_a_action = "verified_frozen_not_rebuilt"
         print(f"Refreshing configured datasets; Version C information cutoff: {cutoff}.", flush=True)
-        if general_pipeline_main(_general_arguments(arguments)) != 0:
+        general_exit_code = general_pipeline_main(_general_arguments(arguments))
+        if general_exit_code not in {0, 2}:
             raise RuntimeError(
                 "General source refresh or analytical rebuild failed; see "
                 "metadata/source_refresh_status.csv and metadata/pipeline_run_log.csv"
             )
         general_completed = True
         actions = _source_actions(config, arguments.source)
-        if not arguments.skip_version_b:
+        if general_exit_code == 2 and not actions:
+            actions.append(
+                "General source refresh completed with action required; unresolved "
+                "updates retained their accepted data. Detailed source actions were "
+                "not available; inspect metadata/source_refresh_status.csv and "
+                "metadata/pipeline_run_log.csv before treating all sources as current."
+            )
+        actions.extend(finance_retention.values())
+        if "B" in finance_retention:
+            version_b_action = "retained_pending_input_policy"
+        elif not arguments.skip_version_b:
             if monthly_finance_main("B", ["--stage", "all"]) != 0:
                 raise RuntimeError("Version B rebuild failed")
             version_b_rebuilt = True
-        if not arguments.skip_version_c:
+            version_b_action = "rebuilt"
+        if "C" in finance_retention:
+            version_c_action = "retained_pending_input_policy"
+        elif not arguments.skip_version_c:
             c_stage = "validate" if _existing_c_cutoff(config.root, cutoff) else "all"
             if monthly_finance_main(
                 "C",
@@ -201,10 +251,14 @@ def main(argv: list[str] | None = None) -> int:
                 raise RuntimeError("Version C cutoff build failed")
             version_c_action = "validated_existing_cutoff" if c_stage == "validate" else "built_new_cutoff"
 
-        # The general build runs before B/C. Re-register the completed monthly
-        # products, then rerun structural QA/catalog/exports over the integrated
-        # database so users never query a stale Version B or latest-C view.
-        build_database(config)
+        # Re-register the completed or explicitly retained monthly products,
+        # then rerun structural QA/catalog/exports over the integrated database.
+        # Retained B/C are identified as such in the run log and completion text.
+        if not finance_retention:
+            build_database(config)
+        # When both finance products are held/skipped by the automatic input
+        # policy, the general pipeline has already published the validated DB.
+        # Do not replace it again when no monthly finance product was rebuilt.
         build_catalog_outputs(config)
         refresh_variable_metadata(config)
         run_qa(config)
@@ -217,11 +271,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Action required: {action}", file=sys.stderr)
         print(
             f"Refresh {status}. Frozen Version A is preserved; "
+            f"general sources: {'completed_with_action_required' if general_exit_code == 2 else 'succeeded'}; "
+            f"Version B: {version_b_action}; "
             f"Version C: {version_c_action}. See metadata/source_refresh_status.csv "
             "and metadata/system_refresh_run_log.csv. Fixed-edition and benchmark "
             "inputs remain at the documented vintages in the refresh schedule.",
             flush=True,
         )
+    except (KeyboardInterrupt, SystemExit) as exc:
+        status = "failed"
+        error = f"Refresh interrupted: {type(exc).__name__}"
+        print(error, file=sys.stderr)
+        raise
     except Exception as exc:
         status = "failed"
         error = f"{type(exc).__name__}: {exc}"
@@ -239,11 +300,14 @@ def main(argv: list[str] | None = None) -> int:
                     "end_date": arguments.end_date,
                     "version_a_action": version_a_action,
                     "general_completed": general_completed,
+                    "general_exit_code": general_exit_code,
                     "version_b_rebuilt": version_b_rebuilt,
+                    "version_b_action": version_b_action,
                     "version_c_rebuilt": version_c_action == "built_new_cutoff",
                     "version_c_action": version_c_action,
                     "integrated_completed": integrated_completed,
                     "action_required_count": len(actions),
+                    "action_required_detail": " | ".join(actions),
                     "status": status,
                     "error": error,
                 }

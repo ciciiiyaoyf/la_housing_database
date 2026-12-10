@@ -56,7 +56,16 @@ def test_duckdb_clean_schema_contains_active_sources_and_union_views():
     expected = {
         (source.destination_clean_table or source.source_id).split(".")[-1]
         for source in config.sources
-        if source.enabled
+        if source.enabled and (
+            "." not in source.destination_clean_table
+            or source.destination_clean_table.startswith("clean.")
+        )
+    }
+    configured_native = {
+        tuple(source.destination_clean_table.split(".", 1))
+        for source in config.sources
+        if source.enabled and "." in source.destination_clean_table
+        and not source.destination_clean_table.startswith("clean.")
     }
     expected |= {
         "hud_usps_ca_county_quarterly",
@@ -74,8 +83,12 @@ def test_duckdb_clean_schema_contains_active_sources_and_union_views():
                 """
             ).fetchall()
         }
+        actual_relations = set(connection.execute(
+            "SELECT table_schema, table_name FROM information_schema.tables"
+        ).fetchall())
 
     assert actual == expected | {"fhfa_hpi", "census_hvs_rental_vacancy"}
+    assert configured_native.issubset(actual_relations)
 
 
 def test_missing_values_are_preserved_in_panels_and_reports():

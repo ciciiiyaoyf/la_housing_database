@@ -1,0 +1,23 @@
+# Focused LA-only replacement for M5. Previous experiment outputs stay unchanged.
+as_of: "2026-12-08"
+county_fips: "06037"
+train_start: "2015-01"
+lag: 3
+prior_lambda: 0.20
+common_holdback: 6
+minimum_responses: 36
+horizons: [3, 6, 12]
+primary_model: M5_payment_20pct
+payment_alternative: M5_payment_10pct
+validation_origins: ["2020-12", "2021-03", "2021-06", "2021-09", "2021-12"]
+retrospective_origins: ["2023-01", "2023-04", "2023-07", "2023-10", "2024-01", "2024-04", "2024-07", "2024-10", "2025-01", "2025-04"]
+models:
+  core_price_inventory: [p, i]
+  rate_baseline: [p, i, m]
+  underlying_price_control: [p, i, m, sale_price]
+  M5_payment_20pct: [p, i, m, pay20]
+  M5_payment_10pct: [p, i, m, pay10]
+targets: [p, i]
+information_set: "Revised DuckDB history; historical release vintages not reconstructed. Retrospective dates were previously examined, not an untouched test."
+selection_policy: "Fixed lag, prior, and expanding window. No retuning or promotion to a globally selected model."
+payment_definition: "Hypothetical new-buyer principal and interest on Redfin county median sale price, 30-year term. Excludes tax, insurance, PMI, HOA, and maintenance; not debt-service-to-income."

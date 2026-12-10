@@ -9,6 +9,30 @@ import pandas as pd
 from src.cleaning.common import finalize, metadata_fields
 
 
+def _normalize_state_index_columns(source: pd.DataFrame) -> pd.DataFrame:
+    """Accept the two published spellings without guessing HPI semantics."""
+    aliases = {"indx_nsa": "index_nsa", "indx_sa": "index_sa"}
+    ambiguous = [
+        f"{alias}/{canonical}"
+        for alias, canonical in aliases.items()
+        if alias in source.columns and canonical in source.columns
+    ]
+    if ambiguous:
+        raise ValueError(
+            "FHFA state schema has ambiguous index columns: "
+            + ", ".join(ambiguous)
+        )
+    normalized = source.rename(columns=aliases)
+    required = {"state", "yr", "qtr", "index_nsa", "index_sa"}
+    missing = required.difference(normalized.columns)
+    if missing:
+        raise ValueError(
+            "FHFA state schema is missing required columns: "
+            + ", ".join(sorted(missing))
+        )
+    return normalized
+
+
 def _quarter_dates(year: pd.Series, quarter: pd.Series) -> pd.Series:
     periods = year.astype(str) + "Q" + quarter.astype(str)
     return pd.PeriodIndex(periods, freq="Q").to_timestamp("Q")
@@ -60,6 +84,7 @@ def clean_fhfa(
 ) -> pd.DataFrame:
     if source_id == "fhfa_hpi_state_purchase_only":
         source = pd.read_csv(path, sep="\t", dtype=str)
+        source = _normalize_state_index_columns(source)
         source = source.loc[source["state"].eq("CA")].copy()
         rows = [
             _emit(

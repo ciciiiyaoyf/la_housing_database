@@ -1,0 +1,303 @@
+{
+  "as_of": "2026-12-10",
+  "policy": "Reviewed research outputs; source observations and databases are not distributed",
+  "reproduce": "python run_final_forecasting.py --stage all; python scripts/publish_forecasting_evidence.py",
+  "native_stata_executed": false,
+  "interpretation": "Current adoption follows frozen validation ranking; post-gap accuracy is mixed. See docs/forecasting_assumptions_and_failures.md.",
+  "files": [
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/current_model_choices.csv",
+      "destination": "current_model_choices.csv",
+      "role": "All adopted county/ZIP geography-target-horizon policies; interpolation and fallback flags",
+      "sha256": "502dbca1ad30949112a394ca41aad7938f226ac434858b37dd61f79d0a18e78b",
+      "bytes": 514171
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/current_forecasts.csv",
+      "destination": "current_forecasts.csv",
+      "role": "Current policy-specific forecasts with training periods and target months",
+      "sha256": "0ba5724889f09a2f21172ae853ff0a18a98c4a07a266e07836723351d61495ac",
+      "bytes": 628547
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/march_2027_forecasts.csv",
+      "destination": "march_2027_forecasts.csv",
+      "role": "March 2027 projections; county12-month and ZIP3/6/12-month selection policies",
+      "sha256": "c2451abb503f33bf4095b837060310173b9259bd259afea4da179b5ce5c144cf",
+      "bytes": 304640
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/postgap_comparison_by_location.csv",
+      "destination": "postgap_comparison_by_location.csv",
+      "role": "Paired interpolated-original versus complete-data fallback errors and unobservable outcomes",
+      "sha256": "1b821d23583c38a2c37e1011bbd82268ba810c58d88f979223576a0ee0d37230",
+      "bytes": 144575
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/inputs/interpolated_input_values.csv",
+      "destination": "imputed_inputs.csv",
+      "role": "Nine constructed October2025 values, observed anchors, flags and source lineage",
+      "sha256": "ef184cbfde16ca9f52a91cf4e3f2f5d332ddf2b2ae75f0caab216cddfe5ab73d",
+      "bytes": 11094
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/inputs/interpolation_transformation_log.csv",
+      "destination": "interpolation_transformation_log.csv",
+      "role": "Exact interpolation formula, scope and provenance",
+      "sha256": "4d41a8abd8bc247c5a2306e8efb5fa39aa727ce0d421f74d7b77942c45be1a12",
+      "bytes": 11948
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/failed_systems.csv",
+      "destination": "county_failed_systems.csv",
+      "role": "Current family-level exclusions even after approved interpolation",
+      "sha256": "de1eead8583811139b59402f3cd91049dd017494fc13dc5593c9357e14052934",
+      "bytes": 3346
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/current_failures.csv",
+      "destination": "county_current_failures.csv",
+      "role": "Current candidate failures, including observed-only comparison failures resolved by interpolation",
+      "sha256": "e222bc9535bd48101810cfd9ef12f283fb98e434494a24bc9aafd0b52e996e5b",
+      "bytes": 3566
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/postgap_failures.csv",
+      "destination": "county_postgap_failures.csv",
+      "role": "Failed post-gap fits; empty file means zero recorded failures",
+      "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+      "bytes": 2
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/postgap_coverage.csv",
+      "destination": "county_postgap_coverage.csv",
+      "role": "Eligible and realized post-gap assessment origins",
+      "sha256": "fbc07db6a19f75cee1b52f4695d3698ce29aa60050f270ff0ad8ad7e39fad154",
+      "bytes": 1912
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/anchor_sensitivity_summary.csv",
+      "destination": "county_anchor_sensitivity.csv",
+      "role": "Forecast sensitivity to linear versus left/right anchor assumptions",
+      "sha256": "ab32f8a515a96a55a2cce5a310382509540de58d24246d9e08b05aacc3b3d21c",
+      "bytes": 4764
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/current_failures.csv",
+      "destination": "zip_current_failures.csv",
+      "role": "Failed current adopted-layer ZIP fits; header-only when no failures",
+      "sha256": "4cdba9e36babde8e9e927b9353065363d03668c8686bc511168f10035ce1364e",
+      "bytes": 151
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/postgap_failed_fits.csv",
+      "destination": "zip_postgap_failed_fits.csv",
+      "role": "Failed post-gap ZIP fits; header-only when no failures",
+      "sha256": "cee94d478d0900d756bfebc9ea589a3feba8606bea6eae08cb8ff9161db5d8cc",
+      "bytes": 292
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/anchor_sensitivity_summary.csv",
+      "destination": "zip_anchor_sensitivity.csv",
+      "role": "ZIP forecast sensitivity to replacement-value assumptions",
+      "sha256": "e3bfef198625d456c4f177ba7adcbfeb072bf44e8b8a1181aafacd1b96b9a708",
+      "bytes": 172962
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/postgap_summary.csv",
+      "destination": "zip_postgap_summary.csv",
+      "role": "ZIP post-gap paired accuracy summary",
+      "sha256": "14fcd18333f389973575be3267a048d4f70730280877a07b37e9b0dc18c28aff",
+      "bytes": 261
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/all_eligible_m3_m8_current_fits.csv",
+      "destination": "zip_all_eligible_m3_m8_current_fits.csv",
+      "role": "All eligible current M3/M8 systems and stability outcomes",
+      "sha256": "e608b3b4f6b3a0690b3f2c0234df53501262328d3ef32740fe0aa7a05ec38742",
+      "bytes": 62026
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/summary.json",
+      "destination": "county_summary.json",
+      "role": "Current interpolation run counts and limitations",
+      "sha256": "ece754e2ad38cc26e68bd9384fe24b6c05c4c009bf0a6b19c43c2bbd66463f79",
+      "bytes": 1911
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/summary.json",
+      "destination": "zip_summary.json",
+      "role": "Current ZIP interpolation run counts and limitations",
+      "sha256": "8a498397ad14df52038716c761d82312e3fe7ba1f355147cf8fcdd57d6df6b01",
+      "bytes": 2095
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/qa_results.json",
+      "destination": "qa_results.json",
+      "role": "Verification evidence from the interpolation calculation delivery",
+      "sha256": "26be1b07cb5c6175fdd06ab640795e5a579959c39b51e9de4cca482daee57001",
+      "bytes": 2825
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/stata_static_contract_audit.json",
+      "destination": "stata_static_contract_audit.json",
+      "role": "Static native input contract only; does not establish Stata execution",
+      "sha256": "2b371a5247d85f70ca646062b5b315d9c7247b82daa775cc9737f95df17d9941",
+      "bytes": 2486
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/stata_point_reconciliation.json",
+      "destination": "stata_point_reconciliation.json",
+      "role": "Explicit pending native Stata execution and numerical reconciliation",
+      "sha256": "f1a3f831be1606c3da61897bb091b70df0c62453228185e68e6bae2e398de84a",
+      "bytes": 231
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/canonical_preservation.json",
+      "destination": "canonical_preservation.json",
+      "role": "Original observation content hashes and prior-file preservation checks",
+      "sha256": "f1801600977e96079ced48c4b5250f106c0e97c22528fbc7cbb1160604ccdb9a",
+      "bytes": 333
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/bvar_vs_baselines_by_location.csv",
+      "destination": "bvar_vs_baselines_by_location.csv",
+      "role": "Fixed-specification base validation/retrospective BVAR-versus-AR/no-change comparison",
+      "sha256": "f360299a060468bb8bdeab234ef83358dd25e1ee1c56539574612831742084b6",
+      "bytes": 740033
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/bvar_vs_baselines_summary.csv",
+      "destination": "bvar_vs_baselines_summary.csv",
+      "role": "Base benchmark summary; not post-gap interpolation ranking",
+      "sha256": "cd57f726eb2a6ee55948f37dc1e8ab2873c85321a4dc7d38c59332c41b3cc77f",
+      "bytes": 2873
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/failed_jobs.csv",
+      "destination": "county_failed_jobs.csv",
+      "role": "Base county estimation failures by specification and origin",
+      "sha256": "2a146f00a5c4b5b9ac07ac4602050148a7e87a0cbb8c365b6c0f709f1935844d",
+      "bytes": 36834
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/fit_diagnostics.csv",
+      "destination": "county_fit_diagnostics.csv",
+      "role": "Base county fits including unstable fits excluded from selection",
+      "sha256": "915daafcfafb94022bc9fc2a4a294729d02e3d31b39951b24d4bce814146ded9",
+      "bytes": 102035
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/specification_availability.csv",
+      "destination": "county_specification_availability.csv",
+      "role": "Base family/cohort coverage and exclusion reasons",
+      "sha256": "c29ad34c0c9745eedfbd6255d62f267a0c02038ecba18ec12d7b8da2621c2f36",
+      "bytes": 5522
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/county_universe_and_exclusions.csv",
+      "destination": "county_universe_and_exclusions.csv",
+      "role": "All California counties audited against actual live input eligibility",
+      "sha256": "b1e21511ab6096dc31b01faa7794d3a55261c8bb87e8886387fe7bd2c5462f78",
+      "bytes": 4796
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/input_coverage.csv",
+      "destination": "county_input_coverage.csv",
+      "role": "Base county source and variable periods",
+      "sha256": "c2b495ae3abba173a8ca1aff1d16ff6b006a83fd5a39ad84e68987bee6f3fac5",
+      "bytes": 48422
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/selected_model_assessment.csv",
+      "destination": "county_selected_model_assessment.csv",
+      "role": "Original validation-selected models and subsequent assessment",
+      "sha256": "33e9868b0b951ffec1bc0787e3e1697e5c4f74bac97ac32fd0f7585811cb473b",
+      "bytes": 58446
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/historical_fit_failures.csv",
+      "destination": "zip_historical_fit_failures.csv",
+      "role": "All base ZIP estimation failures by specification, origin and phase",
+      "sha256": "d488b0342aa292a8f7cf8aeab376122b26ffa4743adc5834ccbc31133d7329d4",
+      "bytes": 4441753
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/historical_fit_diagnostics.csv",
+      "destination": "zip_historical_fit_diagnostics.csv",
+      "role": "Successful base ZIP fits, including unstable fits",
+      "sha256": "0e49e56a60877395898a73bedc24100b261079e6462cc25ddbfc5a5e83531617",
+      "bytes": 3225289
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/all_zip_outcome_status.csv",
+      "destination": "zip_all_outcome_status.csv",
+      "role": "All477LA-referenceZIP outcome/horizon eligibility records",
+      "sha256": "c5b773bcf7e328c5606854c88124e010028744108b8202f881dbaf97ebd85b73",
+      "bytes": 174066
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/variable_coverage.csv",
+      "destination": "zip_variable_coverage.csv",
+      "role": "Observed ZIP input coverage and source dates",
+      "sha256": "b66cb2b4d7dcf3176463c9a56c4a513bfcc8a80d51e119ed7f854871b181a129",
+      "bytes": 362808
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/fit_diagnostics.csv",
+      "destination": "m5_fit_diagnostics.csv",
+      "role": "Retained20percent payment/control fits and failure reasons",
+      "sha256": "f278fed1407a3fa0e0d057684886f87855262f8884fa19fafcd685059b556488",
+      "bytes": 6886
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/comparison_for_report.csv",
+      "destination": "m5_comparison.csv",
+      "role": "Retained M5 paired comparison; separate from primary county/ZIP selection",
+      "sha256": "8c3579a8e1d710c78999367df8a75d47c8563dfb510f2b4147d6be07dad74016",
+      "bytes": 4720
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/summary.json",
+      "destination": "m5_summary.json",
+      "role": "Retained20percent M5 scope, verification and limits",
+      "sha256": "bc0c0e9bf96e69bbeea6c76dfe923b48a4763abb881550c109a3c23eab204a03",
+      "bytes": 848
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m7/matched_comparison.csv",
+      "destination": "m7_comparison.csv",
+      "role": "Single exploratory raw-debt comparison; never used for selection",
+      "sha256": "b87358769379d1542b35fa4e21ab06ef8dabcefebb772aac4d953cfbde36b551",
+      "bytes": 1610
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m7/run_summary.json",
+      "destination": "m7_summary.json",
+      "role": "Exploratory M7 status, hindsight and short-sample limitations",
+      "sha256": "7171f58e88f32ec19f6b663bbab9905a71d63bdf5b1cb5ec086507adf940d017",
+      "bytes": 1696
+    },
+    {
+      "source": "metadata/source_refresh_status.csv",
+      "destination": "source_status.csv",
+      "role": "Latest targeted source refresh ledger; not an all-source freshness certificate",
+      "sha256": "3cdbb92481c15d4d84cffa8b1540caf9ce651c1712c6be61cb663c152b2fc5bb",
+      "bytes": 1441
+    },
+    {
+      "source": "metadata/source_coverage.csv",
+      "destination": "source_coverage.csv",
+      "role": "Current validated source-variable-geography coverage; source dates differ",
+      "sha256": "b12aa91d0d275821b12db0d66fed943ef9196c442b594e63dd268cc8dc62bab2",
+      "bytes": 44483
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/publication_validation.json",
+      "destination": "publication_validation.json",
+      "role": "Pre-push complete tests, database QA, publication and repaired native mapping checks; distinct from original calculation QA",
+      "sha256": "57ed54301e9e5a14edaef9487af39467e705a0b1d8b7d8a15a68f7fdd536f436",
+      "bytes": 4937
+    }
+  ]
+}

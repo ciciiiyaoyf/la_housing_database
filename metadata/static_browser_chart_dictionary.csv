@@ -1,0 +1,10 @@
+field,type,definition
+variable_id,string,Existing registered variable represented by this chart series; no new analytical variable is created.
+place,string,Original geographic identifier retained as text including leading zeros.
+geography,string,Original geography type; county and postal ZIP series remain distinct.
+row_type,string,Original combined-table row type on which this measure is structurally applicable.
+selectors,object,"Original series identifiers needed to distinguish rows on the same date: regime_id for summaries; from_regime_id and to_regime_id for transitions. Empty for other row types."
+row_count,integer,Count of structurally applicable published rows in this variable/place/row-type/selector group including missing values.
+numeric_count,integer,Count of finite numeric values in this group. Zero is a numeric value; nulls and precision-preserved text are not converted or filled.
+min_date,string or null,First original observation date with a finite numeric value in this group; null when numeric_count is zero.
+max_date,string or null,Last original observation date with a finite numeric value in this group; null when numeric_count is zero. Dates within these bounds may still contain gaps.

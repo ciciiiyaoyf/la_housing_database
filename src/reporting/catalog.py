@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import duckdb
 import pandas as pd
+import pyarrow.parquet as pq
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -286,7 +287,7 @@ IMPLEMENTATION = {
         "constructed IRS net values|observed ACS survey supplements",
         "Annual IRS SOI in-migration minus out-migration is implemented, with exemptions as the preferred tax-return people proxy and returns/AGI retained as companions. net_exemption_rate divides each interval's net exemptions by official Census PEP resident population for that same ending year and multiplies by 1,000; it never uses prior-year or ACS population and remains annual. The methodology recommends ACS foreign-born and residence-one-year-ago county supplements and lists the Census ACS source family; after user approval, those concepts are operationalized with official B05002 and B07001. The foreign-born field is a population stock and the moved-from-abroad field is gross current-resident mobility; both remain separate annual five-year survey estimates with their published 90-percent margins of error. Neither is net migration or a replacement for IRS SOI; five-year vintages overlap and are not expanded to monthly frequency. Census-ZCTA rows are a separately labeled repository extension, never postal ZIPs. The IRS 2022-2023 interval remains explicitly flagged as the provider's enhanced-matching/new-series methodology break.",
     ),
-    "Sheltered vs Unsheltered Homelessness (high frequency)": _impl("Partially implemented", "hud_pit_coc_2007_2025", "hud_pit_overall_homeless_annual|hud_pit_sheltered_homeless_annual|hud_pit_unsheltered_homeless_annual", "analytics.fact_housing_observation|analytics.coc_annual_controls", "hud_pit_overall_homeless_annual|hud_pit_sheltered_homeless_annual|hud_pit_unsheltered_homeless_annual", "observed annual control", "The official HUD PIT annual 2007-2025 CoC source and explicit CA-600/606/607/612 project composite are implemented. The source is annual point-in-time only, the composite is not Los Angeles County, and row-level sheltered-only, partial-unsheltered, and no-count records remain analytically incomplete. Explicit geography-year rows remain in CoC annual controls even when all three analytical values are null; the requested high-frequency target is still unavailable."),
+    "Sheltered vs Unsheltered Homelessness (high frequency)": _impl("Partially implemented", "hud_pit_coc_2007_2025|lahsa_pit_coc_2026|ca_hdis_system_performance", "hud_pit_overall_homeless_annual|hud_pit_sheltered_homeless_annual|hud_pit_unsheltered_homeless_annual", "analytics.fact_housing_observation|analytics.coc_annual_controls", "hud_pit_overall_homeless_annual|hud_pit_sheltered_homeless_annual|hud_pit_unsheltered_homeless_annual", "observed annual control", "The official HUD PIT annual 2007-2025 CoC source and explicit CA-600/606/607/612 project composite are implemented. LAHSA full CA-600 estimates extend the same three IDs to 2026; HUD retains priority at overlapping keys, including nulls. Complete annual 2020-2025 HDIS source records and dictionary are queryable separately, with CoC PIT mappings retained for reconciliation only; service measures are not new analytical variable IDs. The source is annual point-in-time only, the composite is not Los Angeles County, and row-level sheltered-only, partial-unsheltered, and no-count records remain analytically incomplete. Explicit geography-year rows remain in CoC annual controls even when all three analytical values are null; the requested high-frequency target is still unavailable."),
     "Home Price Index": _impl("Implemented", "fhfa_hpi_state_purchase_only|fhfa_hpi_metro_purchase_only|fhfa_hpi_county_annual", "fhfa_hpi_ca_purchase_only_nsa|fhfa_hpi_ca_purchase_only_sa|fhfa_hpi_la_metropolitan_division_purchase_only_nsa|fhfa_hpi_la_metropolitan_division_purchase_only_sa|fhfa_hpi_la_county_all_transactions_nsa_annual", "analytics.state_quarterly_panel|analytics.metro_quarterly_controls|analytics.county_annual_controls|analytics.fact_housing_observation", "fhfa_hpi_ca_purchase_only_nsa|fhfa_hpi_la_county_all_transactions_nsa_annual", "observed", "Aligned with the sheet's FHFA HPI source. Zillow ZHVI remains available separately but is not counted here as the sheet HPI source."),
     "Median Sale Price (SF & all homes)": _impl("Implemented", "redfin_county_monthly|redfin_zip_monthly", "median_sale_price|redfin_zip_median_sale_price_nsa_rolling_3m", "analytics.county_monthly_panel|analytics.zip_monthly_panel", "median_sale_price", "observed", "ZIP Redfin values are overlapping rolling-three-month NSA Key Metrics."),
     "Existing Homes for Sale (Inventory)": _impl("Implemented", "redfin_county_monthly", "active_inventory", "analytics.county_monthly_panel", "active_inventory", "observed", "Aligned with the sheet's Redfin Data Center stock measure at county level. Redfin ZIP active listings are retained separately but not used to satisfy this inventory row."),
@@ -939,6 +940,8 @@ def _source_clean_name(source: SourceConfig) -> str:
 
 
 def _source_observation_path(config: ProjectConfig, source: SourceConfig) -> Path:
+    if source.source_id == "hsh_county_quarterly_reports":
+        return config.root / "data/interim/hsh_quarterly_reports/selected_flows.parquet"
     if source.source_id == "redfin_zip_monthly":
         return (
             config.root
@@ -950,6 +953,17 @@ def _source_observation_path(config: ProjectConfig, source: SourceConfig) -> Pat
 
 
 def _source_stats(config: ProjectConfig, source: SourceConfig) -> dict[str, object]:
+    if source.source_id == "hsh_county_quarterly_reports":
+        path = _source_observation_path(config, source)
+        cell_count = pq.ParquetFile(path).metadata.num_rows if path.is_file() else 0
+        return {
+            "start_date": None, "end_date": None, "row_count": cell_count,
+            "missingness_summary": (
+                f"{cell_count} selected source-native flow observations in three requested categories. "
+                "Original program/geography/period labels remain distinct; coverage gaps are explicit. "
+                "Report publication dates are not observation dates; see the native schema dictionary."
+            ),
+        }
     frame = _read_parquet(_source_observation_path(config, source))
     if frame.empty or "observation_date" not in frame.columns:
         return {
@@ -1091,6 +1105,8 @@ def _data_catalog(config: ProjectConfig, fact: pd.DataFrame) -> pd.DataFrame:
                     if source.source_id in SIPP_SOURCE_IDS
                     else "observed published estimates|constructed reported-case proxy"
                     if source.source_id == AHS_TABLE_CREATOR_SOURCE_ID
+                    else "selected_source_native_flows"
+                    if source.source_id == "hsh_county_quarterly_reports"
                     else "observed"
                 ),
                 "manual_download_required": not source.auto_download,
@@ -1141,6 +1157,8 @@ def _data_catalog(config: ProjectConfig, fact: pd.DataFrame) -> pd.DataFrame:
                     else "analytics.fact_housing_observation|"
                     + "|".join(HUD_USPS_RESTRICTED_TABLES[:3])
                     if source.source_id == HUD_USPS_SOURCE_ID
+                    else ""
+                    if source.source_id == "hsh_county_quarterly_reports"
                     else source.destination_analytical_table
                     or "analytics.fact_housing_observation"
                 ),
@@ -1255,6 +1273,11 @@ def _raw_repository_completeness(config: ProjectConfig) -> pd.DataFrame:
         }
         if source.source_id == HUD_USPS_SOURCE_ID:
             checks.update(_hud_usps_manifest_checks(config))
+        if source.source_id == "hsh_county_quarterly_reports":
+            # Native source fields have their own dictionary; analytical IDs stay unchanged.
+            checks["key_variables_present"] = (
+                config.root / "metadata/hsh_quarterly_report_dictionary.csv"
+            ).is_file()
         issues = [name for name, ok in checks.items() if not ok]
         lifecycle_status = _source_lifecycle_status(source)
         if lifecycle_status == "Active":
@@ -2350,6 +2373,8 @@ def _variable_text(config: ProjectConfig, variable_ids: tuple[str, ...]) -> dict
 
 
 def _geography_description(source_id: str, levels: tuple[str, ...]) -> tuple[str, str]:
+    if source_id == "hsh_county_quarterly_reports":
+        return "Geography exactly as labeled in county reports; includes service planning areas", ""
     if source_id == HUD_USPS_SOURCE_ID:
         return (
             "58 California counties; Los Angeles County standardized 2020 "
@@ -2432,6 +2457,8 @@ def _catalog_frame(config: ProjectConfig) -> pd.DataFrame:
                     }
                 )
             )
+        if source.source_id == "hsh_county_quarterly_reports":
+            row_count = _source_stats(config, source)["row_count"]
         lifecycle_status = _source_lifecycle_status(source)
         command = (
             "BLOCKED: resolve the source's documented provenance or access "
@@ -2477,6 +2504,8 @@ def _catalog_frame(config: ProjectConfig) -> pd.DataFrame:
                     if source.source_id in SIPP_SOURCE_IDS
                     else "observed published estimates|constructed reported-case proxy"
                     if source.source_id == AHS_TABLE_CREATOR_SOURCE_ID
+                    else "selected_source_native_flows"
+                    if source.source_id == "hsh_county_quarterly_reports"
                     else "observed"
                 ),
                 "manual_download_required": not source.auto_download,

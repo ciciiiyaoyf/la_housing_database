@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore selected Los Angeles housing datasets, preview observations, and download CSV files with source provenance.">
+  <title>LA Housing Data Browser</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="topline"><p class="eyebrow">LA HOUSING DATABASE</p><span class="badge">Free hosted viewer</span></div>
+    <h1>Explore Los Angeles housing data</h1>
+    <p class="intro">Choose a dataset, explore a place and download the observations you need. No installation or account is needed to use this viewer.</p>
+    <p id="scope" class="scope">Loading the published dataset catalog…</p>
+    <p id="build-date" class="hint"></p>
+  </header>
+
+  <form id="filters" class="card pad">
+    <div class="section-head"><h2>Find your data</h2><span class="hint">Leave filters on All for the complete published selection.</span></div>
+    <div class="field dataset-field"><label for="dataset-search">Find a dataset</label><input id="dataset-search" type="search" placeholder="Search housing, finance, county, ZIP or controls" disabled><p id="catalog-count" class="hint"></p></div>
+    <div class="field dataset-field"><label for="dataset">Dataset</label><select id="dataset" disabled><option>Loading datasets…</option></select><p id="coverage" class="hint"></p><p id="dataset-size" class="hint"></p></div>
+    <div class="grid">
+      <div class="field"><label for="geography">Geography type</label><select id="geography" data-control disabled><option value="">All geography types</option></select></div>
+      <div class="field"><label for="place-search">Find a place</label><input id="place-search" data-control type="search" placeholder="Search a ZIP, county or identifier" disabled></div>
+      <div class="field"><label for="place">Place</label><select id="place" data-control disabled><option value="">All places</option></select></div>
+      <div class="field"><label for="start-date">From <span class="hint">(optional)</span></label><input id="start-date" data-control type="date" disabled></div>
+      <div class="field"><label for="end-date">Through <span class="hint">(optional)</span></label><input id="end-date" data-control type="date" disabled></div>
+    </div>
+    <details id="dimensions" class="dimensions" hidden><summary>Source, period and scenario filters</summary><p class="hint">These filters retain the original categories. Select a vintage or scenario when comparing a single series.</p><div id="dimension-controls" class="grid"></div></details>
+    <details class="variable-picker">
+      <summary id="variable-summary">All variables</summary>
+      <div class="picker-body">
+        <div class="picker-actions"><button id="select-all" data-control type="button" disabled>Select all</button><button id="select-none" data-control type="button" disabled>Clear selection</button></div>
+        <label for="variable-search" id="variable-search-label">Search variables</label><input id="variable-search" data-control type="search" placeholder="Search by name, ID or category" disabled>
+        <div id="variables"></div><p id="variable-empty" class="hint" hidden>No matching variables.</p>
+      </div>
+    </details>
+    <div class="actions"><button id="preview" class="primary" data-control disabled>Preview data</button><button id="download" type="button" data-control disabled>Download selected CSV</button><button id="reset" type="button" data-control disabled>Reset filters</button><button id="cancel" type="button" hidden>Cancel</button></div>
+    <div id="status" role="status" aria-live="polite">Loading the dataset catalog…</div><div id="error" role="alert" hidden></div>
+    <ul id="dataset-notes" class="hint"></ul>
+  </form>
+
+  <section id="preview-results" class="card" aria-labelledby="preview-heading" tabindex="-1">
+    <div class="section-head pad"><div><h2 id="preview-heading">Data preview</h2><p id="preview-caption" class="hint">The first 20 matching rows appear here.</p></div><span id="result-count" class="count"></span></div>
+    <div class="preview-progress"><p id="preview-status" role="status" aria-live="polite"></p><button id="preview-cancel" type="button" hidden>Cancel preview</button></div>
+    <div id="preview-content" aria-busy="false">
+    <div id="preview-empty" class="empty">Choose your filters and select Preview data.</div>
+    <div id="table-wrap" class="table-wrap" role="region" aria-label="Data preview, scroll horizontally for more columns" tabindex="0" hidden><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="chart-section" class="card pad" aria-labelledby="chart-heading">
+    <div class="section-head"><div><h2 id="chart-heading">Explore a time series</h2><p id="chart-instructions" class="hint">Choose one measure and one place. Dates use the range above; missing periods remain gaps.</p></div></div>
+    <div class="grid chart-controls">
+      <div class="field"><label for="chart-variable">Chart measure</label><select id="chart-variable" data-control disabled><option value="">Choose a measure</option></select></div>
+      <div class="field"><label for="chart-place">Chart place</label><select id="chart-place" data-control disabled><option value="">Choose a place</option></select></div>
+      <div class="field" id="chart-row-type-field" hidden><label for="chart-row-type">Row type</label><select id="chart-row-type" data-control disabled></select></div>
+      <div class="field" id="chart-regime_id-field" hidden><label for="chart-regime_id">Regime</label><select id="chart-regime_id" data-control disabled></select></div>
+      <div class="field" id="chart-from_regime_id-field" hidden><label for="chart-from_regime_id">Starting regime</label><select id="chart-from_regime_id" data-control disabled></select></div>
+      <div class="field" id="chart-to_regime_id-field" hidden><label for="chart-to_regime_id">Destination regime</label><select id="chart-to_regime_id" data-control disabled></select></div>
+    </div>
+    <p id="chart-availability" class="hint" aria-live="polite" hidden></p>
+    <div class="actions"><button id="draw-chart" type="button" data-control disabled>Draw chart</button><button id="chart-cancel" type="button" hidden>Cancel chart</button></div>
+    <p id="chart-status" role="status" aria-live="polite"></p>
+    <div id="chart" class="chart empty" role="img" aria-label="Choose a chart place and measure">Choose a place and a measure to view their history.</div>
+    <p id="chart-caption" class="hint"></p>
+  </section>
+
+  <section class="card pad" aria-labelledby="methods-heading">
+    <h2 id="methods-heading">Definitions and sources</h2>
+    <p class="hint">Published values, missing observations and identifiers are retained. There is no interpolation or substitution between geographies. Postal ZIP codes and Census ZCTAs are distinct.</p>
+    <div class="actions"><a id="definitions" class="button" aria-disabled="true">Download dataset definitions</a><a id="provenance" class="button" aria-disabled="true">Download source provenance</a></div>
+    <ul id="additional-metadata" class="hint" hidden></ul>
+    <details class="source-credits"><summary>Providers and source credits</summary><ul id="source-credits-list" class="hint"></ul><p><a id="source-credits-file" aria-disabled="true">Download complete source credits</a></p></details>
+    <p class="hint">CSV files retain identifier text. When importing into Excel, set ZIP, ZCTA and FIPS columns to Text to preserve leading zeros.</p>
+    <p id="exclusions" class="hint"></p>
+  </section>
+
+  <footer>
+    <p>This viewer publishes the eligible datasets listed in its catalog. It updates when a maintainer publishes a new build; it is not a live provider feed. Source exclusions are documented above.</p>
+    <p><a href="https://www.zillow.com/research/market-data/" target="_blank" rel="noopener noreferrer">Data Provided by Zillow Group</a> · <a href="https://www.redfin.com/news/data-center/" target="_blank" rel="noopener noreferrer">Data provided by Redfin, a national real estate brokerage</a></p>
+    <p>Additional providers and source vintages are documented in each dataset’s definitions and provenance download.</p>
+  </footer>
+</main>
+</body>
+</html>

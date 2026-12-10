@@ -1,15 +1,19 @@
 # CSV downloads and metadata exports
 
-This guide provides two alternatives for downloading CSVs and variable definitions:
-[browser controls](#browser-downloads) or [saved export commands](#1-open-the-project-in-powershell).
+This guide covers [local browser controls](#browser-downloads),
+[saved export commands](#1-open-the-project-in-powershell), and the
+[free hosted viewer trial](#free-hosted-viewer-trial).
 For interactive SQL queries, start with the [DuckDB SQL guide](duckdb_sql_guide.md).
-Complete the [README setup](../README.md#1-install-the-tools-and-clone-the-project),
-including [a compatible local database](../README.md#3-get-a-local-database), first.
-**GitHub does not include the database or raw source archives, and no ready-made
-snapshot download is supplied.** Obtain a permitted compatible snapshot from the
-maintainer, or follow the separate [build guide](database_build_and_refresh.md).
-Offline operation needs data already on your computer; opening the browser or
-running an export does not fetch new provider releases.
+For local queries and maintainer builds, complete the [README setup](../README.md#1-install-the-tools-and-clone-the-project),
+including [local database setup](../README.md#3-get-a-local-database), first.
+The Git clone supplies the full project code, configuration, and tracked metadata.
+The database and source archives are local data: obtain the permitted working
+data and their provenance described in README step 3, then validate the project.
+If the database needs to be built, follow that step's local rebuild instructions.
+The [build guide](database_build_and_refresh.md#what-a-rebuild-requires) explains
+the required raw archives, manual inputs, and frozen finance products. A clone
+alone cannot reproduce missing data. Opening the browser or running an export
+queries the local database; it does not fetch new provider releases.
 
 Filters use the [current variable dictionary](../metadata/data_dictionary.csv),
 originally aligned with the **Variable Inventory** sheet of the August 24 overview
@@ -17,7 +21,233 @@ workbook. The historical workbook contains 482 variable IDs. The current diction
 contains 559, including all 482 workbook IDs. For those shared IDs, Domain, Layer,
 Proxy, Constructed, Geography, Native frequency, and Final frequency agree with the
 workbook. The same filters also work for the 77 newer variables. A definition does
-not guarantee observations in every snapshot, dataset, place, or date range.
+not guarantee observations in every local database, dataset, place, or date range.
+
+## Free hosted viewer trial
+
+[Open the public read-only browser](https://la-housing-data-trial.pages.dev/).
+Its data update only when a maintainer republishes a generated build. The menu
+and build timestamp show the deployed version; changing local code or building
+an expanded package does not itself change that site.
+
+Once a maintainer has published the static viewer, readers only need its website
+link. They do not need a GitHub account, a clone, Python, or a database download.
+The expanded publication contract covers all 23 existing browser datasets
+plus the structured HDIS and HSH supplements described below, with explicit
+restricted-source exclusions. Site generation alone does not
+create a public URL or update the previously published trial.
+
+**Preview data** brings the results area into view immediately. Rows appear as
+matching files finish loading, up to 20 preview rows; the count is labeled as
+provisional until the scan finishes. Progress and cancellation are available in
+the results area. A cancelled or failed scan does not claim a complete row count.
+CSV downloads continue to include every matching row.
+
+In the **Nine housing constructions** chart, choose the measure before the
+place. The place and row-type choices follow actual numeric coverage for that
+measure; the only available row type is selected automatically. For example,
+`unemployment_rate` uses a county place such as `COUNTY_06037` and
+`county_monthly`; it has no observations for `ZIP_90005`. Summary and transition
+measures describe the Los Angeles County ZIP aggregate, with a regime or
+from/to-regime selection identifying one series. The chart uses the date range
+above and its own place, measure, row type, and regime choices. Table filters
+remain separate. Coverage messages distinguish a single numeric period from a
+longer series; missing observations are never filled to draw a line.
+
+| Catalog group | Included datasets |
+|---|---|
+| Observations | General source observations; housing finance Versions A, B, and C. |
+| Housing panels | LA County monthly; postal ZIP monthly; comparable counties monthly. |
+| Annual controls | County, Census ZCTA, state, and Continuum of Care. |
+| Monthly controls | State, metro, and macro/financial. |
+| Quarterly controls and panels | County controls; state panel; metro panel; metro controls. |
+| Derived housing products | ZIP classifications, summaries, and transitions; homebuying scenarios; nine constructions. |
+| Source supplements | HDIS provider records and separate PIT comparisons; HSH selected report flows and report index. |
+
+General observations retain their native date, geography, source, frequency,
+and value columns. Finance records retain their estimate variants and all
+Version C information-cutoff vintages; the viewer must not silently select the
+latest vintage or aggregate different estimates. A time-series chart needs a
+unique place, variable, and any applicable variant/vintage/scenario selection.
+Missing periods remain gaps.
+
+The supplements preserve source records rather than inventing analytical
+variables. HDIS retains all eight provider metrics and their reported text;
+its separate PIT comparison records are **noncanonical** because a reporting
+column can refer to a different PIT year. They do not replace the canonical
+HUD/LAHSA CoC controls. HSH retains source-cell evidence, report/page references,
+reported periods, geography labels, and uncertainty notes. A missing or ambiguous
+date, geography, or numeric value stays missing or ambiguous. These records are
+for table review and CSV download, not automatic time-series comparisons.
+Charts and date-range controls are disabled for these source-record entries;
+the original date and period fields remain visible in each row.
+
+| Supplement ID | Review scope |
+|---|---|
+| `hdis-native` | Every native HDIS metric and geography, with the provider field dictionary and metric mapping. |
+| `hdis-pit-reconciliation` | Existing cleaned PIT comparison records, kept separate from canonical controls. |
+| `hsh-selected-flows` | Selected engagement, interim-housing, and permanent-housing flow evidence from county reports. |
+| `hsh-report-index` | Archived report references and provenance, including reports with no selected flow records. |
+
+### Build the website as a maintainer
+
+Use a provisioned working project and run the required checks before publication:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe run_pipeline.py --stage validate
+.\.venv\Scripts\python.exe run_static_browser.py
+```
+
+On macOS/Linux, use `.venv/bin/python` for the same commands. Each build creates
+a new directory at `output/public_browser/<UTC timestamp>-<unique>/` and prints
+its path. The generated
+`site/` folder contains the deployable website, selected data, variable
+definitions, source provenance, and packaging metadata. Use the entire folder;
+copying only its HTML file omits the data and scripts it needs.
+
+The export uses the existing classified query layer. Values and source nulls are
+preserved; identifiers remain strings, including leading zeros. Serialization
+does not interpolate, aggregate, rescale, or replace ZIP values with county data.
+Postal ZIPs remain distinct from Census ZCTAs. Redfin ZIP observations retain
+their overlapping three-month windows and active listings label. ZORI remains
+the smoothed, seasonally adjusted all-homes-plus-multifamily series. The combined
+nine-construction table retains its separate row types and applicability fields.
+
+The generated definitions retain the existing variable dictionary and
+table-column mappings. A generated transformation log describes the website
+packaging step; it does not introduce new economic variables. Source retrieval
+timestamps and vintages retain their recorded meanings, separate from website
+build time. Existing methodological and coverage limitations still apply.
+
+The package contains `manifest.json`, `sources.json`, `transformation_log.csv`,
+and `metadata/<dataset>.variables.csv` plus
+`metadata/<dataset>.provenance.csv`. Dictionary delivery fields identify
+`static_browser_presentation_export_v2`; they describe serialization rather
+than new economic methods. Long observation data are partitioned by variable,
+and timezone-aware timestamps use explicit UTC text retaining the same instant.
+The provenance sidecar inventories the dataset's
+declared dependency sources, including comparison-county and national inputs;
+it is not a claim of exact cell-by-cell lineage for every constructed measure.
+Use the original row provenance and variable methods for that interpretation.
+Finance rows retain their `lineage_id`; the inventory does not reproduce every
+intermediate cell in that lineage. Compound source IDs, filenames, and checksums
+in the exported observation rows retain their existing meanings.
+For source-record supplements, definitions retain the existing provider/project
+field dictionary rather than generating analytical variable IDs. The HDIS metric
+mapping is supplied as additional downloadable metadata. HDIS reconciliation
+fields are documented from the existing cleaner, and its original native
+dictionary plus the two existing PIT variable definitions are separate downloads;
+those definitions do not make the comparison rows canonical HUD observations.
+
+For an explicit new build directory under `output/public_browser/`, use
+`--output`; `--database` and `--config` can select existing compatible inputs.
+Run `python run_static_browser.py --help` for their exact argument forms.
+
+For local browser verification, serve the generated folder over HTTP rather
+than opening `index.html` directly. Replace the placeholder below with the
+actual `site/` path printed by the builder:
+
+```text
+python -m http.server 8766 --bind 127.0.0.1 --directory "<site-folder-printed-by-builder>"
+```
+
+Open [the local preview](http://127.0.0.1:8766) in a current browser, verify the
+controls and downloads, and stop that preview server with **Ctrl+C** when done.
+This local address is only a preview on the maintainer's computer, not the link
+to share with other viewers.
+
+### Publish a free trial with Cloudflare Pages
+
+1. Sign into a Cloudflare account owned by the project maintainer.
+2. Create a Pages project using **Direct Upload**, following
+   [Cloudflare's official guide](https://developers.cloudflare.com/pages/get-started/direct-upload/).
+3. Upload the generated `site/` folder. Do not upload the project root, raw files,
+   credentials, or a DuckDB file. Choose the free static hosting option.
+4. After deployment succeeds, open the exact `pages.dev` URL supplied by
+   Cloudflare. Verify dataset choices, filters, previews, definitions, and CSV
+   downloads from that deployed address before sharing it.
+5. Share that URL with viewers. A custom domain can be connected later using
+   [Cloudflare's domain instructions](https://developers.cloudflare.com/pages/configuration/custom-domains/);
+   domain registration is separate from the free trial.
+
+Free Pages hosting is bounded. As checked November 9, 2026:
+
+| Resource | Free-hosting constraint |
+|---|---|
+| Each deployed asset | At most 25 MiB. |
+| Files uploaded through the dashboard | At most 1,000 per deployment. |
+| Files uploaded with Wrangler CLI | At most 20,000 per deployment on the Free plan. |
+| Static-file requests | Free and unlimited when they do not invoke Functions. |
+| Server Functions | Separate Workers limits and billing; the Free request allowance is shared with Workers. This viewer uses none. |
+
+See [Pages limits](https://developers.cloudflare.com/pages/platform/limits/),
+[upload-method limits](https://developers.cloudflare.com/pages/get-started/direct-upload/#limits),
+and [static versus Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/).
+The exporter splits data into bounded assets; larger datasets still take time
+and browser memory to load and download. The free domain is an address for these
+static files, not an unlimited Python server or database service. Direct Upload
+projects do not switch to Git integration in place; create a new project if a
+later deployment workflow requires that change.
+
+### Data access and updates
+
+The public export explicitly excludes two sources: `hud_usps_ncwm_quarterly`
+and `fred_baa10y`.
+[HUD limits USPS access to registered eligible organizations and permitted uses](https://www.huduser.gov/portal/datasets/usps.html),
+while [BAA10Y's source notice restricts redistribution without Moody's written consent](https://fred.stlouisfed.org/series/BAA10Y).
+Their eleven variable IDs are:
+
+- `usps_total_residential_addresses`, `usps_short_term_vacant_residential_addresses`,
+  `usps_long_term_vacant_residential_addresses`, `usps_vacant_residential_addresses`,
+  `usps_no_stat_residential_addresses`, `usps_active_residential_addresses`,
+  `usps_residential_vacancy_rate`, and `usps_residential_no_stat_rate`.
+- `us_baa_10y_spread_daily`, `us_baa_10y_spread_monthly_average`, and
+  `us_baa_10y_spread_monthly_observation_count`.
+
+These observations are omitted from the public general layer; the two monthly
+BAA10Y columns are omitted from the public macro panel. The underlying working
+tables are not altered. Source metadata and public asset contents must obey the
+same exclusion. The export also excludes archived NSA ZORI, raw national Redfin
+files, source archives, credentials/private project files, and the DuckDB
+database. The named HDIS and HSH supplements are structured public source
+records with documented fields; publishing them does not publish the archived
+API responses, report PDFs, or unrelated raw tables. Duplicate analytical views,
+internal dimensions, and QA tables are not additional dataset entries. Preserve the
+linked provider credits in the viewer and the accompanying definitions:
+[Zillow Research](https://www.zillow.com/research/market-data/),
+[Redfin Data Center](https://www.redfin.com/news/data-center/printable-market-data/),
+and the other sources identified in the package. Display Zillow credit as
+“Data Provided by Zillow Group” and Redfin credit as
+“Data provided by Redfin, a national real estate brokerage.”
+
+Other public sources retain their own notices: Eviction Lab's recorded
+ODC-BY 1.0 attribution/license, Freddie Mac PMMS attribution, and government
+source citations. CDC WONDER aggregates are for statistical reporting and
+analysis; preserve suppressions and do not publish birth/death counts of nine
+or fewer or attempt identification. See
+[CDC's use restrictions](https://wonder.cdc.gov/datause.html). The project’s
+county totals are aggregate statistics, not individual records. Finance
+products are project-derived statistics from public inputs; their constructions,
+uncertainty, geography, and vintage labels remain essential to interpretation.
+HDIS aggregates are published under CCZero with no public-use restrictions on
+the [official California dataset page](https://publish.data.ca.gov/dataset/ca-system-performance-measures-statewide-and-by-coc).
+HSH factual flow records retain citations to the
+[official county quarterly reports](https://homeless.lacounty.gov/quarterly-reports/);
+their original PDFs remain in the local archive.
+
+The hosted data represent the working database at export time, not a live
+provider feed. For an update, complete the normal supported source refresh and
+local rebuild, run the checks above, generate a new site folder, and deploy it
+to the same Pages project. Verify the new build and data coverage before sharing
+the update. Merely pushing code to Git does not transfer the ignored working
+database, source files, or generated site data.
+
+This website is a viewer-only delivery. Contributors still use the
+[full-project Git/CLI workflow](../README.md#collaborate-on-the-full-project),
+their actual writable DuckDB database, separately provisioned data/provenance,
+and supported local rebuilds or refreshes. The site is not a database installer
+or a replacement for that workflow.
 
 ## Browser downloads
 
@@ -71,18 +301,39 @@ started the program, and press **Ctrl+C** to stop it. Accept a batch-termination
 prompt if the double-click launcher shows one. Next time, repeat
 [Open the Data Browser](#open-the-data-browser).
 
-The page reads a local snapshot. Opening it does not fetch new provider releases
-or update observations.
+The page reads your local DuckDB database. Opening it does not fetch new provider
+releases or update observations.
 
 ### After a database refresh
 
-**The Data Browser automatically uses the database updated by the refresh workflow.**
-It queries the local DuckDB file for each preview, CSV download, and definition
-download; it does not use a separate saved copy of the data. Stop the browser
-before refreshing, then reopen it after the refresh completes and its results have
-been checked. Use the new page, or reload an old tab, to reload dataset and filter
-choices. The [refresh guide](database_build_and_refresh.md#use-the-refreshed-data-in-the-csv-browser)
-provides the complete sequence with Windows and macOS commands.
+**Stop the Data Browser before updating the database, then relaunch it and use
+the newly opened page.** Close the old browser tab and press **Ctrl+C** in the
+terminal running the Data Browser. Closing the tab alone does not stop its server.
+Close other database connections before running a local build or refresh.
+
+After the build or refresh succeeds and its QA results have been checked, run
+the matching command inside the project folder. Close any DuckDB CLI or graphical
+SQL session and Python database connection before starting the Data Browser.
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\python.exe run_data_browser.py --open-browser
+```
+
+**macOS/Linux Terminal:**
+
+```bash
+.venv/bin/python run_data_browser.py --open-browser
+```
+
+Use the newly opened page with fresh dataset and filter choices. For datasets
+already available in the browser menu, each preview, CSV download, and definition
+download queries the updated local DuckDB file. Adding a database table does not
+automatically add it to that local menu. HSH and HDIS supplements are included
+separately in the static publication contract above; their local SQL tables also
+remain available. The [refresh guide](database_build_and_refresh.md#use-the-refreshed-data-in-the-csv-browser)
+explains how to check the completed update.
 
 Click **Preview data** again and download a new CSV. Files already saved in your
 Downloads folder do not change automatically. To include newly available months,
@@ -316,7 +567,9 @@ The Dataset menu lists supported products; seeing a name there does not establis
 that its table or observations are installed. The filter choices are read from
 your local database. A dictionary entry does not guarantee populated observations
 for every dataset or place. If selecting a dataset reports a missing table, choose
-another dataset or ask the maintainer for a compatible snapshot containing it.
+another dataset or complete that product's input and build requirements in
+[README step 3](../README.md#3-get-a-local-database) and the
+[build guide](database_build_and_refresh.md#what-a-rebuild-requires).
 
 | Filter | What it selects |
 |---|---|
@@ -412,7 +665,7 @@ already in the project folder, skip the navigation command below; do not append
 another `la_housing_database` folder. Continue with the `Get-Location` checks.
 
 Complete the [README setup](../README.md#2-set-up-the-project), including
-[a compatible local database](../README.md#3-get-a-local-database), first.
+[local database setup](../README.md#3-get-a-local-database), first.
 These instructions use **Windows PowerShell**
 on your computer. Type commands there, not into Excel, a GitHub page, the browser
 address bar, or a Python window showing `>>>`.
@@ -536,7 +789,7 @@ choices instead of assuming the catalog labels cover every row label:
 Run either line in the PowerShell window from section 1. It prints a heading
 named `value`, followed by available choices; it does not create a download.
 Use a printed value unchanged in a later filter. A heading with no choices means
-the selected dataset/geography has no available choices in your local snapshot.
+the selected dataset/geography has no available choices in your local database.
 
 **Geography matters:** `county` means the county geography type;
 `COUNTY_06037` identifies Los Angeles County. Postal ZIP and Census ZCTA are
@@ -694,7 +947,7 @@ For the ZIP example, open **my_90024_rent.csv** and
 **my_90024_rent.variables.csv** after success. Expect ZIP `90024`, dates from
 2020 onward where available, and a `zori` data column. The dictionary maps that
 column to `zori_smoothed_sa`. A zero-row result does not establish coverage;
-check the snapshot's available geography and dates before continuing.
+check the local database's available geography and dates before continuing.
 
 Dates use `YYYY-MM-DD`. Both start and end dates are inclusive; add
 `--end-date 2025-12-31` to the complete export command when you want a fixed
@@ -749,7 +1002,7 @@ observations. Run the first line, check its success message, then run the second
 
 Look for **my_version_b_variables.csv** (definitions) and
 **my_version_b_la.csv** (observations) under **output → exports**. These require
-a snapshot containing the Version B layer; they do not build it if absent.
+a local database containing the Version B layer; they do not build it if absent.
 
 Layer filtering does not move data between datasets. For example, Version B
 requires `--dataset version-b`; `--dataset main --layer "Version B"` does not
@@ -887,7 +1140,7 @@ statistic. No numerical data were changed.
 
 ## 10. Query with SQL
 
-Use the [DuckDB SQL guide](duckdb_sql_guide.md) to open the database read-only,
+Use the [DuckDB SQL guide](duckdb_sql_guide.md) to open your local database directly,
 find tables and columns, write SQL queries, and inspect results. It explains where
 to type each command and how to distinguish PowerShell from the SQL prompt.
 No Python script is needed for that workflow.

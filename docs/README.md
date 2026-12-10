@@ -1,22 +1,40 @@
 # Documentation guide
 
-Start with the [project README](../README.md) for installation and your
-[first DuckDB query](../README.md#4-open-duckdb-and-run-your-first-query).
-DuckDB SQL is the primary analysis workflow; the CSV browser and export commands
-are optional alternatives. Use these guides for specific project tasks.
+Start with the [project README](../README.md) for the current status, installation,
+and your [first DuckDB query](../README.md#4-open-duckdb-and-run-your-first-query).
+The current reviewed modeling delivery is dated December 10, 2026. Historical
+course exercises and superseded reports are not the active forecasting framework.
+
+## Modeling and results
 
 | Guide | Purpose |
 |---|---|
-| [DuckDB SQL guide](duckdb_sql_guide.md) | Primary workflow for exploring tables, selecting data, joining measures, and preparing analysis. |
-| [Data inventory and limitations](data_inventory_and_limitations.md) | Available products, coverage, missing concepts, and geography choices. |
-| [CSV browser and export commands](query_and_export_commands.md) | Optional browser downloads, repeatable CSV/Parquet exports, and unit/temporal reference. |
-| [Database build and refresh](database_build_and_refresh.md) | Source acquisition, rebuilds, provenance, and checks. |
+| [Current model results](forecasting_results.md) | County and LA postal-ZIP selections, simpler-model comparisons, training dates, and reviewed published results. |
+| [Assumptions and failure register](forecasting_assumptions_and_failures.md) | Every documented modeling/input assumption, excluded or failed specification, fallback treatment, unresolved item, and interpretation limit. |
+| [Forecasting reproduction](forecasting_finalization.md) | Current fixed specifications, validation policy, live-DuckDB inputs, commands, M5 retention, M6 discontinuation, and the single exploratory M7 comparison. |
+| [October 2025 interpolation](forecasting_interpolation.md) | Why unemployment/CPI were unavailable, the nine-cell formula and provenance, information timing, original-data preservation, reruns, and sensitivity checks. |
+| [Native Stata](../stata/README.md) | Separate Stata/Mata code, required inputs, commands, reconciliation, and unverified native execution. |
+
+The [reviewed interpolation PDF](../output/pdf/BVAR_Interpolation_2026_12_10.pdf)
+and [current result tables](../output/forecasting/current/) are included in GitHub.
+Full generated experiments, source archives, and DuckDB remain local and must be
+provisioned or rebuilt separately. A Git pull does not refresh observations.
+
+## Database and source methods
+
+DuckDB SQL is the primary analysis workflow. The CSV browser and export commands
+are optional alternatives.
+
+| Guide | Purpose |
+|---|---|
+| [DuckDB SQL guide](duckdb_sql_guide.md) | Explore tables, select data, join measures, and prepare analysis. |
+| [Data inventory and limitations](data_inventory_and_limitations.md) | Available products, actual coverage, missing concepts, and geography choices. |
+| [CSV browser and export commands](query_and_export_commands.md) | Browser downloads, repeatable CSV/Parquet exports, and unit/temporal reference. |
+| [Database build and refresh](database_build_and_refresh.md) | Source acquisition, one-command refresh, source-specific history policies, rebuilds, provenance, and checks. |
 | [Source definitions and methods](source_definitions_and_methods.md) | Source-specific formulas, assumptions, and restrictions. |
 | [Housing finance versions](housing_finance_versions.md) | Benchmark A, retrospective B, and real-time C. |
 | [County and ZIP housing indicators](county_and_zip_housing_indicators.md) | Momentum, tightness, valuation, heat, and regimes. |
-| [Week 1 forecasting](forecasting_week1.md) | Historical forecast results, model definitions, common test dates and reproduction commands. |
 
-Folder READMEs describe local responsibilities and point here; they do not repeat
-the tutorials. Dated narrative reports are consolidated into these guides.
-
-[Project tutorial](../README.md) · [Build and refresh guide](database_build_and_refresh.md)
+Top-level folder READMEs explain local responsibilities and link to these guides.
+Nested modules are described in their parent guide. Superseded narrative reports
+remain in Git history or the ignored local archive; raw vintages remain immutable.

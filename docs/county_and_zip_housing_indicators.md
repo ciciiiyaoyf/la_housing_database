@@ -7,15 +7,11 @@ This is the production contract for the nine constructions requested in `LA & co
 - monthly county analytics for Los Angeles County and seven fixed California peers; and
 - monthly and quarterly analytics for verified Los Angeles County **postal ZIP codes**. These ZIPs are not Census ZCTAs.
 
-Status verified September 22, 2026: newly refreshed Zillow and BLS LAUS inputs
-extend through August 2026. The latest completed ZIP-regime quarter is 2026 Q2;
-the quarterly classification is not converted into monthly observations. Complete
-Redfin county tightness inputs, and therefore tightness and housing heat, still
-end in May 2026 in the verified legacy download. Later Redfin publications exist,
-and the user has supplied successor county CSVs, but their compatibility has not
-yet been verified or accepted into the active series.
-See the [dated coverage and limitations](data_inventory_and_limitations.md)
-for the current completed-versus-unavailable assessment.
+The December 2026 county migration replaces legacy Redfin history with the
+complete official successor release. The active county contract and frozen
+normalization are version 2. For actual dates, query nonmissing values in the
+live DuckDB; saved forecast reports remain dated and are not automatically rerun
+when source data refresh.
 
 The county comparison set is fixed and identified by five-character FIPS codes:
 
@@ -43,33 +39,28 @@ The LAUS source ID is retained for backward compatibility even though it now con
 
 ### Current Redfin source limitation
 
-The legacy county endpoint was downloaded again on September 22, but its usable
-county observations still stop in May 2026. This is a verified limit of the
-acquired file, **not** a claim that Redfin has published no newer information.
-Redfin's [release calendar](https://www.redfin.com/news/data-center/methodology/)
-lists August market-tracker data for September 9 and August price-drop data for
-September 16. Its [May 12 pipeline announcement](https://www.redfin.com/news/new-redfin-data-center/)
-also describes changed methodology and seasonal-adjustment defaults.
+The legacy endpoint ended in May 2026. The successor importer now resolves the
+calendar-month housing-market and price-drop county files through the official
+[public index](https://redfin-public-data.s3.us-west-2.amazonaws.com/redfin_data_center/index.json).
+The files explicitly identify NSA observations. It selects the eight counties,
+validates date windows and keys, and preserves the unchanged files and their
+checksums inside a versioned raw bundle. The correct price-drop share is
+`PERCENT ACTIVE WITH PRICE DROPS (%) / 100`; the `PRICE DROPS` count is different.
 
-The successor [download hub](https://www.redfin.com/news/data-center/downloads/)
-returned HTTP 429 during the September 22 investigation. Its official public-file
-index was subsequently verified on September 25 and is used by the ZIP downloader;
-that resolves ZIP acquisition but does not establish county-method compatibility.
-The user supplied official tracker and price-drop CSVs on September 22.
-The read-only audit confirms exact calendar months, unique keys, a one-to-one
-join, and complete coverage of all three required inputs for eight counties
-over 176 months (January 2012–August 2026). The correct share is `PERCENT ACTIVE
-WITH PRICE DROPS (%) / 100`, not the `PRICE DROPS` count. However, the successor
-share averages 7.687 percentage points below the legacy share in overlapping
-observations, including a 7.525-point shift in the frozen reference window.
-The files have no explicit seasonal-adjustment or property-type columns. The
-exact cause (definition, adjustment, or provider revision) is not identified by
-the files alone. This requires methodological compatibility review and an
-explicit versioned normalization decision before active replacement, not an
-unreviewed append. See `metadata/redfin_successor_sep22_readonly_audit.json`.
-Rolling-three-month ZIP data, metro observations, and inventory are not
-substitutes for the specified county-month inputs. Existing estimates retain
-their verified cutoff pending that review.
+The new active history is entirely from the successor release. Legacy and newer
+levels are not spliced. Provider revisions can materially change overlapping
+values, so normalization v2 refits both tightness and heat once over the same
+February 2012–December 2019 reference window. Its parameters are then frozen;
+ordinary refreshes do not refit them. The v1 artifact and all legacy raw vintages
+remain available for reproducing dated work. The reference-window choice remains
+the project's documented assumption pending mentor confirmation.
+
+County observations are calendar-month values. Redfin postal ZIP observations
+remain overlapping rolling-three-month values and are not substitutes. Newer
+housing-market and price-drop files can have different endpoints: tightness
+requires all three components on the same date. See the
+[refresh contract](database_build_and_refresh.md#county-download-method-and-history-policy)
+and [provider methodology](https://www.redfin.com/news/data-center/methodology/).
 
 ## The nine constructions
 
@@ -224,7 +215,7 @@ Two artifacts protect historical comparability:
 
 | Artifact | Frozen content | Refresh behavior |
 |---|---|---|
-| `metadata/comparable_county_reference_parameters_v1.json` | Tightness and heat component means and population SDs, reference specification, and input-source lineage | Required at build time; ordinary refresh applies it and does not refit |
+| `metadata/comparable_county_reference_parameters_v2.json` | Tightness and heat component means and population SDs, reference specification, and input-source lineage | Required at build time; ordinary refresh applies it and does not refit |
 | `metadata/zip_market_regime_model_v2.json` | Training scaler, four centers, empirical labels, training-data fingerprint, model fingerprint, and source lineage | Required at build time; ordinary refresh classifies with it and does not refit |
 
 Configuration/model mismatches, missing artifacts, changed fingerprints, missing required counties, or malformed geography are structural failures. They stop the build or validation rather than silently changing the method.
@@ -345,19 +336,37 @@ Variable definitions live in `config/variables.yaml`. Executed transformation me
 
 ## Refreshing with the newest source vintages
 
-DuckDB is a static snapshot, not a live connection. To check the configured public endpoints for the newest eligible release, archive any new payload immutably, clean strictly, reconstruct the estimates, rebuild DuckDB, validate, refresh metadata, and write CSV exports, run:
+Opening the local DuckDB database does not contact providers. To check the configured public endpoints for the newest eligible release, archive any new payload immutably, clean strictly, reconstruct the estimates, rebuild DuckDB, validate, refresh metadata, and write CSV exports, run:
 
 ```powershell
 python run_pipeline.py --stage refresh
 ```
 
-To perform that general refresh and also rebuild housing-finance Versions B and C while verifying frozen Version A, run:
+The whole-project command below also rebuilds housing-finance Versions B and C
+while verifying frozen Version A. It is a separate scope from the Zillow
+append-only update: the current finance county-Zillow loader selects a raw
+snapshot directly and does not implement accepted-history preservation. Do not
+describe a finance rebuild as applying that policy without first adapting its
+inputs and lineage.
 
 ```powershell
 python run_system_refresh.py --information-cutoff YYYY-MM-DD
 ```
 
-Each run uses the newest successfully archived source vintage selected by the pipeline. Zillow and Redfin can revise their published histories, so refreshed observations may change while the fixed normalization parameters and frozen regime centers remain unchanged. Acquisition or strict-cleaning failures block publication; they do not silently reuse a stale clean file as if it were current. Review:
+For the four active Zillow sources, each run preserves all accepted live DuckDB
+rows, nulls and provenance, and appends only dates after each existing series'
+stored calendar endpoint. A new approved geography can start only after the
+source-wide endpoint; an omitted geography retains its earlier history. Provider
+historical revisions and backfills remain in immutable raw archives and do not
+replace accepted observations. County/ZIP momentum, valuation and regime inputs
+are recomputed from these accepted facts and panels. Finance B/C are not rebuilt
+as part of this append-only update. See the
+[Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh).
+
+Other sources retain their configured revision policies. Redfin can revise
+published history, while fixed normalization parameters and frozen regime centers
+remain unchanged. Acquisition or strict-cleaning failures block publication;
+they do not silently reuse a stale clean file as if it were current. Review:
 
 - `metadata/source_refresh_status.csv` for acquisition/manual-intervention status;
 - `metadata/raw_file_manifest.csv` for retrieval time, source filename, vintage, and checksum;
@@ -377,7 +386,7 @@ A mentor decision should not overwrite either convention silently. If either ass
 
 ## Interpretation and missingness cautions
 
-- ZHVI, ZORI, Redfin, and LAUS histories can be revised by their providers. The pipeline preserves raw vintages and records the selected lineage.
+- ZHVI, ZORI, Redfin, and LAUS histories can be revised by their providers. The pipeline preserves raw vintages and records row lineage. The general Zillow sources preserve accepted history and append later dates; provider revisions do not overwrite existing Zillow rows.
 - ZORI is a rent index, not rental inventory. Redfin active listings are for-sale listings and are not a tightness component in this specification.
 - PTR and relative valuation are price/rent comparisons, not operating-income yields or cap rates.
 - Postal ZIPs are not ZCTAs. County observations are never silently copied to ZIPs.

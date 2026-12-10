@@ -1,0 +1,123 @@
+{
+  "artifact_version": 1,
+  "assumption_note": "Version 2 refits the same fixed reference window once using the complete Redfin successor history; Version 1 is preserved for legacy reproducibility. The source specification requires fixed historical normalization but does not state dates, pooling scope, or SD convention. The initial production choice is the common-source pre-COVID window February 2012 through December 2019, pooled over all eight counties with population SD. Price-to-rent change is retained at one- and twelve-month log horizons because the source specification does not select a change horizon.",
+  "assumption_status": "pending_mentor_confirmation",
+  "created_at": "2026-12-10T08:08:00.457328+00:00",
+  "heat": {
+    "components": [
+      "home_price_momentum_3m_annualized",
+      "market_tightness_index"
+    ],
+    "ddof": 0,
+    "feature": "county_housing_market_heat_index",
+    "method": "fixed_reference_pooled_population_zscore_v1",
+    "reference_end": "2019-12-31T00:00:00",
+    "reference_start": "2012-02-29T00:00:00",
+    "scope": "pooled",
+    "statistics": {
+      "home_price_momentum_3m_annualized": {
+        "mean": 8.7622231308364,
+        "observation_count": 760,
+        "population_sd": 9.65801886021804
+      },
+      "market_tightness_index": {
+        "mean": -1.8698493046318426e-17,
+        "observation_count": 760,
+        "population_sd": 0.7945255411296622
+      }
+    }
+  },
+  "source_lineage": [
+    {
+      "checksum_sha256": "dfb7f4ec342ad48f506af5d6c3830269cc4376aa79cf30e82605cd8267a565ac",
+      "retrieved_at": "2026-12-10T05:14:16.536563+00:00",
+      "source_filename": "bls_laus_la_county_20261210T051416Z_dfb7f4ec342a.json",
+      "source_id": "bls_laus_la_county",
+      "source_vintage": "2026-12-10"
+    },
+    {
+      "checksum_sha256": "5f645c66d32666c6279f496ed56f09fd60b71605277527453403dc0dcf6d12db",
+      "retrieved_at": "2026-12-10T08:05:58.152394+00:00",
+      "source_filename": "redfin_county_monthly_20261210T080558152394Z_5f645c66d326.zip",
+      "source_id": "redfin_county_monthly",
+      "source_vintage": "2026-12-03"
+    },
+    {
+      "checksum_sha256": "334e267a88028068d8c485363bf367a613c24a32dba3b1e288754e9728933867",
+      "retrieved_at": "2026-09-22T18:27:01.634107+00:00",
+      "source_filename": "zillow_county_zhvi_20260922T182701Z_334e267a8802.csv",
+      "source_id": "zillow_county_zhvi",
+      "source_vintage": "2026-09-22"
+    },
+    {
+      "checksum_sha256": "4e548afbc01d7b35cd9f9448766345739fa9881ea776e9fb1f734284ba847521",
+      "retrieved_at": "2026-12-10T05:59:51.632958+00:00",
+      "source_filename": "zillow_county_zhvi_20261210T055951Z_4e548afbc01d.csv",
+      "source_id": "zillow_county_zhvi",
+      "source_vintage": "2026-12-10"
+    },
+    {
+      "checksum_sha256": "d8a051b0965c2abdf04887545ee636cf5932183319bc75ba99525c67be331dad",
+      "retrieved_at": "2026-12-10T05:09:26.735658+00:00",
+      "source_filename": "zillow_county_zori_smoothed_sa_20261210T050926Z_d8a051b0965c.csv",
+      "source_id": "zillow_county_zori_smoothed_sa",
+      "source_vintage": "2026-12-10"
+    }
+  ],
+  "specification": {
+    "heat_reference_end": "2019-12-31",
+    "heat_reference_start": "2012-02-29",
+    "methodology_id": "la_comparable_county_analytics_v2",
+    "normalization_scope": "pooled_eight_counties",
+    "standard_deviation_ddof": 0,
+    "target_county_fips": [
+      "06037",
+      "06059",
+      "06065",
+      "06071",
+      "06073",
+      "06067",
+      "06085",
+      "06001"
+    ],
+    "tightness_components": [
+      "months_of_supply",
+      "days_on_market",
+      "price_drop_share"
+    ],
+    "tightness_reference_end": "2019-12-31",
+    "tightness_reference_start": "2012-02-29"
+  },
+  "status": "frozen_production_parameters",
+  "tightness": {
+    "components": [
+      "months_of_supply",
+      "days_on_market",
+      "price_drop_share"
+    ],
+    "ddof": 0,
+    "feature": "market_tightness_index",
+    "method": "fixed_reference_pooled_population_zscore_v1",
+    "orientation": "negative",
+    "reference_end": "2019-12-31T00:00:00",
+    "reference_start": "2012-02-29T00:00:00",
+    "scope": "pooled",
+    "statistics": {
+      "days_on_market": {
+        "mean": 34.10263157894737,
+        "observation_count": 760,
+        "population_sd": 16.25155841664205
+      },
+      "months_of_supply": {
+        "mean": 2.432894736842105,
+        "observation_count": 760,
+        "population_sd": 0.9417352625388631
+      },
+      "price_drop_share": {
+        "mean": 0.1353442105263158,
+        "observation_count": 760,
+        "population_sd": 0.043994060522061805
+      }
+    }
+  }
+}

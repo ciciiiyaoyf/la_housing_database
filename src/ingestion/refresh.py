@@ -73,6 +73,8 @@ _CLEAN_BASELINE_COLUMNS = (
 
 
 def _clean_path(root: Path, source_id: str) -> Path:
+    if source_id == "hsh_county_quarterly_reports":
+        return root / "data/interim/hsh_quarterly_reports/selected_flows.parquet"
     filename = (
         "redfin_zip_monthly_la_county.parquet"
         if source_id == "redfin_zip_monthly"

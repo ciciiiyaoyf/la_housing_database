@@ -35,11 +35,15 @@ from src.ingestion.bps_annual import (
 from src.ingestion.irs_migration import download_irs_soi_county_migration
 from src.ingestion.hud_usps import download_hud_usps_archive
 from src.ingestion.macro_claims import download_claims
+from src.ingestion.redfin_county_download import download_redfin_county
 from src.ingestion.redfin_download import (
     MANUAL_IMPORT_GUIDANCE,
     download_redfin_zip,
     validate_zip_download,
 )
+from src.ingestion.hdis import download_hdis
+from src.ingestion.lahsa import download_lahsa
+from src.ingestion.hsh_reports import download_hsh_reports
 
 RAW_SUBDIR = {
     "Zillow Research": "zillow",
@@ -994,6 +998,14 @@ def download_source(
         return _import_local_file(config, source, local_file, force)
     if not source.auto_download:
         raise PermissionError(source.manual_reason or "Explicit source selection required")
+    if source.source_id == "ca_hdis_system_performance":
+        return download_hdis(config, source, force=force)
+    if source.source_id == "lahsa_pit_coc_2026":
+        return download_lahsa(config, source, force=force)
+    if source.source_id == "hsh_county_quarterly_reports":
+        return download_hsh_reports(config, source, force=force)
+    if source.source_id == "redfin_county_monthly":
+        return download_redfin_county(config, source, force=force)
     if source.source_id == "redfin_zip_monthly":
         return download_redfin_zip(
             config, source, force=force, start_date=start_date, end_date=end_date,

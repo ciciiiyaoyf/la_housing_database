@@ -12,6 +12,8 @@ from src.forecasting.exercises import write_exercise_report
 def test_exercise_answers_update_when_the_rent_ranking_changes(tmp_path):
     source = Path(__file__).resolve().parents[1] / "output/forecasting/week1"
     if not (source / "observations.csv").exists():
+        source = Path(__file__).resolve().parents[1] / "output/archive/retired_week1_2026_12_10"
+    if not (source / "observations.csv").exists():
         pytest.skip("Run the forecast command with provisioned observations first.")
     for name in ("accuracy", "regressions", "forecasts", "selections", "observations", "inventory"):
         shutil.copyfile(source / f"{name}.csv", tmp_path / f"{name}.csv")

@@ -1,0 +1,55 @@
+{
+  "status": "static_contract_passed_native_execution_not_performed",
+  "stata_executed": false,
+  "syntax_compiled_in_stata": false,
+  "cross_platform_reconciled": false,
+  "checked_at_utc": "2026-12-10T18:05:33.374233+00:00",
+  "input_directory": "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\interpolation_2026_12_10\\stata_input",
+  "input_files": {
+    "data/variable_contract.csv": {
+      "sha256": "8ef0f8ce96b29d0828e851757b84d40a28e318e970d0a7c0d80d0a0913d22dec",
+      "rows": 12
+    },
+    "data/model_panel.csv": {
+      "sha256": "cdf7f43e744c7355dfb2993fcf111dd5264e7248ec6d947a572b1e01b41fad99",
+      "rows": 45476
+    },
+    "model_specifications.csv": {
+      "sha256": "6bbdb5e93e4ebdb8e30cbf8e6f2b758cb66fb6e61a9c8c84f6c1e33f5e02b2a9",
+      "rows": 24
+    },
+    "forecast_jobs.csv": {
+      "sha256": "cdef942f3f74026bc2dd470dca10b6bd24077440e82126392764093028eb1cee",
+      "rows": 1713
+    },
+    "selected_models.csv": {
+      "sha256": "3e502da3cf60154216310674d57669ed835363009dd5775f6e4978ffb77f9ce9",
+      "rows": 1134
+    },
+    "python_reference_forecasts.csv": {
+      "sha256": "a0c941a3e8ed372b92290f0690141b406440e0b1bb1e3c0dddd2f6fdb7def51b",
+      "rows": 1713
+    }
+  },
+  "manifest_sha256": "acb57bf3d9a6ac6a379350dbe00d232a11d7f6c42831378f07d8dd1e98eb1661",
+  "approved_jobs": 1713,
+  "native_source_sha256": {
+    "01_prepare_data.do": "cf89d89c3b5981ac8d18aa971659013e1982f4673bd34ba1eec74fc2a346ca65",
+    "02_estimate_models.do": "b41ae1d0f53232279d7f8063f29986bd9cb9c9400997dfe5f15457dc871521c5",
+    "03_backtest_models.do": "3b06407443b536a6007313f3c3e25f555c519a2fbf02af78d97186903116ef4d",
+    "04_compare_models.do": "93d3793886417d1f7775074b8085ab661ad4d8b21b04b596a10f274a210db30e",
+    "05_generate_forecasts.do": "c26a83b085d3f44b6bf3017693a1a02b7fbd80a6245ba5f1a010075528f46633",
+    "bvar_engine.do": "2597ebe1b4dfb60ebe03f497122960d7bd22639d7edbc2a68e21c44156fc284c",
+    "job_runner.do": "6a2a59881e4793e71a54a683bbcf38ee6e91c47c61fef36841b6f6175b0aa8a5",
+    "run_all.do": "79f5fda4bad7211f5ffb2b51a608bbe371ff54c59809656c30d8d76826263888"
+  },
+  "scheduled_outcomes": 1713,
+  "reference_outcomes": 1713,
+  "operational_policy_rows": 0,
+  "geography_counts": {
+    "zip": 274,
+    "county": 8
+  },
+  "warnings": [],
+  "limitation": "CSV/coverage checks do not compile Mata, execute Stata, verify licensing, or establish forecast performance."
+}

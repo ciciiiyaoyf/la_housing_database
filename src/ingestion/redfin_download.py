@@ -19,7 +19,9 @@ import duckdb
 import pandas as pd
 import requests
 
-from src.cleaning.redfin_zip import redfin_zip_schema_version
+from src.cleaning.redfin_zip import (
+    redfin_zip_metric_columns, redfin_zip_non_nsa_sql, redfin_zip_schema_version,
+)
 from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import append_csv, sha256_file
 
@@ -139,7 +141,7 @@ def validate_zip_download(path: Path) -> dict[str, str | int]:
         f'''(trim("{column}") NOT IN ('', 'NA') AND '''
         f'(try_cast("{column}" AS DOUBLE) IS NULL '
         f'OR NOT isfinite(try_cast("{column}" AS DOUBLE))))'
-        for column in header.columns[8:]
+        for column in redfin_zip_metric_columns(tuple(header.columns))
     )
     with duckdb.connect() as connection:
         connection.read_csv(
@@ -162,15 +164,17 @@ def validate_zip_download(path: Path) -> dict[str, str | int]:
                         date_trunc('month', try_cast("PERIOD END" AS DATE)) - INTERVAL 2 MONTH
                     OR try_cast("PERIOD END" AS DATE) != last_day(try_cast("PERIOD END" AS DATE))),
                 count(*) - count(DISTINCT ("REGION NAME", "PERIOD END")),
-                count(*) FILTER (WHERE {numeric_invalid})
+                count(*) FILTER (WHERE {numeric_invalid}),
+                count(*) FILTER (WHERE {redfin_zip_non_nsa_sql(tuple(header.columns))})
             FROM source'''
         ).fetchone()
-    rows, first, last, first_update, last_update, invalid, duplicates, invalid_numeric = result
-    if not rows or invalid or duplicates or invalid_numeric or first_update != last_update:
+    rows, first, last, first_update, last_update, invalid, duplicates, invalid_numeric, non_nsa = result
+    if not rows or invalid or duplicates or invalid_numeric or non_nsa or first_update != last_update:
         raise ValueError(
             "Redfin ZIP download failed validation: "
             f"rows={rows}, invalid_windows_or_identifiers={invalid}, "
             f"duplicate_zip_periods={duplicates}, invalid_numeric_rows={invalid_numeric}, "
+            f"non_nsa_rows={non_nsa}, "
             f"provider_updates={first_update}/{last_update}"
         )
     return {
@@ -180,6 +184,8 @@ def validate_zip_download(path: Path) -> dict[str, str | int]:
         "provider_last_updated": last_update.isoformat(),
         "source_frequency": "Rolling 3 Months",
         "source_schema_version": schema_version,
+        **({"source_is_seasonally_adjusted": "false"}
+           if "IS SEASONALLY ADJUSTED" in header.columns else {}),
         "latest_observation_evidence": "maximum PERIOD END in validated CSV",
     }
 

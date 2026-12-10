@@ -22,8 +22,9 @@ Preserve the project's relative paths, original archived filenames, checksums,
 and matching manifests. The full provision includes the actual database,
 required raw/manual/supporting files, frozen Version A inputs and freeze manifest,
 and the eligible finance inputs and existing immutable C vintages needed for the
-intended products. Include required provenance evidence under `output/qa/`.
-Source permissions still apply to licensed detail. Do not
+intended products. Include required provenance evidence under `output/qa/`,
+especially `output/qa/hsh_quarterly_reports/inventory.json`, which county-report
+validation reads. Source permissions still apply to licensed detail. Do not
 replace an existing working database or local edits without preserving them first.
 
 Confirm that `database/housing.duckdb` exists before opening it: DuckDB can create
@@ -118,7 +119,10 @@ refresh has already generated uncommitted metadata.
 ## Choose the right refresh command
 
 **For the usual whole-project update before modeling, use `run_system_refresh.py`.**
-It includes the general pipeline's `--stage refresh` and the finance B/C work.
+It applies each source's configured refresh method in one run: normal refresh for
+other sources and append-only refresh for all four active Zillow price/rent sources.
+It also checks integrated finance readiness; the current append-only policy retains
+finance B/C with an explicit action because their raw-file loader needs adaptation.
 Run that one command; there is no need to run the general refresh first or afterward.
 
 Enter commands in **Windows PowerShell** or **macOS Terminal**, inside the project
@@ -128,16 +132,55 @@ alternatives, not a sequence to run from top to bottom.
 
 | What you want to update | Command |
 |---|---|
-| **Normal update before modeling:** the whole project, including rebuilding finance B and building/validating finance C | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` |
+| **Normal update before modeling:** all eligible sources with their configured policies, plus integrated validation and finance readiness checks | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` |
 | General sources and general database products only; finance B/C are not recomputed | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh` |
+| Integrated runner with existing finance B/C preserved, including the Zillow append-only update | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --skip-version-b --skip-version-c` |
+| All four Zillow county/ZIP price and active rent sources, preserving accepted history | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source zillow`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source zillow` |
+| The same Zillow-only update through the integrated runner, retaining finance B/C | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --source zillow --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --source zillow --skip-version-b --skip-version-c` |
 | One general source, for example LAUS | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source bls_laus_la_county`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source bls_laus_la_county` |
 | Both Redfin county and ZIP sources together | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source redfin`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source redfin` |
 
 Every `--stage refresh` command includes acquisition, cleaning, harmonization,
 DuckDB rebuilding, validation, catalog updates, and CSV exports. **You do not
 run a separate `clean` command after a successful refresh.** The integrated
-`run_system_refresh.py` command includes that general refresh and the additional
-finance work; running both all-source commands would repeat acquisition.
+`run_system_refresh.py` command includes that general refresh and the integrated
+finance checks; running both all-source commands would repeat acquisition.
+
+An **unfiltered all-source refresh** checkpoints generated source products before
+cleaning each source. A failed acquisition or clean retains that source's accepted
+data; a failed clean restores its generated products and accepted transformation
+records. Provider holds and unavailable manual inputs remain explicit actions.
+Eligible sources continue. The combined candidate DuckDB must pass structural QA
+before replacing the live database. An absent accepted baseline or a failed
+restoration is fatal; the command cannot invent a fallback. Targeted `--source`
+commands remain strict and stop when their selected scope is blocked.
+
+**Zillow append-only scope:** both unfiltered commands automatically apply the
+accepted Zillow history-preservation policy alongside other sources' normal rules.
+They retain existing live DuckDB source rows and append eligible later months.
+The integrated runner automatically retains finance B/C while this policy is
+configured and reports the reason. Explicit **`--skip-version-b --skip-version-c`**
+flags request an intentional skip instead. Finance B/C are not regenerated:
+their current county-Zillow indicator loader selects a raw snapshot directly and
+does not implement the general append-only policy.
+Adapting that input selection and lineage requires separate work before a
+finance rebuild can claim the same history-preservation rule. Skip flags do not
+clear source review holds or waive validation.
+
+The `zillow` group selects exactly `zillow_county_zhvi`, `zillow_zip_zhvi`,
+`zillow_county_zori_smoothed_sa`, and `zillow_zip_zori_smoothed_sa`. All four
+use the configured append-only cleaner and live DuckDB history. A current
+provider file that has no eligible later months produces a successful refresh
+with no added observations. Individual source IDs remain supported. The
+Zillow-only commands do not attempt unrelated held sources; the unfiltered
+all-source commands retain blocked sources' accepted data and continue eligible ones.
+Inspect `metadata/source_refresh_status.csv` and the four
+`output/coverage/<source_id>_append_only.json` files for actual verification,
+added-row counts, ignored historical revisions, and retained missing geographies.
+Do not add `--start-date` or `--end-date` to a refresh that selects append-only
+Zillow sources. Both commands reject those bounds before acquisition because
+the general rebuild would otherwise remove accepted observations outside them.
+Apply analytical date restrictions in queries or selected exports after refresh.
 
 A source filter limits which provider inputs are downloaded and cleaned. Shared
 general tables are then rebuilt using those inputs and the other sources already
@@ -146,15 +189,15 @@ For example, the combined ZIP panel still needs current Zillow ZIP-month keys to
 include new Redfin months; the full accepted Redfin subset remains in its clean
 and fact tables.
 
-**Current Redfin limitation:** the county source has a provider-method review hold.
-Selecting `redfin` includes that source and preserves the hold; it does not make
-county acquisition compatible. A combined or all-source run cannot finish
-successfully while that hold remains. See [Redfin downloads](#redfin-downloads).
+**Redfin county history policy:** the successor adapter replaces its complete
+active history, while the four Zillow sources remain append-only. Both policies
+are applied by the same refresh command. County-only and combined Redfin refreshes
+validate a candidate database before publication. See [Redfin downloads](#redfin-downloads).
 
 ## Refresh everything before modeling
 
 For a provisioned research workspace, this is the normal command for updating the
-configured general sources and rebuilding the database and monthly finance products.
+configured sources and rebuilding the validated database using per-source policies.
 The [dataset schedule below](#dataset-update-schedule) lists every source, its release
 cadence, and the fixed-edition or manual exceptions. A provider's newest available
 release can still describe an earlier month, quarter, or year.
@@ -166,7 +209,7 @@ and close Python sessions connected to the database. The runner checks database
 access before downloading. It also requires the existing source archives and frozen
 finance inputs described under [What a rebuild requires](#what-a-rebuild-requires).
 
-For a whole-project update including finance B/C, enter **this one command**
+For a whole-project update with integrated finance readiness checks, enter **this one command**
 and press Enter:
 
 **Windows PowerShell:**
@@ -181,14 +224,20 @@ and press Enter:
 .venv/bin/python run_system_refresh.py
 ```
 
-It attempts current provider acquisition, checks and cleans sources, rebuilds
-general analytical products and retrospective finance B, builds or validates the
-finance C cutoff, registers the integrated database and unit/temporal metadata,
-and runs QA and exports. The complete national Redfin ZIP CSV is about 1.3 GB and can take several minutes to download.
-Automatic acquisition or structural failures stop the workflow and identify the
-source or stage needing attention.
+It attempts eligible provider acquisition, checks and cleans each source using
+its configured method, rebuilds general analytical products, and validates the
+candidate database before publication. It registers unit/temporal metadata and
+updates exports. The complete national Redfin ZIP CSV is about 1.3 GB and can take
+several minutes to download. Failed or held sources retain their accepted data
+and appear in the full source report. Missing accepted baselines, restoration
+failures, and structural database QA errors stop completion.
 
-The default C cutoff is **today's UTC date**. If that cutoff already exists, its
+With the current Zillow append-only configuration, finance B/C are automatically
+retained and listed as pending input-policy work. Their current raw-Zillow loader
+would bypass accepted history. The command does not silently change those finance
+methods or claim that retained products have been refreshed.
+
+When finance C is eligible to run, its default cutoff is **today's UTC date**. If that cutoff already exists, its
 immutable observations and lineage are validated and reused. Later downloads on
 the same day can update general/B products, but cannot overwrite that C vintage.
 Frozen Version A and its finance input vintages remain unchanged. For an explicit
@@ -212,8 +261,8 @@ echo $?
 | Exit code | Meaning and next step |
 |---|---|
 | `0` | The configured refresh and integrated checks completed. Review coverage and the fixed-edition/finance limitations before selecting model inputs. |
-| `2` | The rebuild completed, but manual provider-release checks remain. Read each `action_required` in the source report; the command has not verified all sources as current. |
-| `1` | A source, preflight, or build failed. Products may be partly updated; use the recorded failure to resolve the issue before treating this as a completed refresh. |
+| `2` | Eligible updates were published after validation, while some sources or finance products retained prior data. Read each reported action; the command has not verified every source or product as current. |
+| `1` | A fatal preflight, missing-baseline, restoration, build, or structural QA failure prevented completion. Inspect the run logs before treating any generated product as a completed update. |
 
 Read `metadata/source_refresh_status.csv` for each source's acquisition result,
 latest clean observation, and required action. Read the newest
@@ -243,19 +292,22 @@ The command runs when you invoke it; it does not install a recurring schedule.
 
 ### Use the refreshed data in the CSV browser
 
-**A successful refresh also updates the data available in the CSV Data Browser.**
-The default browser reads `database/housing.duckdb`, which these refresh commands
-rebuild. Each preview, CSV download, and variable-definition download queries that
-database when requested. There is no separate browser dataset to rebuild or sync.
-The refresh also regenerates the project's saved exports under `output/exports/`.
+**Stop the Data Browser before updating the database, then relaunch it and use
+the newly opened page.** For datasets already available in its menu, the browser
+reads `database/housing.duckdb` for each preview, CSV download, and
+variable-definition download. Adding a database table does not automatically add
+it to the browser menu; the new HSH and HDIS tables are not yet available there.
+A source refresh also regenerates saved exports under `output/exports/`.
 
-1. Before refreshing, stop the Data Browser with **Ctrl+C** in its terminal and
-   close other database readers, as described above.
-2. Run your chosen refresh command. Wait for completion, check its exit code,
-   and review the source actions and QA results. A failed refresh can leave
-   partially updated products; opening the browser does not prove success.
-3. Reopen the Data Browser with the command for your computer below. Enter it in
-   **Windows PowerShell** or **macOS Terminal**, inside the project folder.
+1. Before a database rebuild or refresh, close the old Data Browser tab,
+   stop its server with **Ctrl+C** in its terminal, and close other database
+   readers. Closing the browser tab alone does not stop the server.
+2. Run your chosen build or refresh command. Wait for
+   success, check its exit code, and review the source actions and QA results for
+   a refresh. A failed refresh can leave partially updated products; opening the
+   browser does not prove success. Close any DuckDB CLI session before continuing.
+3. Relaunch the Data Browser with the command for your computer below. Enter it
+   in **Windows PowerShell** or **macOS/Linux Terminal**, inside the project folder.
 
 **Windows PowerShell:**
 
@@ -263,16 +315,15 @@ The refresh also regenerates the project's saved exports under `output/exports/`
 .\.venv\Scripts\python.exe run_data_browser.py --open-browser
 ```
 
-**macOS Terminal:**
+**macOS/Linux Terminal:**
 
 ```bash
 .venv/bin/python run_data_browser.py --open-browser
 ```
 
-4. Use the newly opened page. If you kept an old browser tab, reload it to reload
-   the dataset list and filter choices, then click **Preview data** again. Leave
-   the **Through** date blank to include all available later dates; an old end-date
-   filter will still exclude new months.
+4. Use the newly opened page, choose the dataset and filters, and click
+   **Preview data** again. Leave the **Through** date blank to include all
+   available later dates; an old end-date filter will still exclude new months.
 5. Click **Download CSV** for the updated selection. Previously downloaded files
    in your Downloads folder remain saved copies; download a new copy when needed.
 
@@ -312,7 +363,6 @@ the update commands and import instructions.
 | Dataset requiring manual action | When action is needed | Manual action required |
 |---|---|---|
 | HUD-USPS quarterly vacancies (`hud_usps_ncwm_quarterly`) | Authorized access has not been configured, or coverage must extend beyond the approved 2026 Q1 scope. | Supply an authorized token locally. A maintainer must validate new quarters and extend both acquisition and cleaning, separating the observation end date from the ZIP-crosswalk vintage. Keep the approved weights fixed or publish a new allocation-method version; changing the end date alone is insufficient. See [HUD-USPS source access and geography](source_definitions_and_methods.md#hud-usps-vacancy). |
-| Redfin county data (`redfin_county_monthly`) | **Current review hold:** the newer county releases cannot yet enter the active series. | A maintainer must implement the successor importer, reconcile provider definitions, and introduce an explicit new methodology version for affected history and fixed-reference indicators. Preserve the legacy version. See [the county-source review](county_and_zip_housing_indicators.md#current-redfin-source-limitation). |
 | AHS California mortgage characteristics (`census_ahs_2023_ca_table14a`) | An updated official table is needed. | Manually export Table 14A from the official Table Creator with margins of error, then import the unchanged CSV. A different survey year also requires configuration and coverage review. See [wealth and debt surveys](#wealth-and-debt-surveys). |
 | CDC WONDER natality and current mortality (`cdc_wonder_natality_county`, `cdc_wonder_ucd_2018_2024_county`) | A new final annual release is needed. | Manually export the official county tables and follow the source-specific provenance and archiving workflow. Preserve suppression markers. No generic local-file importer is implemented. See [population and migration](#population-and-migration). |
 | NMDB California unpaid principal balance (`fhfa_nmdb_ca_upb`) | An updated official parameter file is available and needed for finance B. | Obtain the official file and use the finance importer with explicit start year, release date, and local-file path. The unified refresh does not download this input. See [separate finance inputs](#separate-finance-inputs). |
@@ -364,7 +414,15 @@ Retain published vintage and units; state GDP and personal income do not become 
 
 ### Home values and rents
 
-For Zillow, fetch the current complete CSV, including provider history revisions. Only smoothed seasonally adjusted ZORI is active.
+For Zillow, archive the current complete official CSV immutably, but apply the
+configured append-only acceptance rule to the four sources below. Preserve every
+accepted live DuckDB row, including nulls and original provenance. Append only
+dates after each existing series' stored calendar endpoint. New approved
+geographies can start only after the source-wide accepted endpoint; omitted
+geographies retain history. Historical provider revisions and backfills remain
+raw-only. Only smoothed, seasonally adjusted ZORI is active. See the
+[Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh)
+for source keys, rebuild requirements, and the separate finance B/C limitation.
 
 For FHFA, selected state/metro series are quarterly; the county developmental index remains annual.
 
@@ -382,7 +440,7 @@ For FHFA, selected state/metro series are quarterly; the county developmental in
 
 | Dataset and source ID | Observation frequency | Provider release cadence | Update command or required action | Additional notes |
 |---|---|---|---|---|
-| [Housing Market Tracker monthly county data](https://www.redfin.com/news/data-center/downloads/)<br>`redfin_county_monthly` | Monthly | Monthly product; provider may revise history | **Automatic:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source redfin_county_monthly`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source redfin_county_monthly` | Legacy county endpoint has a configured provider-release review hold. Download success cannot clear that hold. |
+| [Housing Market Tracker monthly county data](https://www.redfin.com/news/data-center/downloads/)<br>`redfin_county_monthly` | Monthly | Monthly product; provider may revise history | **Automatic:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source redfin_county_monthly`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source redfin_county_monthly` | Official-index tracker and price-drop CSV bundle; full revised NSA county history, separately frozen normalization v2. |
 | [Housing Market Tracker ZIP measures, rolling three months](https://www.redfin.com/news/data-center/downloads/)<br>`redfin_zip_monthly` | Overlapping 3-month windows | Monthly product; provider may revise history | **Automatic public-file download:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source redfin_zip_monthly`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source redfin_zip_monthly` | Resolves the official CSV from the provider index; see [Redfin downloads](#redfin-downloads) for versioned units and raw-only fields. National CSV stays raw-only; cleaning uses the versioned LA County ZIP reference. |
 
 ### Construction
@@ -442,6 +500,30 @@ Manual source-release check required. Preserve suppression markers, geography an
 | [County eviction estimates, 2000-2018](https://evictionlab.org/methods/)<br>`eviction_lab_county_estimates` | Annual | Historical research release covering 2000-2018; no rolling update schedule | **Fixed edition:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source eviction_lab_county_estimates`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source eviction_lab_county_estimates` | Re-downloading cannot add recent eviction counts. Any successor needs a separate coverage/method review. |
 | [2007-2025 Point-in-Time Estimates by Continuum of Care](https://www.huduser.gov/portal/datasets/ahar.html)<br>`hud_pit_coc_2007_2025` | Annual point-in-time count | Annual PIT/AHAR release; this source selects the 2007-2025 workbook | **Fixed edition:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source hud_pit_coc_2007_2025`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source hud_pit_coc_2007_2025` | Review the next official edition and update configuration. CoC geography is not county geography. |
 
+The `homelessness_supplement` group acquires California's public HDIS API and
+LAHSA's complete 2026 CA-600 summary. It retains the existing PIT variable IDs.
+HDIS native records and dictionary are queryable in DuckDB; its PIT mappings
+remain comparison inputs. LAHSA extends the canonical annual controls where
+HUD has no observation key. See the [source contracts and selection rule](source_definitions_and_methods.md#homelessness-supplemental-sources).
+
+To materialize these supplements with the project's Python environment:
+
+```powershell
+python run_pipeline.py --stage download --source homelessness_supplement
+python run_pipeline.py --stage clean --source homelessness_supplement
+python run_pipeline.py --stage harmonize
+python run_pipeline.py --stage build-database
+python run_pipeline.py --stage catalog
+python run_pipeline.py --stage export
+python -m pytest -q
+python run_pipeline.py --stage validate
+```
+
+The LAHSA source selects the 2026 release explicitly. HDIS checks the reviewed
+2020–2025 annual fields and stops on a changed schema or incomplete API response;
+a later period layout requires a source-contract review. Neither adapter expands
+PIT counts to quarterly observations.
+
 ### Vacancy
 
 Refresh checks this filename only. Review the rates page and configure the next edition when published; do not splice definitions silently.
@@ -500,8 +582,8 @@ Retain the relationship vintage compatible with its PUMS geography.
 |---|---|---|---|---|
 | [General clean tables, analytical panels and derived features](database_build_and_refresh.md)<br>`general_analytical_products` | Source-specific frequencies | On each successful project refresh; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Rebuilt from available official inputs using the configured geography/frequency rules. Missing values are preserved. |
 | [Version A frozen housing-finance benchmark](housing_finance_versions.md)<br>`version_a_housing_finance_benchmark` | Mixed native frequencies | On each successful project refresh; no independent provider release | **Frozen:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Preserved with exact hash verification. A routine update must not overwrite the benchmark or its freeze manifest. |
-| [Version B retrospective monthly finance estimates](housing_finance_versions.md)<br>`version_b_housing_finance_monthly_hist` | Monthly | On each successful project refresh; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Rebuilt using frozen A and latest eligible archived supporting inputs; modeled history may use later benchmark information. |
-| [Version C monthly finance information-cutoff vintages](housing_finance_versions.md)<br>`version_c_housing_finance_monthly_rt` | Monthly estimates by cutoff vintage | On each successful project refresh; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Appends/reuses the chosen cutoff; default is today UTC. Only inputs available by the cutoff are eligible; prior vintages remain immutable. |
+| [Version B retrospective monthly finance estimates](housing_finance_versions.md)<br>`version_b_housing_finance_monthly_hist` | Monthly | When finance inputs and their methods are eligible; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Currently retained under the Zillow append-only policy: the raw-file loader requires adaptation. When eligible, B uses frozen A and supporting inputs; modeled history may use later benchmark information. |
+| [Version C monthly finance information-cutoff vintages](housing_finance_versions.md)<br>`version_c_housing_finance_monthly_rt` | Monthly estimates by cutoff vintage | When finance inputs and their methods are eligible; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Currently retained under the Zillow append-only policy. When eligible, C appends/reuses the chosen cutoff, defaulting to today UTC. Only cutoff-available inputs are eligible; prior vintages remain immutable. |
 
 ## Open the working folder and run commands
 
@@ -596,6 +678,15 @@ contain all inputs required to rebuild itself. Follow
 [full working-project provisioning](#provision-the-full-working-project).
 Licensed HUD-USPS detail has source-specific access and export rules described
 in [source methodology](source_definitions_and_methods.md#hud-usps-vacancy).
+
+The four active Zillow sources additionally require their accepted history in
+the existing live DuckDB. Their cleaner reads that source of record before
+appending new months, including during an offline rebuild. A missing database or
+missing accepted source history stops cleaning and requires explicit provisioning
+or restoration of the accepted working state. The newest raw CSV cannot replace
+the baseline: it can omit earlier months or geographies and revise overlapping
+values. Replaying arbitrary archived vintages also does not establish which
+historical values were previously accepted.
 
 Never edit, overwrite, or delete an archived raw vintage to make a build pass.
 Keep its source filename, geography, provider vintage, retrieval time, and checksum.
@@ -741,21 +832,29 @@ In Windows PowerShell or macOS Terminal, inside the project folder, run:
 ```
 
 Omitting `--source` selects all enabled general sources. This command
-downloads, cleans, rebuilds, validates, and exports in one run. It does not
-recompute finance B/C; use the [whole-project command](#refresh-everything-before-modeling)
-when those products also need updating. Fixed-edition and manual sources retain
-the exceptions in the dataset schedule.
+downloads, cleans, rebuilds, validates, and exports in one run, applying each
+source's own rules. Zillow county/ZIP prices and active rents append eligible new
+months while preserving accepted history; other providers use their existing
+methods. It does not recompute finance B/C. The [whole-project command](#refresh-everything-before-modeling)
+adds integrated finance readiness checks and currently retains B/C under the
+append-only Zillow policy. Fixed-edition and manual sources retain the exceptions
+in the dataset schedule.
 
-Automatic acquisition and strict cleaning failures stop the workflow. Manual or
-licensed sources appear as intervention items in `metadata/source_refresh_status.csv`;
-retaining checksummed existing archives does not make them newest releases.
+Acquisition or cleaning failures retain a source's accepted generated products
+and record the reason, while eligible other sources continue. The all-source
+workflow stops if there is no valid accepted fallback or restoration fails.
+Structural candidate QA must pass before the live database is replaced. Manual,
+licensed, held, and failed sources remain intervention items in
+`metadata/source_refresh_status.csv`; retaining their previous data does not make
+them newest releases. These unresolved actions yield exit code 2 after validated
+eligible updates. Targeted `--source` refreshes still stop on selected-source failures.
 After the prompt returns, check the exit code and run log, then inspect the current
 refresh report's `refresh_status`, `is_blocking`, `action_required`, and
 `clean_refresh_status` for every requested source. A retained archive or manual
-intervention item needs review even when the process exits successfully. Check QA
+intervention item needs review even when eligible updates were published. Check QA
 and exports only after the downstream stages have completed. The
-[Redfin compatibility hold](county_and_zip_housing_indicators.md#current-redfin-source-limitation)
-needs a reviewed source/method decision, not repeated blind refresh attempts.
+[Redfin successor method](#county-download-method-and-history-policy)
+uses a reviewed full-history replacement and frozen normalization v2.
 
 ### Refresh one source
 
@@ -855,13 +954,10 @@ other database readers, the combined command is:
 sources, then runs the shared harmonization, database build, validation, catalog,
 and export stages once. Other providers are not downloaded by this command.
 
-**Currently blocked by the county review hold:** the accepted county series
-ends in May 2026; newer county files require the documented methodology migration.
-The combined command reports that blocker and cannot claim a completed update
-just because ZIP acquisition succeeds. Downloads may have been archived before
-the run stops. The source group does not remove or bypass the hold. Review the
-[county-source limitation](county_and_zip_housing_indicators.md#current-redfin-source-limitation)
-before attempting it. To list known requirements without downloading, use:
+The county review hold is resolved by the versioned successor importer and v2
+normalization. Both selected sources must succeed; otherwise this targeted command
+stops before publishing a replacement database. To list known requirements without
+downloading, use:
 
 **Windows PowerShell:**
 
@@ -877,7 +973,7 @@ before attempting it. To list known requirements without downloading, use:
 
 For an individual Redfin level, choose **one** of these commands:
 
-**County only** (subject to the same current hold):
+**County only:**
 
 **Windows PowerShell:**
 
@@ -906,7 +1002,50 @@ For an individual Redfin level, choose **one** of these commands:
 ```
 
 Use `run_system_refresh.py` without a source filter for all configured sources
-and finance products. You do not need to run the separate Redfin commands first.
+and integrated finance readiness checks. It retains held sources and, under the
+current append-only policy, existing finance B/C while eligible sources update.
+You do not need to run the separate Redfin commands first.
+
+### County download method and history policy
+
+County acquisition follows `housing_market.monthly.county.all` and
+`price_drops.monthly.county.all` in the official public index. The archive is a ZIP
+container with unchanged national CSV bytes, unchanged index JSON, and a manifest
+containing each member's original filename, URL, retrieval timestamp, size and
+SHA-256. It is a container of provider files, not a manufactured provider file.
+Old raw archives are never overwritten. The bundle vintage is the latest member
+update date; each observation retains its own member's actual `provider_last_updated`,
+and the bundle manifest preserves separate member acquisition times.
+
+The cleaner selects the eight configured counties, explicit non-seasonally-adjusted
+rows and exact calendar months. Inventory is the `INVENTORY` month-end stock;
+`ACTIVE LISTINGS` is a different measure. Price-drop share is
+`PERCENT ACTIVE WITH PRICE DROPS (%) / 100` from the price-drop file, and
+sale-to-list ratio is `AVERAGE SALE TO LIST RATIO (%) / 100`. Numeric errors,
+invalid dates, duplicate county-months, missing counties and checksum failures stop
+acceptance. A live-DuckDB coverage guard also rejects loss of any previously
+nonmissing county/variable/month observation, including a formerly reported value
+becoming null. Revised values are allowed; missing older values are never filled
+from another vintage. Null observations remain null.
+
+Each successful refresh replaces the full active county history using that
+release. Appending newer months to legacy levels would create artificial changes
+when provider revisions shift the historical series. This source therefore does
+not use Zillow's append-only rule. The new `la_comparable_county_analytics_v2`
+normalization is fitted once on February 2012–December 2019 with the same eight-county
+pool and population standard deviation, then frozen in
+`metadata/comparable_county_reference_parameters_v2.json`. Version 1 remains archived;
+ordinary refreshes do not refit either artifact. Reproducing legacy indicators
+requires the matching v1 methodology configuration and v1 artifact, not the current
+v2 defaults. Existing forecast reports retain
+their dated inputs and must be rerun before they can be described as using the new data.
+
+The provider methodology and definitions are documented in the
+[Redfin methodology](https://www.redfin.com/news/data-center/methodology/) and
+[2026 pipeline announcement](https://www.redfin.com/news/new-redfin-data-center/).
+The source metadata and clean/fact tables, not this guide, provide each run's actual
+latest nonmissing observation. A new market-tracker month does not guarantee that
+the price-drop release is available for that month.
 
 ### ZIP download method and source formats
 
@@ -1003,9 +1142,12 @@ alone does not create them. Follow the [finance guide](housing_finance_versions.
 for preflight, build, validation, lineage, and cutoff rules.
 
 On a fully provisioned research workspace, complete the finance guide's preflight
-and stop database readers. The integrated runner refreshes general sources,
-rebuilds retrospective B, appends a new C cutoff or validates an existing one,
-then registers and validates. For the usual current update, use the no-argument
+and stop database readers. The integrated runner refreshes general sources and
+checks whether finance B/C can run under the configured source policy. With the
+current append-only Zillow policy, it retains B/C and reports the required
+input-loader adaptation. When that hold is absent and finance work is eligible,
+it rebuilds retrospective B and appends a new C cutoff or validates an existing
+one, then registers and validates. For the usual current update, use the no-argument
 command under [Refresh everything before modeling](#refresh-everything-before-modeling).
 The following is a **template**: replace `YYYY-MM-DD` with the intended information
 cutoff in year-month-day form, following the finance guide's availability rules.
@@ -1027,8 +1169,8 @@ After the prompt returns, check the exit code (`$LASTEXITCODE` on Windows; `echo
 `metadata/system_refresh_run_log.csv`: match the cutoff and inspect `status`,
 `integrated_completed`, `version_c_action`, and `error`. A
 `completed_with_action_required` result exits with code 2 and retains the pending
-manual release checks. Review the source refresh and QA reports too; the log alone
-does not establish current releases for manual sources. A failed run can leave
+source and finance-policy actions. Review the source refresh and QA reports too;
+the log alone does not establish current releases for retained sources. A failed run can leave
 partially updated products, so do not describe it as a completed integrated refresh.
 The runner verifies, but does not rebuild, frozen Version A. Do not change its
 benchmark or freeze manifest to bypass a verification failure. The runner does
@@ -1051,7 +1193,8 @@ strictly cleans nine macro sources; it does not build the final database by itse
 | `output/exports/` | Generated data CSVs and definitions. |
 | `output/qa/`, `output/coverage/` | Structural failures, review warnings, missingness, vintages, and coverage. |
 
-The `raw` schema stores manifest/provenance records, not copies of provider payloads.
+The `raw` schema stores manifest/provenance records and selected provider-native
+tables. Original provider files remain in their immutable raw archives.
 The `clean` schema registers active sources; old files on disk do not necessarily
 belong to active tables. Current generated inventories are linked from the
 [data reference](data_inventory_and_limitations.md).
@@ -1161,6 +1304,30 @@ accepted changes to their own fully provisioned working project. Previously
 downloaded CSV files must be downloaded again after the data changes.
 
 ## Change a source or method
+
+To rebuild the county quarterly-report archive, run these commands using the
+project Python environment, then run the full test and validation checks:
+
+```text
+python run_pipeline.py --stage download --source hsh_county_quarterly_reports
+python run_pipeline.py --stage clean --source hsh_county_quarterly_reports
+python run_pipeline.py --stage build-database
+python run_pipeline.py --stage catalog
+python run_pipeline.py --stage validate
+```
+
+The download discovers the complete published archive and fails if a discovered
+report is missing or a PDF failure remains unexplained. Obsolete cover links
+returning 404/410 are retained as warnings only with a verified working full report
+on the same page. Cleaning selects only newly engaged unsheltered people,
+interim-housing entries/enrollment and permanent-housing exits/placements.
+Building materializes selected flows, a minimal report provenance index and
+their field dictionary, and removes the former broad text/cell/OCR tables.
+Internal parser evidence is not an active database output. This native source
+bypasses analytical fact construction, so no harmonization or new variable IDs
+are needed. Refresh coverage checks count selected records without treating
+publication dates as observation dates. Check selected_flow_qa.json for
+historical coverage gaps and retain original source period/geography labels.
 
 1. Use an official download, documented API, or provider-published file.
 2. Update source configuration, variable definitions, and explicit unit/temporal labels.

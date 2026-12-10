@@ -1,0 +1,115 @@
+{
+  "as_of": "2026-12-10",
+  "status": "passed_after_documented_repairs",
+  "pytest": {
+    "command": "python -m pytest -q tests --basetemp output/pt_publication_verified",
+    "passed": 1658,
+    "failed": 0,
+    "seconds": 307.15,
+    "exit_code": 0,
+    "log_sha256": "5b789acc0a0a2f1ad5705a0b551639ef6d673d59457017e6d733619c965afe04"
+  },
+  "initial_full_suite": {
+    "passed": 1655,
+    "failed": 2,
+    "cause": "Windows OCR staging filename exceeded the legacy path limit when the destination already contained a long provenance stem.",
+    "failed_tests": [
+      "tests/test_hsh_ocr.py::test_ocr_unique_checksum_page_once_retains_associations_and_original_text",
+      "tests/test_hsh_ocr.py::test_invalid_input_or_render_evidence_is_explicit_failure[render_checksum]"
+    ],
+    "repair": "Short unique .ocr-UUID.json staging name in the same directory; final provenance filename, checksums, atomic promotion and stale-result rejection preserved.",
+    "affected_module_followup_passed": 13,
+    "followup_seconds": 6.11,
+    "final_full_suite_passed": true,
+    "initial_log_sha256": "4bb90d7ad17a64c3fe8004507688facd58e0b81face15be570d5fda92ea35d66",
+    "followup_log_sha256": "3552b9cca0a927550a83ce21e01750eb7a46ac7246d312009d6efc0934643461"
+  },
+  "pipeline_validate": {
+    "command": "python run_pipeline.py --stage validate",
+    "structural_errors": 0,
+    "warning_checks": 7,
+    "warnings": [
+      {
+        "check_id": "hsh_quarterly_report_selected_flow_coverage",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 10,
+        "detail": "Report groups without one or more requested flow families remain explicit; unavailable or unrecognized measures are never represented as zero."
+      },
+      {
+        "check_id": "hsh_quarterly_report_broken_cover_links",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Obsolete cover-image links return 404/410; the same-page official full reports were retrieved and independently checked. Failed URLs remain recorded."
+      },
+      {
+        "check_id": "redfin_zip_provider_percentage_review",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Provider YoY values above 1,000 percentage points require review but are retained."
+      },
+      {
+        "check_id": "redfin_zip_outside_zillow_spine",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 3254,
+        "detail": "Verified LA Redfin ZIP-month observations outside the Zillow spine remain available in clean and fact tables; they do not expand the ZIP panel."
+      },
+      {
+        "check_id": "non_monthly_gaps",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 443,
+        "detail": "Gaps are retained, never silently interpolated."
+      },
+      {
+        "check_id": "stale_latest_observation",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 1,
+        "detail": "Latest date precedes 2026-08-12."
+      },
+      {
+        "check_id": "extreme_zip_zillow_movement",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 4,
+        "detail": "Plausible postal-ZIP Zillow growth outliers are warnings and remain in the data."
+      }
+    ],
+    "exit_code": 0,
+    "log_sha256": "17de378f7d9083434c7dec9b5161690b6567f10e057f52aaa84cb224239a7fe4"
+  },
+  "stata_static_audit": {
+    "approved_jobs": 1713,
+    "standard_selected_rows": 1134,
+    "unique_march_jobs": 579,
+    "warnings": 0,
+    "repair": "Normalize combined adopted-current ZIP job roles for selected-map joins; preserve upstream_source_phase. Previously 1044 ZIP map warnings could omit ZIP rows from the native current export.",
+    "native_stata_executed": false,
+    "numerical_reconciliation_verified": false
+  },
+  "preservation": {
+    "canonical_fact_rows": 2767315,
+    "canonical_fact_hash": 14693503874223396435,
+    "canonical_values_unchanged": true,
+    "prior_delivery_files_unchanged": 169,
+    "source_archive_checksums_verified": 2,
+    "original_macro_gaps_remain_missing": true
+  },
+  "reproduction_dependency_review": {
+    "local_python_modules_indexed": 19,
+    "required_configuration_dictionary_stata_files_indexed": 17,
+    "ignored_research_code_dependencies_found": false,
+    "required_working_database_and_raw_inputs_provisioned_separately": true
+  },
+  "retired_publications": {
+    "week1_tracked_artifacts_removed": 15,
+    "local_archive": "output/archive/retired_week1_2026_12_10",
+    "git_history_preserved": true,
+    "raw_archives_edited": false
+  },
+  "publication_scope": "Explicit reviewed evidence allowlist only; no database, raw panel, restricted source archive, credential or runtime distribution."
+}

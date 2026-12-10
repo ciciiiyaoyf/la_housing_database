@@ -1,0 +1,37 @@
+{
+  "as_of": "2026-12-10",
+  "selected_cells": 1044,
+  "affected_original_m3_m8_choices": 631,
+  "available_cells": 1044,
+  "blocked_cells": 0,
+  "original_m3_m8_restored": 631,
+  "original_m3_m8_still_unstable": 0,
+  "adopted_interpolation_cells": 631,
+  "changed_from_unimputed_policy": 631,
+  "fallback_cells": 0,
+  "operational_estimator_counts": {
+    "BVAR": 810,
+    "AR3": 223,
+    "NAIVE": 11
+  },
+  "current_forecast_rows": 2088,
+  "native_jobs": 1593,
+  "all_eligible_m3_m8_systems_rerun": 660,
+  "input_cells_reconciled": 315648,
+  "postgap_forecast_rows": 6078,
+  "postgap_pairs": 3039,
+  "postgap_h12_cells_pending": 232,
+  "postgap_not_used_for_selection": true,
+  "frozen_validation_choices_unchanged": true,
+  "original_canonical_data_changed": false,
+  "native_stata_executed": false,
+  "imputation_uncertainty_in_prediction_intervals": false,
+  "method_adopted": "Approved October 2025 midpoint inputs used only by finite stable validation-ranked current models; unstable models retain fallback",
+  "original_file_checksums": {
+    "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\finalization_2026_12_10\\zip\\selected_models.csv": "22a956592a0509dfa3f5cce08aac8cc8dd1506c87304d26665aef7eabbb4e678",
+    "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\finalization_2026_12_10\\zip\\matched_metrics.csv": "2ebb88e482c457c44bb5e1a9e1245291af76c08f827f3c2bad95b5becda25a32",
+    "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\finalization_2026_12_10\\zip\\model_panel.csv": "a63b1b2e7895567d4a8fb75494e1408520e9e8e96abb6c7525a684892c522d5a",
+    "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\finalization_2026_12_10\\operational\\operational_selected_models.csv": "05e851880dfb534714b67173e59d3511b300d076d1acd88b15b4df6a6bd7e19e",
+    "C:\\Users\\yifan\\Downloads\\la_housing_database\\output\\forecasting\\finalization_2026_12_10\\operational\\current_forecasts.csv": "7342406ae1fb93bf083af28a41fe76d9b3bb0c3ca2308b99cc9543eea0a323c8"
+  }
+}

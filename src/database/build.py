@@ -14,6 +14,7 @@ from src.common.config import ProjectConfig
 from src.common.variable_metadata import enrich_variable_metadata
 from src.database.variable_metadata import register_variable_metadata_views
 from src.database.nine_constructions import register_nine_constructions_dictionary
+from src.database.hsh_reports import register_hsh_report_tables
 from src.harmonization.nine_constructions import build_nine_constructions
 from src.database.housing_finance import (
     VERSION_B_LINEAGE,
@@ -94,6 +95,7 @@ def _source_registry(config: ProjectConfig) -> pd.DataFrame:
                     "retrieval_method": None,
                     "source_last_updated": None,
                     "provider_last_updated": None,
+                    "source_data_as_of": None,
                     "selected_start_date": source.selected_start_date or None,
                     "selected_end_date": source.selected_end_date or None,
                     "source_frequency": source.native_frequency,
@@ -137,6 +139,13 @@ def _source_registry(config: ProjectConfig) -> pd.DataFrame:
         "retrieval_method",
         "source_last_updated",
         "provider_last_updated",
+        "source_data_as_of",
+        "report_number",
+        "source_report_page_url",
+        "source_publication_date",
+        "publication_date_status",
+        "data_vintage_basis",
+        "response_url",
         "selected_start_date",
         "selected_end_date",
         "source_frequency",
@@ -371,6 +380,52 @@ def _version_a_manifest(config: ProjectConfig) -> pd.DataFrame:
     )
 
 
+def _register_homelessness_supplement_tables(
+    connection: duckdb.DuckDBPyConnection, config: ProjectConfig,
+) -> dict[str, int]:
+    """Recreate provider-native HDIS data and its dictionary on every build."""
+    source_id = "ca_hdis_system_performance"
+    if not any(source.enabled and source.source_id == source_id for source in config.sources):
+        return {}
+    paths = {
+        "raw.ca_hdis_system_performance": config.root / "data/interim/ca_hdis_system_performance_native.parquet",
+        "metadata.ca_hdis_system_performance_dictionary": config.root / "data/interim/ca_hdis_system_performance_dictionary.parquet",
+    }
+    if not any(path.exists() for path in paths.values()):
+        clean_path = config.root / f"data/clean/{source_id}.parquet"
+        if not clean_path.exists():
+            return {}
+    missing = [str(path.relative_to(config.root)) for path in paths.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError("HDIS native data/dictionary sidecars are incomplete: " + ", ".join(missing))
+    counts = {}
+    for table_name, path in paths.items():
+        escaped = path.as_posix().replace("'", "''")
+        connection.execute(
+            f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_parquet('{escaped}')"
+        )
+        counts[table_name] = connection.execute(f"SELECT count(*) FROM {table_name}").fetchone()[0]
+    connection.execute("""
+        CREATE OR REPLACE TABLE metadata.homelessness_source_metric_mapping AS
+        SELECT DISTINCT 'ca_hdis_system_performance' AS source_id,
+            "Metric" AS source_metric,
+            CASE "Metric"
+                WHEN 'PIT Count' THEN 'hud_pit_overall_homeless_annual'
+                WHEN 'M1b' THEN 'hud_pit_unsheltered_homeless_annual'
+                ELSE NULL
+            END AS existing_variable_id,
+            CASE WHEN "Metric" IN ('PIT Count', 'M1b')
+                THEN 'reconciliation_only; reporting_year_not_verified_count_year'
+                ELSE 'provider_native_only; no_equivalent_existing_variable'
+            END AS analytical_mapping_status
+        FROM raw.ca_hdis_system_performance
+    """)
+    counts["metadata.homelessness_source_metric_mapping"] = connection.execute(
+        "SELECT count(*) FROM metadata.homelessness_source_metric_mapping"
+    ).fetchone()[0]
+    return counts
+
+
 def sync_source_metadata(config: ProjectConfig) -> dict[str, int]:
     """Refresh source registry tables after a download without rebuilding analytics."""
     database_path = config.root / config.pipeline["database_path"]
@@ -540,6 +595,8 @@ def build_database(
             *_hud_usps_restricted_clean_tables(config),
         ],
     )
+    homelessness_table_counts = _register_homelessness_supplement_tables(connection, config)
+    hsh_table_counts = register_hsh_report_tables(connection, config)
     union_tables = {
         "clean.fhfa_hpi": [
             "clean.fhfa_hpi_state_purchase_only",
@@ -745,6 +802,8 @@ def build_database(
         table: connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         for table in parquet_tables
     }
+    counts.update(homelessness_table_counts)
+    counts.update(hsh_table_counts)
     monthly_finance_tables = {
         VERSION_B_OBSERVATIONS: "version_b_observation_files",
         VERSION_B_LINEAGE: "version_b_lineage_files",

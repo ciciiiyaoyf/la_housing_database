@@ -1,0 +1,215 @@
+{
+  "as_of": "2026-12-10",
+  "files": [
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/current_model_choices.csv",
+      "destination": "current_model_choices.csv",
+      "role": "All adopted county/ZIP geography-target-horizon policies; interpolation and fallback flags"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/current_forecasts.csv",
+      "destination": "current_forecasts.csv",
+      "role": "Current policy-specific forecasts with training periods and target months"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/march_2027_forecasts.csv",
+      "destination": "march_2027_forecasts.csv",
+      "role": "March 2027 projections; county12-month and ZIP3/6/12-month selection policies"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/postgap_comparison_by_location.csv",
+      "destination": "postgap_comparison_by_location.csv",
+      "role": "Paired interpolated-original versus complete-data fallback errors and unobservable outcomes"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/inputs/interpolated_input_values.csv",
+      "destination": "imputed_inputs.csv",
+      "role": "Nine constructed October2025 values, observed anchors, flags and source lineage"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/inputs/interpolation_transformation_log.csv",
+      "destination": "interpolation_transformation_log.csv",
+      "role": "Exact interpolation formula, scope and provenance"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/failed_systems.csv",
+      "destination": "county_failed_systems.csv",
+      "role": "Current family-level exclusions even after approved interpolation"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/current_failures.csv",
+      "destination": "county_current_failures.csv",
+      "role": "Current candidate failures, including observed-only comparison failures resolved by interpolation"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/postgap_failures.csv",
+      "destination": "county_postgap_failures.csv",
+      "role": "Failed post-gap fits; empty file means zero recorded failures"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/postgap_coverage.csv",
+      "destination": "county_postgap_coverage.csv",
+      "role": "Eligible and realized post-gap assessment origins"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/anchor_sensitivity_summary.csv",
+      "destination": "county_anchor_sensitivity.csv",
+      "role": "Forecast sensitivity to linear versus left/right anchor assumptions"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/current_failures.csv",
+      "destination": "zip_current_failures.csv",
+      "role": "Failed current adopted-layer ZIP fits; header-only when no failures"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/postgap_failed_fits.csv",
+      "destination": "zip_postgap_failed_fits.csv",
+      "role": "Failed post-gap ZIP fits; header-only when no failures"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/anchor_sensitivity_summary.csv",
+      "destination": "zip_anchor_sensitivity.csv",
+      "role": "ZIP forecast sensitivity to replacement-value assumptions"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/postgap_summary.csv",
+      "destination": "zip_postgap_summary.csv",
+      "role": "ZIP post-gap paired accuracy summary"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/all_eligible_m3_m8_current_fits.csv",
+      "destination": "zip_all_eligible_m3_m8_current_fits.csv",
+      "role": "All eligible current M3/M8 systems and stability outcomes"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/county/summary.json",
+      "destination": "county_summary.json",
+      "role": "Current interpolation run counts and limitations"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/zip/summary.json",
+      "destination": "zip_summary.json",
+      "role": "Current ZIP interpolation run counts and limitations"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/qa_results.json",
+      "destination": "qa_results.json",
+      "role": "Verification evidence from the interpolation calculation delivery"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/stata_static_contract_audit.json",
+      "destination": "stata_static_contract_audit.json",
+      "role": "Static native input contract only; does not establish Stata execution"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/stata_point_reconciliation.json",
+      "destination": "stata_point_reconciliation.json",
+      "role": "Explicit pending native Stata execution and numerical reconciliation"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/canonical_preservation.json",
+      "destination": "canonical_preservation.json",
+      "role": "Original observation content hashes and prior-file preservation checks"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/bvar_vs_baselines_by_location.csv",
+      "destination": "bvar_vs_baselines_by_location.csv",
+      "role": "Fixed-specification base validation/retrospective BVAR-versus-AR/no-change comparison"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/bvar_vs_baselines_summary.csv",
+      "destination": "bvar_vs_baselines_summary.csv",
+      "role": "Base benchmark summary; not post-gap interpolation ranking"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/failed_jobs.csv",
+      "destination": "county_failed_jobs.csv",
+      "role": "Base county estimation failures by specification and origin"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/fit_diagnostics.csv",
+      "destination": "county_fit_diagnostics.csv",
+      "role": "Base county fits including unstable fits excluded from selection"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/specification_availability.csv",
+      "destination": "county_specification_availability.csv",
+      "role": "Base family/cohort coverage and exclusion reasons"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/county_universe_and_exclusions.csv",
+      "destination": "county_universe_and_exclusions.csv",
+      "role": "All California counties audited against actual live input eligibility"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/input_coverage.csv",
+      "destination": "county_input_coverage.csv",
+      "role": "Base county source and variable periods"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/county/selected_model_assessment.csv",
+      "destination": "county_selected_model_assessment.csv",
+      "role": "Original validation-selected models and subsequent assessment"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/historical_fit_failures.csv",
+      "destination": "zip_historical_fit_failures.csv",
+      "role": "All base ZIP estimation failures by specification, origin and phase"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/historical_fit_diagnostics.csv",
+      "destination": "zip_historical_fit_diagnostics.csv",
+      "role": "Successful base ZIP fits, including unstable fits"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/all_zip_outcome_status.csv",
+      "destination": "zip_all_outcome_status.csv",
+      "role": "All477LA-referenceZIP outcome/horizon eligibility records"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/zip/variable_coverage.csv",
+      "destination": "zip_variable_coverage.csv",
+      "role": "Observed ZIP input coverage and source dates"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/fit_diagnostics.csv",
+      "destination": "m5_fit_diagnostics.csv",
+      "role": "Retained20percent payment/control fits and failure reasons"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/comparison_for_report.csv",
+      "destination": "m5_comparison.csv",
+      "role": "Retained M5 paired comparison; separate from primary county/ZIP selection"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m5/summary.json",
+      "destination": "m5_summary.json",
+      "role": "Retained20percent M5 scope, verification and limits"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m7/matched_comparison.csv",
+      "destination": "m7_comparison.csv",
+      "role": "Single exploratory raw-debt comparison; never used for selection"
+    },
+    {
+      "source": "output/forecasting/finalization_2026_12_10/m7/run_summary.json",
+      "destination": "m7_summary.json",
+      "role": "Exploratory M7 status, hindsight and short-sample limitations"
+    },
+    {
+      "source": "metadata/source_refresh_status.csv",
+      "destination": "source_status.csv",
+      "role": "Latest targeted source refresh ledger; not an all-source freshness certificate"
+    },
+    {
+      "source": "metadata/source_coverage.csv",
+      "destination": "source_coverage.csv",
+      "role": "Current validated source-variable-geography coverage; source dates differ"
+    },
+    {
+      "source": "output/forecasting/interpolation_2026_12_10/publication_validation.json",
+      "destination": "publication_validation.json",
+      "role": "Pre-push complete tests, database QA, publication and repaired native mapping checks; distinct from original calculation QA"
+    }
+  ]
+}
