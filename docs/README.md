@@ -32,6 +32,7 @@ are optional alternatives.
 | [Data inventory and limitations](data_inventory_and_limitations.md) | Available products, actual coverage, missing concepts, and geography choices. |
 | [CSV browser and export commands](query_and_export_commands.md) | Browser downloads, repeatable CSV/Parquet exports, and unit/temporal reference. |
 | [Database build and refresh](database_build_and_refresh.md) | Source acquisition, one-command refresh, source-specific history policies, rebuilds, provenance, and checks. |
+| [Transformation history and publication](transformation_audit.md) | Immutable execution history, stage-owned current records, validated data/audit publication, legacy migration, and interrupted-mirror recovery. |
 | [Source definitions and methods](source_definitions_and_methods.md) | Source-specific formulas, assumptions, and restrictions. |
 | [Housing finance versions](housing_finance_versions.md) | Benchmark A, retrospective B, and real-time C. |
 | [County and ZIP housing indicators](county_and_zip_housing_indicators.md) | Momentum, tightness, valuation, heat, and regimes. |

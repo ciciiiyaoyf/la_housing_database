@@ -28,6 +28,7 @@ import yaml
 
 from src.common.config import ROOT
 from src.common.io import sha256_file
+from src.common.transformation_log import record_transformations
 from src.common.variable_metadata import ENRICHMENT_COLUMNS, enrich_variable_metadata
 
 
@@ -1080,30 +1081,6 @@ def _transformation_rows(
     return pd.DataFrame(rows, columns=TRANSFORMATION_LOG_COLUMNS)
 
 
-def _merge_transformation_log(
-    root: Path,
-    build: _CompletedBuild,
-    asset_records: Mapping[str, Mapping[str, Any]],
-) -> tuple[pd.DataFrame, int]:
-    path = root / "metadata" / "transformation_log.csv"
-    existing = _read_csv(path, TRANSFORMATION_LOG_COLUMNS)
-    incoming = _transformation_rows(root, build, asset_records)
-    transformation_ids = existing["transformation_id"].fillna("").astype(str)
-    if build.version == "B":
-        owned = transformation_ids.str.startswith("version_b_")
-    else:
-        prefix = f"information_cutoff_date={build.information_cutoff_date}"
-        owned = transformation_ids.str.startswith("version_c_") & existing[
-            "source_vintage"
-        ].fillna("").astype(str).str.split("|").map(
-            lambda values: prefix in values
-        )
-    merged = pd.concat(
-        [existing.loc[~owned], incoming], ignore_index=True, sort=False
-    )[existing.columns]
-    return merged, len(incoming)
-
-
 def register_monthly_finance_contracts(
     *, root: str | Path = ROOT
 ) -> MetadataRegistrationResult:
@@ -1142,8 +1119,9 @@ def register_monthly_finance_build(
     Call this only after the observation/lineage pair and completion marker
     have been committed successfully.  The function independently validates
     those artifacts before preparing any metadata write.  Version B execution
-    rows replace prior Version B execution rows.  Version C execution rows
-    replace only the same cutoff and preserve all other cutoff vintages.
+    rows update the current Version B pointers while preserving event history.
+    Version C has a separate current stage for each cutoff, preserving other
+    cutoff vintages and every previously recorded execution.
     """
 
     project_root = Path(root)
@@ -1161,15 +1139,13 @@ def register_monthly_finance_build(
     # Prepare and fully validate all frames before any global CSV changes.
     dictionary, dictionary_count = _merge_dictionary(project_root)
     catalog, catalog_count = _merge_catalog(project_root, build)
-    transformations, transformation_count = _merge_transformation_log(
-        project_root, build, asset_records
-    )
+    transformations = _transformation_rows(project_root, build, asset_records)
+    transformation_count = len(transformations)
 
     _atomic_csv(dictionary, project_root / "metadata" / "data_dictionary.csv")
     _atomic_csv(catalog, project_root / "metadata" / "data_catalog.csv")
-    _atomic_csv(
-        transformations, project_root / "metadata" / "transformation_log.csv"
-    )
+    stage = "finance_B" if key == "B" else f"finance_C:{build.information_cutoff_date}"
+    record_transformations(project_root, transformations, stage)
     return MetadataRegistrationResult(
         dictionary_rows=dictionary_count,
         catalog_rows=catalog_count,

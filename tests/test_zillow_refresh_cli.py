@@ -39,70 +39,44 @@ def test_zillow_group_selects_exactly_four_active_append_only_sources():
 
 @pytest.fixture
 def staged_zillow_refresh(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from src import refresh_all
     config = replace(load_config(), root=tmp_path)
     monkeypatch.setattr(pipeline, "load_config", lambda: config)
     monkeypatch.setattr(pipeline, "configure_logging", lambda *args: logging.getLogger(__name__))
+    monkeypatch.setattr(pipeline, "_run_stage", lambda *args, **kwargs: pytest.fail("No direct live-database stage writes"))
     calls = []
 
-    def discover(actual_config, source_filter, offline):
-        assert actual_config is config
-        assert source_filter == "zillow" and offline is False
-        calls.append("discover")
-
-    def acquire(actual_config, *, source_filter, start_date, end_date, local_file):
+    def candidate(actual_config, *, source_filter):
         assert actual_config is config
         assert tuple(source.source_id for source in actual_config.selected_sources(source_filter)) == ZILLOW_SOURCES
-        assert start_date is end_date is local_file is None
-        calls.append("acquire")
-        return [{"source_id": source_id} for source_id in ZILLOW_SOURCES], [], pd.DataFrame()
+        calls.append(source_filter)
+        return SimpleNamespace(action_ids=[])
 
-    def clean(actual_config, source_filter, vintage, *, strict):
-        assert actual_config is config
-        assert source_filter == "zillow" and vintage is None and strict is True
-        calls.append("clean")
-
-    def verify(actual_config, *, source_filter):
-        assert actual_config is config and source_filter == "zillow"
-        calls.append("verify")
-
-    monkeypatch.setattr(pipeline, "discover_sources", discover)
-    monkeypatch.setattr(pipeline, "refresh_latest_sources", acquire)
-    monkeypatch.setattr(pipeline, "sync_source_metadata", lambda actual_config: calls.append("sync"))
-    monkeypatch.setattr(pipeline, "clean_sources", clean)
-    monkeypatch.setattr(pipeline, "verify_refreshed_clean_outputs", verify)
-    for function, label in (
-        ("build_analytical_outputs", "harmonize"),
-        ("build_database", "database"),
-        ("run_qa", "validate"),
-        ("build_catalog_outputs", "catalog"),
-        ("export_outputs", "export"),
-    ):
-        monkeypatch.setattr(pipeline, function, lambda *args, name=label: calls.append(name))
+    monkeypatch.setattr(refresh_all, "refresh_all_sources", candidate)
     return config, calls
 
 
-def test_general_zillow_refresh_uses_real_stage_routing_and_shared_build_once(staged_zillow_refresh):
+def test_general_zillow_refresh_uses_validated_candidate_workflow(staged_zillow_refresh):
     config, calls = staged_zillow_refresh
     assert pipeline.main(["--stage", "refresh", "--source", "zillow"]) == 0
-    assert calls == [
-        "discover", "acquire", "sync", "clean", "verify",
-        "harmonize", "database", "validate", "catalog", "export",
-    ]
+    assert calls == ["zillow"]
     log = pd.read_csv(config.root / "metadata/pipeline_run_log.csv")
     assert log.loc[0, "source_filter"] == "zillow"
     assert log.loc[0, "status"] == "succeeded"
     assert bool(log.loc[0, "refresh_latest"])
 
 
-def test_zillow_refresh_clean_failure_stops_before_database_publication(staged_zillow_refresh, monkeypatch):
+def test_zillow_candidate_failure_is_reported_without_live_stage_fallback(staged_zillow_refresh, monkeypatch):
+    from src import refresh_all
     config, calls = staged_zillow_refresh
 
-    def fail_clean(*args, **kwargs):
+    def fail_candidate(*args, **kwargs):
         raise ValueError("Zillow accepted-history contract failed")
 
-    monkeypatch.setattr(pipeline, "clean_sources", fail_clean)
+    monkeypatch.setattr(refresh_all, "refresh_all_sources", fail_candidate)
     assert pipeline.main(["--stage", "refresh", "--source", "zillow"]) == 1
-    assert calls == ["discover", "acquire", "sync"]
+    assert calls == []
     log = pd.read_csv(config.root / "metadata/pipeline_run_log.csv")
     assert log.loc[0, "status"] == "failed"
     assert "accepted-history contract failed" in log.loc[0, "error"]
@@ -141,7 +115,6 @@ def test_integrated_zillow_refresh_forwards_group_and_preserves_finance(tmp_path
     assert calls == [
         "freeze",
         ("general", ["--stage", "refresh", "--log-level", "INFO", "--source", "zillow"]),
-        "build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs",
         "freeze",
     ]
     log = pd.read_csv(metadata / "system_refresh_run_log.csv")
@@ -227,17 +200,21 @@ def test_date_bounds_keep_existing_behavior_for_other_selected_source(
     monkeypatch.setattr(pipeline, "configure_logging", lambda *args: logging.getLogger(__name__))
     calls = []
 
-    def stage(stage_name, arguments, *, refresh_latest):
-        assert refresh_latest is True
-        assert arguments.source == "fred_fedfunds"
-        assert getattr(arguments, flag.removeprefix("--").replace("-", "_")) == "2026-01-01"
-        calls.append(stage_name)
+    from types import SimpleNamespace
+    from src import refresh_all
 
-    monkeypatch.setattr(pipeline, "_run_stage", stage)
+    def candidate(actual, **options):
+        assert actual is config
+        assert options == {"source_filter": "fred_fedfunds", flag.removeprefix("--").replace("-", "_"): "2026-01-01"}
+        calls.append("candidate")
+        return SimpleNamespace(action_ids=[])
+
+    monkeypatch.setattr(refresh_all, "refresh_all_sources", candidate)
+    monkeypatch.setattr(pipeline, "_run_stage", lambda *args, **kwargs: pytest.fail("No direct stage refresh"))
     assert pipeline.main([
         "--stage", "refresh", "--source", "fred_fedfunds", flag, "2026-01-01",
     ]) == 0
-    assert calls == list(pipeline.PIPELINE_STAGES)
+    assert calls == ["candidate"]
 
     monkeypatch.setattr(system_refresh, "load_config", lambda: config)
     monkeypatch.setattr(system_refresh, "_check_database_access", lambda *args: None)

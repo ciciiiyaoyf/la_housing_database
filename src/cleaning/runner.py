@@ -57,6 +57,7 @@ from src.cleaning.macro_labor import clean_macro_labor
 from src.cleaning.macro_bea_claims import clean_macro_bea_claims
 from src.common.config import ProjectConfig
 from src.common.io import raw_path_for_vintage, source_archive_paths
+from src.common.transformation_log import record_transformations
 from src.ingestion.bps_annual import SOURCE_ID as BPS_ANNUAL_SOURCE_ID
 
 
@@ -889,55 +890,6 @@ def clean_sources(
             if strict:
                 raise
     if transformations:
-        transformation_path = (
-            config.root / "metadata" / "transformation_log.csv"
-        )
-        current = pd.DataFrame(transformations)
-        if transformation_path.exists():
-            prior = pd.read_csv(transformation_path, dtype=str)
-            active_sources = {
-                source.source_id for source in config.sources
-            } | {"multiple"}
-            monthly_finance_rows = prior["transformation_id"].astype(str).str.startswith(
-                ("version_b_", "version_c_"), na=False
-            )
-            prior = prior.loc[
-                prior["source_id"].isin(active_sources) | monthly_finance_rows
-            ]
-            replaced_sources = {
-                source_id for source_id in current["source_id"]
-                if source_id not in ZILLOW_APPEND_SOURCES
-                or zillow_history_policy(config, source_id) != "append_only"
-            }
-            preserve_hud_quarantine = prior[
-                prior["source_id"].eq(HUD_USPS_SOURCE_ID)
-                & prior["transformation_id"].eq(
-                    HUD_USPS_QUARANTINE_TRANSFORMATION_ID
-                )
-            ]
-            prior = prior.loc[~prior["source_id"].isin(replaced_sources)]
-            prior = pd.concat(
-                [prior, preserve_hud_quarantine],
-                ignore_index=True,
-                sort=False,
-            )
-            current = pd.concat([prior, current], ignore_index=True, sort=False)
-        append_mask = current["source_id"].map(
-            lambda source_id: source_id in ZILLOW_APPEND_SOURCES
-            and zillow_history_policy(config, source_id) == "append_only"
-        )
-        event_columns = [
-            "transformation_id", "source_id", "source_vintage",
-            "checksum_sha256", "source_filename", "retrieved_at",
-        ]
-        for column in event_columns:
-            if column not in current:
-                current[column] = None
-        current = pd.concat([
-            current.loc[~append_mask].drop_duplicates(
-                ["transformation_id", "source_id", "source_vintage"], keep="last"
-            ),
-            current.loc[append_mask].drop_duplicates(event_columns, keep="last"),
-        ], ignore_index=True, sort=False)
-        current.to_csv(transformation_path, index=False)
+        record_transformations(config.root, transformations, "cleaning",
+                               active_source_ids={source.source_id for source in config.sources} | {"multiple"})
     return cleaned, transformations

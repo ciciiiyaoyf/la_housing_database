@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from uuid import uuid4
 
 import duckdb
 import pandas as pd
@@ -455,6 +456,43 @@ def sync_source_metadata(config: ProjectConfig) -> dict[str, int]:
     return counts
 
 
+def _reset_schemas_preserving_transformation_audit(
+    connection: duckdb.DuckDBPyConnection, schema_sql: str,
+) -> None:
+    """Reset derived schemas without deleting accepted historical audit evidence.
+
+    Keep immutable events and every prior publication's accepted-event map.
+    Deliberately do not retain the current publication pointer or its mirrors:
+    a rebuilt database has not yet passed candidate QA. A later embed_audit
+    call validates against this retained history and publishes a new pointer.
+    The reset itself is transactional, including retained-table restoration.
+    """
+    preserved = {}
+    connection.execute("BEGIN TRANSACTION")
+    try:
+        for table in ("transformation_history", "transformation_publications"):
+            exists = connection.execute(
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema='metadata' AND table_name=?",
+                [table],
+            ).fetchone()[0]
+            if exists:
+                temporary = "retained_audit_" + uuid4().hex
+                connection.execute(f'CREATE TEMP TABLE "{temporary}" AS SELECT * FROM metadata."{table}"')
+                preserved[table] = temporary
+        for schema in ("metadata", "raw", "clean", "analytics", "quality"):
+            connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        connection.execute(schema_sql)
+        if preserved:
+            connection.execute("CREATE SCHEMA IF NOT EXISTS metadata")
+        for table, temporary in preserved.items():
+            connection.execute(f'CREATE TABLE metadata."{table}" AS SELECT * FROM "{temporary}"')
+            connection.execute(f'DROP TABLE "{temporary}"')
+        connection.execute("COMMIT")
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+
+
 def build_database(
     config: ProjectConfig, database_path_override: Path | None = None
 ) -> dict[str, int]:
@@ -470,9 +508,9 @@ def build_database(
     connection = duckdb.connect(str(database_path))
     if (config.root / "config" / "nine_constructions.yaml").is_file():
         build_nine_constructions(config)
-    for schema in ("metadata", "raw", "clean", "analytics", "quality"):
-        connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-    connection.execute((config.root / "sql" / "create_schema.sql").read_text())
+    _reset_schemas_preserving_transformation_audit(
+        connection, (config.root / "sql" / "create_schema.sql").read_text(),
+    )
     global_dictionary_path = config.root / "metadata" / "data_dictionary.csv"
     variable_dictionary_frame = (
         pd.read_csv(global_dictionary_path)

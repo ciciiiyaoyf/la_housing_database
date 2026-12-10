@@ -4,3 +4,6 @@
 *.xlsx binary
 output/forecasting/current/*.csv -text whitespace=cr-at-eol,-blank-at-eof
 output/forecasting/current/*.json -text whitespace=cr-at-eol,-blank-at-eof
+metadata/transformation_log.csv -text whitespace=cr-at-eol,-blank-at-eof
+metadata/transformation_history.csv -text whitespace=cr-at-eol,-blank-at-eof
+metadata/transformation_publication.json -text whitespace=cr-at-eol,-blank-at-eof

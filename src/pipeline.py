@@ -151,22 +151,22 @@ def main(argv: list[str] | None = None) -> int:
     status = "succeeded"
     error = ""
     try:
-        if refresh_latest and arguments.source in {None, "redfin", "redfin_county_monthly"}:
+        if refresh_latest:
             from src.refresh_all import refresh_all_sources
 
-            if arguments.local_file:
+            if arguments.local_file and arguments.source in {None, "redfin", "redfin_county_monthly"}:
                 if arguments.source is None:
                     raise ValueError("--local-file requires selecting its source explicitly.")
                 raise ValueError("Redfin county refresh requires the official complete-history download; --local-file is not supported.")
-            if arguments.start_date or arguments.end_date:
+            if (arguments.start_date or arguments.end_date) and arguments.source in {None, "redfin", "redfin_county_monthly"}:
                 if arguments.source is None:
                     raise ValueError("All-source refresh preserves accepted history; apply date filters in queries after refresh.")
                 raise ValueError("Redfin county refresh replaces the complete successor history; apply date filters in queries after refresh.")
-            summary = (
-                refresh_all_sources(config)
-                if arguments.source is None
-                else refresh_all_sources(config, source_filter=arguments.source)
-            )
+            options = {key: value for key, value in {
+                "source_filter": arguments.source, "start_date": arguments.start_date,
+                "end_date": arguments.end_date, "local_file": arguments.local_file,
+            }.items() if value is not None}
+            summary = refresh_all_sources(config, **options)
             if summary.action_ids:
                 status = "completed_with_action_required"
         else:

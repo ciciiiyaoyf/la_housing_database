@@ -1,5 +1,10 @@
 # Configuration
 
+`pipeline.yaml` declares the version-1 `transformation_audit` contract: preserve
+recorded events, use stage-owned current pointers, and embed the accepted audit
+with the validated database. Refresh rejects unsupported contract values.
+This affects audit publication, not source history or observation formulas.
+
 `source_release_calendar.json` records official publication schedules verified
 as of December 10, 2026. It separates reference periods, exact scheduled dates,
 approximate windows, unannounced dates, evidence URLs, and model eligibility.

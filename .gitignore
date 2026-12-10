@@ -45,9 +45,13 @@ output/**
 !output/forecasting/current/*.json
 !output/pdf/
 !output/pdf/BVAR_Interpolation_2026_12_10.pdf
+# Reviewed audit-repair verification only; other QA runs remain local.
+!output/qa/
+!output/qa/transformation_audit_validation_2026_12_10.json
 metadata/pipeline_run_log.csv
 metadata/raw_file_manifest.csv
 metadata/version_a_raw_file_manifest.csv
 metadata/manual_downloads.csv
 metadata/version_a_pipeline_run_log.csv
 metadata/system_refresh_run_log.csv
+metadata/.transformation-events.lock

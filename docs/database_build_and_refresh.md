@@ -1,5 +1,11 @@
 # Database build and refresh
 
+All `--stage refresh` selections publish a validated candidate database with
+its matching transformation history and current audit records embedded. Cleaning
+cannot remove downstream method history. CSV audit mirrors are recoverable from
+the accepted database; read the [audit and repair guide](transformation_audit.md)
+for the history tables, migration command, and interrupted-write recovery.
+
 This guide is for everyone working with the complete project and local database.
 For first-time installation, complete the [README setup](../README.md#2-set-up-the-project).
 For analysis, start with the [DuckDB SQL guide](duckdb_sql_guide.md).

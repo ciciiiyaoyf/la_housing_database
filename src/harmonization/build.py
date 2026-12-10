@@ -11,6 +11,7 @@ import pandas as pd
 
 from src.cleaning.common import OBSERVATION_COLUMNS, empty_observations
 from src.common.config import ProjectConfig
+from src.common.transformation_log import record_transformations
 from src.features.derived import (
     APARTMENT_COMPLETION_LAG_WEIGHTS,
     APARTMENT_COMPLETION_PROXY_COLUMNS,
@@ -2758,22 +2759,6 @@ def build_analytical_outputs(
     pd.DataFrame(config.variables).to_csv(
         config.root / "metadata" / "data_dictionary.csv", index=False
     )
-    transformation_path = config.root / "metadata" / "transformation_log.csv"
-    prior = (
-        pd.read_csv(transformation_path, dtype=str)
-        if transformation_path.exists()
-        else pd.DataFrame()
-    )
-    if not prior.empty:
-        active_sources = {
-            source.source_id for source in config.sources
-        } | {"multiple"}
-        monthly_finance_rows = prior["transformation_id"].astype(str).str.startswith(
-            ("version_b_", "version_c_"), na=False
-        )
-        prior = prior.loc[
-            prior["source_id"].isin(active_sources) | monthly_finance_rows
-        ]
     executed_at = pd.Timestamp.now(tz="UTC").isoformat()
     acs_renter_county_inputs = fact.loc[
         fact["variable_id"].eq("acs_renter_occupied_units")
@@ -3810,11 +3795,7 @@ def build_analytical_outputs(
                 "executed_at": executed_at,
             }]),
         ], ignore_index=True)
-    transformations = pd.concat([prior, panel_transformations], ignore_index=True)
-    transformations = transformations.drop_duplicates(
-        ["transformation_id", "source_id", "source_vintage"], keep="last"
-    )
-    transformations.to_csv(transformation_path, index=False)
+    record_transformations(config.root, panel_transformations, "harmonization")
     register_monthly_finance_contracts(root=config.root)
     if (config.root / "config" / "nine_constructions.yaml").is_file():
         build_nine_constructions(config)

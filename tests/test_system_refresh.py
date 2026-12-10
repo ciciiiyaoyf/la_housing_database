@@ -8,6 +8,8 @@ import duckdb
 
 from src.common.config import ProjectConfig
 from src.system_refresh import _check_database_access, _existing_c_cutoff, _source_actions, main
+from src.common.transformation_log import record_transformations, transformation_run
+from src.common.audit_publication import embed_audit, restore_audit_mirrors, verify_audit_mirrors
 
 
 def _config(root: Path) -> ProjectConfig:
@@ -15,6 +17,11 @@ def _config(root: Path) -> ProjectConfig:
     with duckdb.connect(str(root / "database/housing.duckdb")):
         pass
     (root / "config").mkdir(exist_ok=True)
+    (root / "config/version_b_monthly_hist.yaml").write_text(
+        "output_path: data/final/housing_finance_monthly_hist.parquet\n"
+        "lineage_output_path: data/final/housing_finance_monthly_hist_lineage.parquet\n",
+        encoding="utf-8",
+    )
     (root / "config/version_c_monthly_rt.yaml").write_text(
         "output_root: data/final/housing_finance_monthly_rt\n"
         "lineage_output_root: data/final/housing_finance_monthly_rt_lineage\n",
@@ -53,7 +60,7 @@ def test_system_refresh_runs_general_then_b_c_and_integrated_publication(
         lambda config: calls.append("database"),
     )
     monkeypatch.setattr(
-        "src.system_refresh.run_qa", lambda config: calls.append("qa")
+        "src.system_refresh.run_qa", lambda config: calls.append("qa") or pd.DataFrame({"severity": ["error"], "failure_count": [0]})
     )
     monkeypatch.setattr(
         "src.system_refresh.build_catalog_outputs",
@@ -111,6 +118,45 @@ def test_system_refresh_stops_before_finance_when_general_refresh_fails(
     assert log.loc[0, "version_c_action"] == "not_started"
 
 
+@pytest.mark.parametrize("qa_errors", [0, 1])
+def test_integrated_finance_audit_and_database_commit_together(successful_refresh, monkeypatch, qa_errors):
+    config = successful_refresh
+    live = config.root / "database/housing.duckdb"
+    with duckdb.connect(str(live)) as con:
+        con.execute("CREATE TABLE fixture_marker AS SELECT 1 AS value")
+    event = dict(transformation_id="fixture_clean", source_id="fixture",
+                 output_file="fixture.parquet", executed_at="2026-12-09T12:00:00Z")
+    record_transformations(config.root, [event], "cleaning")
+    current = config.root / "metadata/transformation_log.csv"
+    accepted_log = current.read_bytes()
+
+    def finance(version, args):
+        record_transformations(config.root, [event | {"transformation_id": "fixture_"+version,
+            "executed_at": "2026-12-10T12:00:00Z"}], "finance_"+version)
+        assert current.read_bytes() == accepted_log
+        return 0
+
+    def build(candidate_config):
+        path = candidate_config.root / candidate_config.pipeline["database_path"]
+        assert path != live
+        with duckdb.connect(str(path)) as con:
+            con.execute("UPDATE fixture_marker SET value=2")
+
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", finance)
+    monkeypatch.setattr("src.system_refresh.build_database", build)
+    monkeypatch.setattr("src.system_refresh.run_qa", lambda actual: pd.DataFrame(
+        {"severity": ["error"], "failure_count": [qa_errors]}))
+    assert main([]) == (1 if qa_errors else 0)
+    with duckdb.connect(str(live), read_only=True) as con:
+        assert con.execute("SELECT value FROM fixture_marker").fetchone()[0] == (1 if qa_errors else 2)
+        if not qa_errors:
+            assert con.execute("SELECT count(*) FROM metadata.transformation_history").fetchone()[0] == 3
+    if qa_errors:
+        assert current.read_bytes() == accepted_log
+    else:
+        assert verify_audit_mirrors(config.root, live)["matches_accepted_database"]
+
+
 def test_system_refresh_rejects_timestamp_cutoff() -> None:
     with pytest.raises(SystemExit):
         main(["--information-cutoff", "2026-08-24T12:00:00Z"])
@@ -124,6 +170,7 @@ def successful_refresh(tmp_path, monkeypatch):
     monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 0)
     for name in ("build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
         monkeypatch.setattr(f"src.system_refresh.{name}", lambda config: None)
+    monkeypatch.setattr("src.system_refresh.run_qa", lambda config: pd.DataFrame({"severity": ["error"], "failure_count": [0]}))
     monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: 0)
     return config
 
@@ -258,7 +305,7 @@ def test_append_only_zillow_automatically_retains_incompatible_finance_inputs(
     assert calls[0] == "general"
     if action_count:
         assert "build_database" not in calls
-    assert calls[-4:] == ["build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"]
+    assert calls == ["general"]
     log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
     assert bool(log.loc[0, "general_completed"]) and bool(log.loc[0, "integrated_completed"])
     assert not bool(log.loc[0, "version_b_rebuilt"]) and not bool(log.loc[0, "version_c_rebuilt"])
@@ -302,3 +349,31 @@ def test_general_retained_sources_and_finance_hold_are_both_reported(successful_
     assert "Finance C" in log.loc[0, "action_required_detail"]
     assert log.loc[0, "general_exit_code"] == 2
     assert log.loc[0, "version_c_action"] == "retained_pending_input_policy"
+
+
+@pytest.mark.parametrize("intervening_state", ["pending_finance", "stale_audit_mirror"])
+def test_locked_finance_recheck_blocks_state_changed_after_general_refresh(successful_refresh, monkeypatch, intervening_state):
+    config = successful_refresh
+    live = config.root / "database/housing.duckdb"
+    def general(argv):
+        if intervening_state == "pending_finance":
+            receipt = config.root / "output/refresh/integrated_refresh_competing/finance_checkpoint.json"
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text('{"status":"pending_candidate_publication"}', encoding="utf-8")
+        else:
+            with transformation_run(config.root, "competing", config.root/"competing_audit") as paths:
+                record_transformations(config.root, [dict(transformation_id="competing_method", source_id="fixture",
+                    output_file="fixture.parquet", executed_at="2026-12-10T00:00:00Z")], "cleaning")
+                embed_audit(live, paths, run_id="competing", validation={"qa_error_checks": 0})
+            restore_audit_mirrors(config.root, live)
+            (config.root/"metadata/transformation_log.csv").unlink()
+        return 0
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", general)
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Finance must not consume an intervening unaccepted state"))
+    assert main(["--information-cutoff", "2026-08-24"]) == 1
+    log = pd.read_csv(config.root/"metadata/system_refresh_run_log.csv")
+    assert bool(log.loc[0, "general_completed"])
+    assert not bool(log.loc[0, "integrated_completed"])
+    expected = "Pending finance checkpoint" if intervening_state == "pending_finance" else "--recover-mirrors"
+    assert expected in log.loc[0, "error"]
+    assert not any((config.root/"output/refresh").glob("integrated_refresh_*/audit/transformation_log.csv"))

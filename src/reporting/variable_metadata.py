@@ -8,7 +8,8 @@ import duckdb
 import pandas as pd
 
 from src.common.config import ProjectConfig
-from src.common.io import append_csv, sha256_file
+from src.common.io import sha256_file
+from src.common.transformation_log import record_transformations
 from src.common.variable_metadata import enrich_variable_metadata, validate_variable_metadata
 from src.database.variable_metadata import register_variable_metadata_views
 from src.housing_finance_monthly.metadata import _merge_dictionary
@@ -61,7 +62,7 @@ def refresh_variable_metadata(config: ProjectConfig) -> dict[str, int]:
             temporary_inventory.replace(inventory_path)
             refreshed_outputs.append(f"metadata/{name}")
     registry_path = root / "config" / "variable_metadata.csv"
-    append_csv(root / "metadata" / "transformation_log.csv", [{
+    record_transformations(root, [{
         "transformation_id": "variable_units_temporal_metadata_v1",
         "source_id": "multiple",
         "input_file": "config/variable_metadata.csv|config/variables.yaml|config/version_a_variables.yaml|config/version_b_variables.yaml|config/version_c_variables.yaml",
@@ -74,5 +75,5 @@ def refresh_variable_metadata(config: ProjectConfig) -> dict[str, int]:
         "executed_at": datetime.now(timezone.utc).isoformat(),
         "source_filename": registry_path.name,
         "checksum_sha256": sha256_file(registry_path),
-    }])
+    }], "variable_metadata")
     return {"variable_dictionary_rows": len(dictionary)}

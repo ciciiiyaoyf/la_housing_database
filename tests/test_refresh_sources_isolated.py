@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import subprocess
+import sys
+from dataclasses import replace
 
+import duckdb
 import pandas as pd
 import pytest
 
 from src.common.config import ProjectConfig, SourceConfig
+from src.common.transformation_log import record_transformations, transformation_run, transformation_paths
+from src.common.source_checkpoint import assert_no_pending_source_checkpoints, recover_source_run
 from src.ingestion.refresh import REFRESH_STATUS_COLUMNS, SourceRefreshBlocked, _clean_path
 from src.refresh_sources import (
     AcceptedSourceUnavailable, SourceCheckpointError, _Checkpoint,
@@ -89,6 +96,27 @@ def test_all_sources_use_existing_strict_cleaner_and_preserve_each_report(tmp_pa
     assert report.refresh_run_id.nunique() == 1
     assert report.refresh_run_id.iloc[0] == result.run_id
     assert report.clean_refresh_status.eq("verified_no_endpoint_regression").all()
+
+
+def test_failed_source_restores_staged_current_but_keeps_attempt_event_history(tmp_path):
+    config = _config(tmp_path, _source("permits"))
+    event = dict(transformation_id="clean_permits", source_id="permits",
+                 output_file="data/clean/permits.parquet", executed_at="2026-12-09T12:00:00Z")
+    record_transformations(tmp_path, [event], "cleaning")
+    accepted = (tmp_path / "metadata/transformation_log.csv").read_bytes()
+    with transformation_run(tmp_path, "attempt_fixture", tmp_path / "output/refresh/fixture/audit"):
+        paths = transformation_paths(tmp_path)
+        before = paths["current"].read_bytes()
+        with pytest.raises(ValueError, match="verification failed"):
+            with _Checkpoint(tmp_path, "permits"):
+                record_transformations(tmp_path, [event | {"executed_at": "2026-12-10T12:00:00Z"}], "cleaning")
+                raise ValueError("verification failed")
+        assert paths["current"].read_bytes() == before
+        history = pd.read_csv(paths["history"], dtype=str)
+        assert len(history) == 2
+        assert "attempt_fixture" in set(history.run_id)
+        assert set(history.event_status) == {"recorded"}
+    assert (tmp_path / "metadata/transformation_log.csv").read_bytes() == accepted
 
 
 def test_failed_clean_restores_source_artifacts_logs_and_baseline_but_keeps_raw(tmp_path, monkeypatch):
@@ -303,8 +331,8 @@ def test_restore_failure_is_fatal_and_preserves_recovery_checkpoint(tmp_path, mo
     def fail_restore(*args, **kwargs):
         raise OSError("restore destination unavailable")
 
-    monkeypatch.setattr("src.refresh_sources.shutil.copy2", fail_restore)
-    with pytest.raises(SourceCheckpointError, match="restoration failed"):
+    monkeypatch.setattr("src.common.source_checkpoint.shutil.copy2", fail_restore)
+    with pytest.raises(SourceCheckpointError, match="restoration incomplete"):
         with checkpoint:
             _write_product(_clean_path(tmp_path, "normal"), 20.0)
             raise ValueError("cleaning failed")
@@ -319,26 +347,165 @@ def test_local_file_requires_one_supported_source_before_acquisition(tmp_path, m
         refresh_sources_independently(config, local_file="official.csv")
 
 
-def test_checkpoint_cleanup_failure_after_success_is_fatal_not_reported_as_retained(tmp_path, monkeypatch):
+def test_successful_source_keeps_backups_pending_until_combined_publication(tmp_path, monkeypatch):
     config = _config(tmp_path, _source("normal"))
     _write_product(_clean_path(tmp_path, "normal"), 10.0)
     calls = []
     _successful_apis(monkeypatch, calls)
-    original_rmtree = __import__("shutil").rmtree
-
-    def fail_checkpoint_cleanup(path, *args, **kwargs):
-        if Path(path).parent == tmp_path / "output/refresh/checkpoints":
-            raise OSError("checkpoint cleanup denied")
-        return original_rmtree(path, *args, **kwargs)
-
-    monkeypatch.setattr("src.refresh_sources.shutil.rmtree", fail_checkpoint_cleanup)
-    with pytest.raises(SourceCheckpointError, match="Could not remove checkpoint"):
-        refresh_sources_independently(config)
-    # Successful clean output remains staged; the fatal controller result stops
-    # publication and must not claim that the old clean output was restored.
+    result = refresh_sources_independently(config)
     assert pd.read_parquet(_clean_path(tmp_path, "normal")).value.iloc[0] == 20.0
-    report = pd.read_csv(tmp_path / "metadata/source_refresh_status.csv")
-    assert report.clean_refresh_status.iloc[0] == "checkpoint_or_restore_failed"
-    assert "checkpoint cleanup denied" in report.clean_refresh_detail.iloc[0]
-    assert "retained_previous" not in report.clean_refresh_status.iloc[0]
-    assert list((tmp_path / "output/refresh/checkpoints").glob("source_*"))
+    receipt = json.loads(next((tmp_path/"output/refresh/checkpoints").glob("source_*/receipt.json")).read_text())
+    assert receipt["status"] == "source_completed_pending_publication"
+    assert receipt["run_id"] == result.run_id
+    entry = next(row for row in receipt["entries"] if row["path"] == "data/clean/normal.parquet")
+    assert pd.read_parquet(tmp_path/entry["backup_path"]).value.iloc[0] == 10.0
+    with pytest.raises(SourceCheckpointError, match="Pending source checkpoints"):
+        assert_no_pending_source_checkpoints(tmp_path, tmp_path/"database/housing.duckdb")
+
+
+def test_hard_killed_clean_cannot_be_retained_on_next_acquisition_failure(tmp_path, monkeypatch):
+    config = _config(tmp_path, _source("normal"))
+    path = _clean_path(tmp_path, "normal")
+    _write_product(path, 10.0)
+    run = "refresh_hard_exit"
+    script = ("import os\nfrom pathlib import Path\nimport pandas as pd\n"
+              "from src.refresh_sources import _Checkpoint\n"
+              f"root=Path({str(tmp_path)!r})\n"
+              f"with _Checkpoint(root,'normal',run_id={run!r}):\n"
+              f"    pd.DataFrame({{'observation_date':[pd.Timestamp('2026-08-31')],'value':[10.1]}}).to_parquet(Path({str(path)!r}),index=False)\n"
+              "    os._exit(42)\n")
+    completed = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1])
+    assert completed.returncode == 42
+    assert pd.read_parquet(path).value.iloc[0] == 10.1
+    calls = []
+    def unavailable(*args, **kwargs):
+        calls.append("acquisition")
+        raise SourceRefreshBlocked("Provider unavailable")
+    monkeypatch.setattr("src.refresh_sources.refresh_latest_sources", unavailable)
+    with pytest.raises(SourceCheckpointError, match="Pending source checkpoints"):
+        refresh_sources_independently(config)
+    assert calls == []  # the same-shape replacement cannot become a retained baseline
+    plan = recover_source_run(tmp_path, tmp_path/"database/housing.duckdb", run)
+    assert not plan["applied"] and pd.read_parquet(path).value.iloc[0] == 10.1
+    recovered = recover_source_run(tmp_path, tmp_path/"database/housing.duckdb", run, apply=True)
+    assert recovered["applied"] and pd.read_parquet(path).value.iloc[0] == 10.0
+    quarantined = list((tmp_path/"output/refresh/checkpoints").glob("source_*/rejected/*.parquet"))
+    assert len(quarantined) == 1
+    assert pd.read_parquet(quarantined[0]).value.iloc[0] == 10.1
+    assert_no_pending_source_checkpoints(tmp_path, tmp_path/"database/housing.duckdb")
+
+
+def test_combined_failure_recovery_reverses_sources_and_preserves_attempt_history(tmp_path):
+    _config(tmp_path, _source("first"), _source("second"))
+    baseline = tmp_path/"metadata/source_clean_coverage_baseline.csv"
+    baseline.write_text("original baseline\n")
+    raw = tmp_path/"data/raw/fixture/provider.csv"
+    raw.parent.mkdir(parents=True)
+    raw.write_text("immutable fixture archive")
+    for sid in ["first", "second"]:
+        _write_product(_clean_path(tmp_path, sid), 10.0)
+    run = "refresh_combined_failed"
+    event = dict(transformation_id="clean", source_id="first", output_file="data/clean/first.parquet", executed_at="2026-12-09T00:00:00Z")
+    record_transformations(tmp_path, [event], "cleaning")
+    with transformation_run(tmp_path, run, tmp_path/"output/refresh"/run/"audit"):
+        before = transformation_paths(tmp_path)["current"].read_bytes()
+        for sid in ["first", "second"]:
+            with _Checkpoint(tmp_path, sid, run_id=run):
+                _write_product(_clean_path(tmp_path, sid), 20.0)
+                baseline.write_text(sid + " new baseline\n")
+                record_transformations(tmp_path, [event | {"source_id": sid, "executed_at": "2026-12-10T00:00:00Z"}], "cleaning")
+        history = transformation_paths(tmp_path)["history"].read_bytes()
+    plan = recover_source_run(tmp_path, tmp_path/"database/housing.duckdb", run)
+    assert plan["restoration_order"] == ["second", "first"]
+    recover_source_run(tmp_path, tmp_path/"database/housing.duckdb", run, apply=True)
+    assert baseline.read_text() == "original baseline\n"
+    for sid in ["first", "second"]:
+        assert pd.read_parquet(_clean_path(tmp_path, sid)).value.iloc[0] == 10.0
+    assert (tmp_path/"output/refresh"/run/"audit/transformation_log.csv").read_bytes() == before
+    assert (tmp_path/"output/refresh"/run/"audit/transformation_history.csv").read_bytes() == history
+    assert raw.read_text() == "immutable fixture archive"
+
+
+def test_committed_source_run_is_allowed_and_can_never_be_rolled_back(tmp_path):
+    _config(tmp_path, _source("normal"))
+    run = "refresh_committed"
+    with _Checkpoint(tmp_path, "normal", run_id=run):
+        _write_product(_clean_path(tmp_path, "normal"), 20.0)
+    database = tmp_path/"database/housing.duckdb"
+    database.parent.mkdir()
+    with duckdb.connect(str(database)) as connection:
+        connection.execute("CREATE SCHEMA metadata")
+        connection.execute("CREATE TABLE metadata.transformation_publications(publication_id VARCHAR,source_run_id VARCHAR)")
+        connection.execute("INSERT INTO metadata.transformation_publications VALUES ('other_audit_run',?)", [run])
+    assert assert_no_pending_source_checkpoints(tmp_path, database)["pending_source_runs_proven_committed"] == [run]
+    with pytest.raises(SourceCheckpointError, match="rollback is prohibited"):
+        recover_source_run(tmp_path, database, run, apply=True)
+    assert pd.read_parquet(_clean_path(tmp_path, "normal")).value.iloc[0] == 20.0
+
+
+def test_corrupt_backup_blocks_whole_run_before_any_restore(tmp_path):
+    _config(tmp_path, _source("normal"))
+    path = _clean_path(tmp_path, "normal")
+    _write_product(path, 10.0)
+    with _Checkpoint(tmp_path, "normal", run_id="bad_backup") as checkpoint:
+        _write_product(path, 20.0)
+    record = json.loads(checkpoint.receipt_path.read_text())
+    entry = next(row for row in record["entries"] if row["path"].endswith("normal.parquet"))
+    (tmp_path/entry["backup_path"]).write_bytes(b"tampered backup")
+    with pytest.raises(SourceCheckpointError, match="backup checksum"):
+        recover_source_run(tmp_path, tmp_path/"database/housing.duckdb", "bad_backup", apply=True)
+    assert pd.read_parquet(path).value.iloc[0] == 20.0
+
+
+@pytest.mark.parametrize("qa_fails", [False, True])
+def test_actual_all_source_publication_proves_or_blocks_checkpoint_reuse(tmp_path, monkeypatch, qa_fails):
+    from src import refresh_all
+
+    config = _config(tmp_path, _source("normal"))
+    config = replace(config, pipeline={**config.pipeline, "database_path": "database/housing.duckdb"})
+    live = tmp_path / "database/housing.duckdb"
+    live.parent.mkdir()
+    with duckdb.connect(str(live)) as connection:
+        connection.execute("CREATE TABLE marker AS SELECT 10.0 AS value")
+    clean = _clean_path(tmp_path, "normal")
+    _write_product(clean)
+    calls = []
+    _successful_apis(monkeypatch, calls)
+    for name in ("discover_sources", "build_analytical_outputs", "build_catalog_outputs",
+                 "refresh_variable_metadata", "export_outputs"):
+        monkeypatch.setattr(refresh_all, name, lambda *args, **kwargs: None)
+
+    def build(actual):
+        candidate = actual.root / actual.pipeline["database_path"]
+        assert candidate != live
+        with duckdb.connect(str(candidate)) as connection:
+            connection.execute("UPDATE marker SET value=?", [float(pd.read_parquet(clean).value.iloc[0])])
+
+    monkeypatch.setattr(refresh_all, "build_database", build)
+    monkeypatch.setattr(refresh_all, "run_qa", lambda actual: pd.DataFrame({
+        "severity": ["error"], "failure_count": [int(qa_fails)]}))
+    if qa_fails:
+        with pytest.raises(RuntimeError, match="Structural QA"):
+            refresh_all.refresh_all_sources(config)
+    else:
+        summary = refresh_all.refresh_all_sources(config)
+    receipt_path = next((tmp_path/"output/refresh/checkpoints").glob("source_*/receipt.json"))
+    receipt = json.loads(receipt_path.read_text())
+    run_id = receipt["run_id"]
+    assert receipt["status"] == "source_completed_pending_publication"
+    assert pd.read_parquet(clean).value.iloc[0] == 20.0
+    with duckdb.connect(str(live), read_only=True) as connection:
+        assert connection.execute("SELECT value FROM marker").fetchone()[0] == (10.0 if qa_fails else 20.0)
+    if qa_fails:
+        calls.clear()
+        with pytest.raises(SourceCheckpointError, match="Pending source checkpoints"):
+            refresh_all.refresh_all_sources(config)
+        assert calls == []
+        recover_source_run(tmp_path, live, run_id, apply=True)
+        assert pd.read_parquet(clean).value.iloc[0] == 10.0
+        assert_no_pending_source_checkpoints(tmp_path, live)
+    else:
+        assert summary.run_id == run_id
+        assert assert_no_pending_source_checkpoints(tmp_path, live)["pending_source_runs_proven_committed"] == [run_id]
+        with pytest.raises(SourceCheckpointError, match="rollback is prohibited"):
+            recover_source_run(tmp_path, live, run_id, apply=True)

@@ -1,5 +1,18 @@
 # Verification tests
 
+Transformation-audit tests cover stage ownership, immutable events, original
+timestamps, exact replay, historical import, deterministic current pointers,
+failed-source attempt history, atomic candidate acceptance, audit/data agreement,
+interrupted mirror recovery, publication locks, and legacy migration without
+changing canonical observations. Integrated finance tests verify that QA failure
+preserves the previously accepted database and audit, restores accepted generated
+finance inputs, and blocks refresh after an abrupt process exit leaves a pending
+checkpoint. The guards run while holding the publication lock. On Windows use a short
+temporary path, for example `--basetemp output/pt_audit`, to avoid OS path limits.
+Source checkpoint tests cover interrupted same-shape replacements, rejected
+combined builds, accepted-publication proof, and reverse-order whole-run recovery
+of shared working files without changing raw archives.
+
 `test_model_scorecard.py` protects score reconciliation, matched comparisons,
 eligibility and frozen selections. `test_model_freshness.py` protects completed
 month endpoints, missing-input handling, benchmark sample constraints and

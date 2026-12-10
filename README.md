@@ -7,6 +7,11 @@ results. The database and source archives must be provisioned separately.
 
 ## Current forecasting framework
 
+Refresh audit history is now preserved separately from current transformation
+records. Validated data and their authoritative audit are published together in
+DuckDB; interrupted CSV mirrors can be recovered. See the
+[transformation-history and repair guide](docs/transformation_audit.md).
+
 The current reviewed delivery is dated **December 10, 2026**. Start with the
 [model choices, RMSE/MAE, and data-freshness guide](docs/model_selection_accuracy_and_freshness.md),
 [model results](docs/forecasting_results.md) and the

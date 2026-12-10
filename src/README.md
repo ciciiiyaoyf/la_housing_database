@@ -1,5 +1,17 @@
 # Python source
 
+`common/transformation_log.py` records immutable events and stage-owned current
+pointers, routes pending runs to audit staging, and recovers legacy evidence.
+`common/audit_publication.py` validates and embeds the audit in candidate DuckDB,
+preserves publication history, and verifies/recovers CSV mirrors. All refresh CLI
+selections use `refresh_all.py`; `system_refresh.py` publishes a second candidate
+only when finance products are rebuilt. Source checkpoints restore current
+pointers after failure while retaining recorded attempt history.
+`common/source_checkpoint.py` and `common/finance_checkpoint.py` retain durable
+working-file backups and block uncommitted interrupted builds from being reused.
+Source recovery restores a whole run in reverse order; accepted database
+publication history is the proof that a pending run committed.
+
 `forecasting/model_scorecard.py` reconciles saved predictions and metrics into
 selected-model, candidate, paired post-gap, and financing RMSE/MAE tables.
 `forecasting/model_freshness.py` audits actual inputs in a read-only DuckDB

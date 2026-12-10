@@ -14,7 +14,8 @@ import pandas as pd
 import yaml
 
 from src.common.config import ProjectConfig
-from src.common.io import append_csv, sha256_file
+from src.common.io import sha256_file
+from src.common.transformation_log import record_transformations
 
 
 CONTEXT_COLUMNS = (
@@ -198,7 +199,7 @@ def build_nine_constructions(config: ProjectConfig, *, write_outputs: bool = Tru
     finally:
         for temporary in (parquet_temp, dictionary_temp):
             temporary.unlink(missing_ok=True)
-    append_csv(root / "metadata" / "transformation_log.csv", [{
+    record_transformations(root, [{
         "transformation_id": contract["methodology_id"],
         "source_id": "multiple",
         "input_file": "|".join(source["source_file"] for source in contract["sources"]),
@@ -211,5 +212,5 @@ def build_nine_constructions(config: ProjectConfig, *, write_outputs: bool = Tru
         "source_filename": "|".join(Path(source["source_file"]).name for source in contract["sources"]),
         "checksum_sha256": "|".join(frame["source_file_checksum_sha256"].iloc[0] for frame in frames),
         "executed_at": datetime.now(timezone.utc).isoformat(),
-    }])
+    }], "nine_constructions")
     return output

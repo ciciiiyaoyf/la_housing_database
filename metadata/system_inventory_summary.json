@@ -11,7 +11,7 @@
   "final_parquet_files": 27,
   "estimate_or_constructed_variable_rows": 277,
   "gap_inventory_rows": 10,
-  "latest_refresh_report_rows": 1,
+  "latest_refresh_report_rows": 64,
   "generated_from": {
     "database": "database/housing.duckdb",
     "catalog": "metadata/data_catalog.csv",

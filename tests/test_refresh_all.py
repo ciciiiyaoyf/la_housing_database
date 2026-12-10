@@ -8,6 +8,8 @@ import pandas as pd
 import pytest
 
 from src.common.config import load_config
+from src.common.transformation_log import record_transformations
+from src.common.audit_publication import AuditMirrorPublicationError, restore_audit_mirrors
 from src import pipeline, refresh_all
 
 
@@ -230,14 +232,113 @@ def test_county_refresh_cli_rejects_partial_history(candidate_refresh, monkeypat
     assert "complete successor history" in log.iloc[-1]["error"]
 
 
-def test_zip_only_refresh_retains_existing_stage_workflow(candidate_refresh, monkeypatch):
-    config, _, _, _ = candidate_refresh
+def test_zip_only_refresh_uses_the_same_validated_candidate_workflow(candidate_refresh, monkeypatch):
+    config, _, summary, _ = candidate_refresh
+    summary.action_ids = []
     monkeypatch.setattr(pipeline, "load_config", lambda: config)
-    monkeypatch.setattr(refresh_all, "refresh_all_sources", lambda *args, **kwargs: pytest.fail("ZIP-only route unchanged"))
     calls = []
+    monkeypatch.setattr(refresh_all, "refresh_all_sources", lambda actual, **kwargs: calls.append((actual, kwargs)) or summary)
     monkeypatch.setattr(
         pipeline, "_run_stage",
-        lambda stage, arguments, **kwargs: calls.append((stage, arguments.source, kwargs)),
+        lambda *args, **kwargs: pytest.fail("No unvalidated live-stage refresh"),
     )
     assert pipeline.main(["--stage", "refresh", "--source", "redfin_zip_monthly"]) == 0
-    assert calls == [(stage, "redfin_zip_monthly", {"refresh_latest": True}) for stage in pipeline.PIPELINE_STAGES]
+    assert calls == [(config, {"source_filter": "redfin_zip_monthly"})]
+
+
+def test_source_and_build_audit_remain_staged_until_database_publication(candidate_refresh, monkeypatch):
+    config, live, summary, _ = candidate_refresh
+    old = dict(transformation_id="proxy", source_id="permits", output_file="panel.parquet",
+               executed_at="2026-01-01T00:00:00+00:00", description="accepted previous build")
+    record_transformations(config.root, [old], stage="harmonization")
+    paths = [config.root/"metadata"/name for name in ["transformation_log.csv", "transformation_history.csv"]]
+    before = [path.read_bytes() for path in paths]
+    def source(actual):
+        record_transformations(actual.root, [old | {"transformation_id": "clean", "executed_at": "2026-02-01T00:00:00+00:00"}], stage="cleaning")
+        assert [path.read_bytes() for path in paths] == before
+        return summary
+    monkeypatch.setattr(refresh_all, "refresh_sources_independently", source)
+    def fail_qa(actual):
+        assert [path.read_bytes() for path in paths] == before
+        raise RuntimeError("candidate failed QA")
+    monkeypatch.setattr(refresh_all, "run_qa", fail_qa)
+    with pytest.raises(RuntimeError, match="candidate failed"):
+        refresh_all.refresh_all_sources(config)
+    assert [path.read_bytes() for path in paths] == before
+    with duckdb.connect(str(live), read_only=True) as con:
+        assert con.execute("SELECT value FROM marker").fetchone()[0] == 1
+
+
+def test_postcommit_mirror_failure_does_not_claim_database_rollback(candidate_refresh, monkeypatch):
+    config, live, summary, _ = candidate_refresh
+    def fail(*args):
+        raise AuditMirrorPublicationError("simulated mirror recovery required")
+    monkeypatch.setattr(refresh_all, "restore_audit_mirrors", fail)
+    with pytest.raises(AuditMirrorPublicationError, match="recovery required"):
+        refresh_all.refresh_all_sources(config)
+    result = json.loads((config.root/"output/refresh/refresh_test/publication.json").read_text())
+    assert result["published"] is True
+    assert result["status"] == "published_audit_mirror_recovery_required"
+    with duckdb.connect(str(live), read_only=True) as con:
+        assert con.execute("SELECT value FROM marker").fetchone()[0] == 2
+        assert con.execute("SELECT count(*) FROM metadata.transformation_publication").fetchone()[0] == 1
+    restore_audit_mirrors(config.root, live)
+
+
+def test_selected_source_acquisition_options_reach_one_candidate_workflow(candidate_refresh, monkeypatch):
+    config, _, summary, _ = candidate_refresh
+    summary.action_ids = []
+    seen = []
+    monkeypatch.setattr(refresh_all, "refresh_sources_independently", lambda actual, **kwargs: seen.append(kwargs) or summary)
+    monkeypatch.setattr(refresh_all, "build_analytical_outputs", lambda *args: seen.append(args[1:]))
+    refresh_all.refresh_all_sources(config, source_filter="census_bps_county", start_date="2000-01-01", local_file="official.txt")
+    assert seen == [{"source_filter": "census_bps_county", "start_date": "2000-01-01", "local_file": "official.txt"}, ()]
+
+
+@pytest.mark.parametrize("change", ["missing", "stale"])
+def test_unrecovered_accepted_mirrors_stop_before_source_acquisition(candidate_refresh, monkeypatch, change):
+    config, live, _, calls = candidate_refresh
+    refresh_all.refresh_all_sources(config)
+    path = config.root/"metadata/transformation_history.csv"
+    if change == "missing":
+        path.unlink()
+    else:
+        path.write_bytes(path.read_bytes() + b"unaccepted newer local entry\n")
+    calls.clear()
+    monkeypatch.setattr(refresh_all, "discover_sources", lambda *args, **kwargs: pytest.fail("No source discovery before recovery"))
+    monkeypatch.setattr(refresh_all, "refresh_sources_independently", lambda *args, **kwargs: pytest.fail("No source acquisition before recovery"))
+    with pytest.raises(RuntimeError, match="--recover-mirrors"):
+        refresh_all.refresh_all_sources(config)
+    assert calls == []
+    with duckdb.connect(str(live), read_only=True) as con:
+        assert con.execute("SELECT value FROM marker").fetchone()[0] == 2
+
+
+def test_unsupported_audit_configuration_stops_before_acquisition(candidate_refresh, monkeypatch):
+    config, _, _, calls = candidate_refresh
+    config = replace(config, pipeline={**config.pipeline, "transformation_audit": {"history_policy": "replace_history"}})
+    monkeypatch.setattr(refresh_all, "discover_sources", lambda *args, **kwargs: pytest.fail("No acquisition with unknown audit policy"))
+    with pytest.raises(ValueError, match="Unsupported transformation_audit policy"):
+        refresh_all.refresh_all_sources(config)
+    assert calls == []
+
+
+def test_unvalidated_existing_build_requires_new_qa_before_republication(candidate_refresh, monkeypatch):
+    config, live, _, calls = candidate_refresh
+    refresh_all.refresh_all_sources(config)
+    with duckdb.connect(str(live)) as con:
+        con.execute("DROP TABLE metadata.transformation_publication")
+    checked = []
+    def new_qa(actual):
+        checked.append(actual.pipeline["database_path"])
+        assert str(live) != str(actual.pipeline["database_path"])
+        return pd.DataFrame({"severity": ["error"], "failure_count": [0]})
+    monkeypatch.setattr(refresh_all, "run_qa", new_qa)
+    refresh_all.refresh_all_sources(config)
+    assert len(checked) == 1
+    result = json.loads((config.root/"output/refresh/refresh_test/publication.json").read_text())
+    assert result["audit_preflight"]["status"] == "unvalidated_existing_build"
+    assert result["audit_preflight"]["legacy_bootstrap"] is False
+    assert result["published"] is True and result["qa_error_checks"] == 0
+    with duckdb.connect(str(live), read_only=True) as con:
+        assert con.execute("SELECT count(*) FROM metadata.transformation_publications").fetchone()[0] == 2

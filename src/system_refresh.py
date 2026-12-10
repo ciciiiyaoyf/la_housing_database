@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
+import json
+import os
+import shutil
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -13,6 +17,10 @@ import yaml
 
 from src.cleaning.zillow_history import validate_zillow_refresh_dates, zillow_history_policy
 from src.common.config import ProjectConfig, load_config
+from src.common.audit_publication import AuditMirrorPublicationError, assert_accepted_audit_mirrors, embed_audit, publication_lock, restore_audit_mirrors
+from src.common.transformation_log import transformation_run
+from src.common.finance_checkpoint import assert_no_pending_finance_checkpoints, finance_generated_checkpoint
+from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.common.io import append_csv, ensure_directories
 from src.database import build_database
 from src.housing_finance_monthly.pipeline import (
@@ -23,6 +31,38 @@ from src.pipeline import main as general_pipeline_main
 from src.reporting import build_catalog_outputs, export_outputs
 from src.reporting.variable_metadata import refresh_variable_metadata
 from src.validation import run_qa
+
+
+def _publish_finance_candidate(config, run_dir, run_id, paths, *, on_commit=None):
+    """Accept integrated finance products and their audit in one DuckDB swap."""
+    live = config.root / config.pipeline["database_path"]
+    candidate = run_dir / "candidate.duckdb"
+    publication = {"run_id": run_id, "published": False, "status": "building"}
+    try:
+        shutil.copy2(live, candidate)
+        working = replace(config, pipeline={**config.pipeline, "database_path": str(candidate)})
+        build_database(working)
+        build_catalog_outputs(working)
+        refresh_variable_metadata(working)
+        qa = run_qa(working)
+        errors = int(((qa.severity == "error") & (qa.failure_count > 0)).sum())
+        if errors:
+            raise RuntimeError("Integrated candidate failed structural QA; accepted database retained")
+        export_outputs(working)
+        verify_version_a_freeze(config.root)
+        publication["audit"] = embed_audit(candidate, paths, run_id=run_id,
+            validation={"qa_error_checks": errors, "scope": "integrated_finance_candidate"})
+        os.replace(candidate, live)
+        publication.update(published=True, status="succeeded")
+        if on_commit is not None:
+            on_commit()
+        restore_audit_mirrors(config.root, live)
+    except BaseException as exc:
+        publication["status"] = "committed_mirror_recovery_required" if publication["published"] else "failed"
+        publication["error"] = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        (run_dir / "publication.json").write_text(json.dumps(publication, indent=2) + "\n", encoding="utf-8")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -163,6 +203,8 @@ def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str
         config, arguments.source, arguments.start_date, arguments.end_date,
     )
     _check_database_access(config)
+    assert_no_pending_finance_checkpoints(config.root, config.root / config.pipeline["database_path"])
+    assert_no_pending_source_checkpoints(config.root, config.root / config.pipeline["database_path"])
     verify_version_a_freeze(config.root)
     selected = config.selected_sources(arguments.source)
     holds = config.pipeline.get("source_refresh_review_holds", {})
@@ -228,42 +270,43 @@ def main(argv: list[str] | None = None) -> int:
                 "metadata/pipeline_run_log.csv before treating all sources as current."
             )
         actions.extend(finance_retention.values())
-        if "B" in finance_retention:
-            version_b_action = "retained_pending_input_policy"
-        elif not arguments.skip_version_b:
-            if monthly_finance_main("B", ["--stage", "all"]) != 0:
-                raise RuntimeError("Version B rebuild failed")
-            version_b_rebuilt = True
-            version_b_action = "rebuilt"
-        if "C" in finance_retention:
-            version_c_action = "retained_pending_input_policy"
-        elif not arguments.skip_version_c:
-            c_stage = "validate" if _existing_c_cutoff(config.root, cutoff) else "all"
-            if monthly_finance_main(
-                "C",
-                [
-                    "--stage",
-                    c_stage,
-                    "--information-cutoff",
-                    cutoff,
-                ],
-            ) != 0:
-                raise RuntimeError("Version C cutoff build failed")
-            version_c_action = "validated_existing_cutoff" if c_stage == "validate" else "built_new_cutoff"
+        run_id = "integrated_refresh_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        run_dir = config.root / "output/refresh" / run_id
+        run_dir.mkdir(parents=True, exist_ok=False)
+        with publication_lock(config.root):
+            # Recheck under the new lock: another run may have committed or
+            # stopped after the general phase released its publication lock.
+            live = config.root / config.pipeline["database_path"]
+            assert_accepted_audit_mirrors(config.root, live)
+            assert_no_pending_finance_checkpoints(config.root, live)
+            assert_no_pending_source_checkpoints(config.root, live)
+            with transformation_run(config.root, run_id, run_dir / "audit") as paths:
+                build_b = "B" not in finance_retention and not arguments.skip_version_b
+                c_stage = None
+                if "C" not in finance_retention and not arguments.skip_version_c:
+                    c_stage = "validate" if _existing_c_cutoff(config.root, cutoff) else "all"
+                with finance_generated_checkpoint(config.root, run_dir, build_b=build_b,
+                                                  build_c=c_stage == "all", cutoff=cutoff) as checkpoint:
+                    if "B" in finance_retention:
+                        version_b_action = "retained_pending_input_policy"
+                    elif build_b:
+                        if monthly_finance_main("B", ["--stage", "all"]) != 0:
+                            raise RuntimeError("Version B rebuild failed")
+                        version_b_rebuilt = True
+                        version_b_action = "rebuilt"
+                    if "C" in finance_retention:
+                        version_c_action = "retained_pending_input_policy"
+                    elif c_stage is not None:
+                        if monthly_finance_main("C", ["--stage", c_stage, "--information-cutoff", cutoff]) != 0:
+                            raise RuntimeError("Version C cutoff build failed")
+                        version_c_action = "validated_existing_cutoff" if c_stage == "validate" else "built_new_cutoff"
 
-        # Re-register the completed or explicitly retained monthly products,
-        # then rerun structural QA/catalog/exports over the integrated database.
-        # Retained B/C are identified as such in the run log and completion text.
-        if not finance_retention:
-            build_database(config)
-        # When both finance products are held/skipped by the automatic input
-        # policy, the general pipeline has already published the validated DB.
-        # Do not replace it again when no monthly finance product was rebuilt.
-        build_catalog_outputs(config)
-        refresh_variable_metadata(config)
-        run_qa(config)
-        export_outputs(config)
-        verify_version_a_freeze(config.root)
+                    if version_b_rebuilt or version_c_action == "built_new_cutoff":
+                        _publish_finance_candidate(config, run_dir, run_id, paths, on_commit=checkpoint.mark_committed)
+                    else:
+                        # The general refresh already committed a validated data/audit
+                        # snapshot. No subsequent writer should invalidate its mirrors.
+                        verify_version_a_freeze(config.root)
         integrated_completed = True
         if actions:
             status = "completed_with_action_required"

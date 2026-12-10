@@ -7,6 +7,11 @@ download_chunk_bytes: 1048576
 default_start_date: "2000-01-01"
 stale_after_days: 120
 source_refresh_failure_policy: retain_accepted_continue
+transformation_audit:
+  schema_version: 1
+  history_policy: preserve_recorded_events
+  current_policy: stage_owned_pointers
+  publication_policy: embedded_with_validated_database
 source_history_update_policies:
   zillow_county_zhvi: append_only
   zillow_zip_zhvi: append_only

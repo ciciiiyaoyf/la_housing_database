@@ -135,13 +135,16 @@ distance from the latest observation.
 
 ### The relevant input endpoints
 
-For selected model inputs, the audited completed endpoints are October 2026 for ZHVI, ZORI, county
-unemployment, and LA CPI; November 2026 for Redfin county inventory/sales/new
-listings and the completed PMMS monthly mortgage-rate average. The PMMS table
-also has a December month-end label based on only the December 3 weekly
-observation. December is incomplete and is not treated as a completed month.
+The latest live audit reflects the source refresh completed later on December
+10. Selected housing inputs and county unemployment end in October 2026; LA CPI,
+Redfin county inventory/sales/new listings, and the completed PMMS monthly
+mortgage-rate average reach November. Weekly PMMS now includes December 10.
+The December monthly aggregate remains incomplete. Saved forecasts retain their
+original October endpoints; the live canonical-data identity now differs from
+the saved forecast-run audit.
 
-For the saved LA systems, this implies:
+Current availability for these LA families is as follows; saved fits retain
+the training periods actually used before this later refresh:
 
 | Family | Inputs and limiting period | Status |
 |---|---|---|
@@ -152,7 +155,7 @@ For the saved LA systems, this implies:
 | M5 | Core housing inputs plus payment scenario and matched controls; payment fields reach November, but price limits the joint system to October. | Retained financing experiment, outside the competitive winner map. |
 | M6 | Annual HMDA down-payment measure repeated in monthly rows; underlying 2025 activity does not become new monthly information. | Discontinued, not fitted. |
 | M7 | Raw ACS-implied mortgage debt has January 2022–August 2026 rows, using an older finance build. The exploratory jobs use July/October 2025 origins. | One exploratory comparison, no current production selection or forecast. |
-| M8 | M1 plus rate, unemployment, and LA CPI; housing and macro endpoints limit the joint system to October. | Competitive only where the CPI geography is appropriate. |
+| M8 | M1 plus rate, unemployment, and LA CPI; housing and unemployment still limit the joint system to October even though refreshed CPI reaches November. | Competitive only where the CPI geography is appropriate. |
 
 For ZIP systems, inventory and labor inputs marked `ci`/`cu` are shared LA
 County controls; they are not ZIP-level observations. M4 likewise shares county
@@ -183,7 +186,7 @@ including evidence links, uncertainty, reference periods, and eligibility rules.
 |---|---|---|
 | Zillow ZHVI/ZORI | **December 16, 2026**, for November monthly downloads. [Official calendar](https://www.zillow.com/research/calendar/) | M1/M2/M4 and housing-only benchmarks may advance after the actual files are ingested, validated, and models rerun; per-geography coverage must still be checked. |
 | County unemployment (LAUS) | **December 30, 2026**, for November. County database dissemination follows the metro release. [Calendar](https://www.bls.gov/schedule/news_release/metro.htm), [FAQ](https://www.bls.gov/lau/laufaq.htm) | M3/M8 also need this update before their complete joint month can advance to November. |
-| LA CPI | **November CPI was published December 10**; next scheduled publication is **January 13, 2027**, for December. [Official release](https://www.bls.gov/regions/west/news-release/consumerpriceindex_losangeles.htm) | A newer provider observation exists, but the saved forecasts and audited accepted CPI endpoint remain October. Verify actual ingestion separately. |
+| LA CPI | **November CPI was published December 10**; next scheduled publication is **January 13, 2027**, for December. [Official release](https://www.bls.gov/regions/west/news-release/consumerpriceindex_losangeles.htm) | The later completed refresh accepted November CPI. Saved forecasts retain their earlier data snapshot; this audit update does not refit them. |
 | Freddie Mac PMMS | Weekly December 10 release exists; next scheduled release **December 17**. [Publication calendar](https://www.freddiemac.com/pmms/docs/PMMS_Publication_Calendar.pdf) | A weekly update can improve current-month coverage; the December monthly average remains incomplete until the month is closed. |
 | Redfin county monthly metrics | Next calendar publication **January 5, 2027**. The calendar does not explicitly name its reference month. [Official methodology/calendar](https://www.redfin.com/news/data-center/methodology/) | Confirm the file's actual periods and revisions; do not infer them from the publication date. |
 | ACS five-year tables | Intended **January 2027** release window for 2021–2025 estimates; exact day unannounced. [Census notice](https://www.census.gov/newsroom/press-releases/2026/statement-on-2021-2025-acs-5-year.html) | Annual update, not new monthly county measurements. |
@@ -226,30 +229,26 @@ transfer ignored DuckDB files or source archives.
 Native Stata execution remains unverified. These reporting additions neither
 resolve that limitation nor supply a new untouched future accuracy test.
 
-### Verification of this documentation update
+### Historical verification of the initial scorecard delivery
 
-The final focused accuracy/freshness/publication tests passed **46/46**. Database
-validation reported **zero errors and seven warning checks**. The full local
-suite reported **1,692 passed and one failed**: a separately modified refresh
-working copy of `metadata/transformation_log.csv` lacks the two construction-proxy
-method entries. Both entries remain in the Git version. Those unrelated refresh
-changes were preserved and excluded from this publication; their lineage repair
-remains unresolved. No failure was hidden or turned into a successful check.
-The [verification record](../output/forecasting/current/scorecard_validation.json)
-contains exact commands, the failed test, checksums, and warnings. Additional
-final regression cases were verified by the focused suite after full-suite
-collection. Model calculations were not rerun for this reporting update.
+**Resolved in the subsequent audit repair:** the completed source refresh
+restored the two method rows, and the [new audit design](transformation_audit.md)
+preserves history and publishes the audit with the database. The
+[migration receipt](../metadata/transformation_audit_migration.json) confirms
+unchanged canonical observations during that repair.
 
-The missing entries are `bps_5_plus_distributed_completion_lag_v1` (permit-based
-apartment-completion proxies) and `bps_5_plus_stock_flow_pipeline_v1` (modeled
-construction-pipeline stocks). The cleaner replaces prior log rows by source ID,
-so a successful `census_bps_county` clean removes both downstream build entries
-along with the older cleaning entry. Harmonization recreates them later. The
-observed local log records the new BPS cleaning event at 18:23:30 UTC; completion
-of the later build/publication for that refresh was not established. This is an
-intermediate or interrupted audit-log gap, not proof of a completed corrupt
-refresh. The four proxy series remain in live DuckDB (293 nonmissing central
-scenario rows and 287 slow scenario rows for each of completions and pipeline
-stock in LA County). None is an actual predictor in the selected forecasting
-systems. Finishing a validated dependent build must regenerate truthful lineage;
-the reporting task does not fabricate replacement audit events.
+The initial scorecard checks passed 46 focused tests and database validation
+with zero errors/seven warning checks. Its full local suite had 1,692 passes
+and one failure because the then-in-progress source refresh had temporarily
+removed the two construction-method log entries. The original
+[verification record](../output/forecasting/current/scorecard_validation.json)
+preserves that result and the exact failing test. It is historical evidence,
+not the final verification status of the later repair.
+
+The source-wide cleaner replacement removed the downstream
+`bps_5_plus_distributed_completion_lag_v1` and
+`bps_5_plus_stock_flow_pipeline_v1` entries. Harmonization subsequently restored
+them before the refresh completed at 18:40:33 UTC. The four constructed proxy
+series remained in DuckDB throughout the observed gap; none is an actual input
+to the selected forecasting models. See the audit guide for the replacement
+design and recovery workflow.

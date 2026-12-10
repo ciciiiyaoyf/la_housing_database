@@ -7,6 +7,7 @@ and presentation. Run them with the project Python environment; the
 
 | File or folder | Purpose |
 |---|---|
+| `repair_transformation_audit.py` | Inspect or apply legacy audit migration using actual Git history and accepted refresh evidence; `--recover-mirrors` restores the database's exact audit CSVs. `--recover-source-run RUN_ID` previews whole-run working-file recovery; add `--apply` to restore an uncommitted run. No downloads or forecast refits. |
 | [load_model_data.py](load_model_data.py) | Primary DuckDB-to-pandas example: read [saved SQL](../sql/model_input.sql) through a read-only connection, preserving nulls and source values for later modeling. |
 | `refresh_county_analytics.py` | Acquire and strictly clean the county/ZIP indicator inputs. |
 | `refresh_macro_request.py` | Acquire and strictly clean the macro source contracts. |

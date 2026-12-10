@@ -2,12 +2,12 @@
   "schema_version": 1,
   "as_of_local_date": "2026-12-10",
   "timezone": "America/Los_Angeles",
-  "read_transaction_started_at_utc": "2026-12-10T18:28:56.144936+00:00",
+  "read_transaction_started_at_utc": "2026-12-10T18:52:49.421379+00:00",
   "database": "database/housing.duckdb",
   "database_read_only": true,
-  "canonical_fact_count": 2767315,
-  "canonical_fact_hash": "14693503874223396435",
-  "saved_run_matches_live_canonical_facts": true,
+  "canonical_fact_count": 2767318,
+  "canonical_fact_hash": "5385623394947965163",
+  "saved_run_matches_live_canonical_facts": false,
   "saved_preservation_fact_count": 2767315,
   "saved_preservation_fact_hash": "14693503874223396435",
   "source_release_calendar": "config/source_release_calendar.json",
@@ -53,7 +53,7 @@
         "saved_run_matches_live_canonical_facts",
         "live_audited_at_utc"
       ],
-      "sha256": "c8ed036319b99c0b165101bcf584d0b4020646e6aa84959d19442da48e76ad01"
+      "sha256": "bbece8a7426a355ea30b37ba4b7102bfc7b7c1b07b90886604db06675ffcdca9"
     },
     "model_input_freshness.csv": {
       "rows": 3915,
@@ -106,7 +106,7 @@
         "verified_provider_release_date",
         "provider_release_metadata_note"
       ],
-      "sha256": "76c1c8322b28613857b3e956f4eb850c48413420a5f30ad1c2fbf0af8309f479"
+      "sha256": "67f21862d518b3470a8f81e9ba655985dd69cc1df96e89bcdb0bd5aba9c6cc4c"
     },
     "source_freshness.csv": {
       "rows": 16,
@@ -159,7 +159,7 @@
         "underlying_period_start_min",
         "underlying_period_end_max"
       ],
-      "sha256": "7a9894c139877e5f3891307e17e2dff4d0fb75c3c5143fe074dca2f3557abf97"
+      "sha256": "380d02827efda82e2a302f4c80aa0d13fe67fdfc879f2ef25cb63908e5260907"
     },
     "financing_data_freshness.csv": {
       "rows": 7,
@@ -203,7 +203,7 @@
         "retrieved_at_utc",
         "retrieved_at_local"
       ],
-      "sha256": "8caa4cb766dabf82cd12d957e372410230707971efa195939dd8c41f6517237b"
+      "sha256": "6ef67836d8b3a3bf3e31a9dcd5eb50a438b0e2f475f31f7bed5ebdb203a8ef97"
     }
   },
   "limitations": [

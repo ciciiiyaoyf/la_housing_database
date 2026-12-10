@@ -1,5 +1,17 @@
 # Metadata and audit evidence
 
+`transformation_history.csv` preserves recorded and recovered execution events;
+`transformation_log.csv` contains stage-owned current pointers. Their authoritative
+accepted versions and publication history are physical tables inside DuckDB.
+`transformation_publication.json` identifies and checksums the CSV mirrors.
+See the [field dictionary](transformation_audit_dictionary.csv) and
+[audit/repair guide](../docs/transformation_audit.md). Recovered legacy events keep
+their original fields and unknown run/publication status. Git-transferred mirrors
+describe the recorded database publication, not another collaborator's local DB.
+The [migration receipt](transformation_audit_migration.json) documents the applied
+legacy repair; its [verification record](../output/qa/transformation_audit_validation_2026_12_10.json)
+records regression tests, database QA and unchanged canonical observations.
+
 `model_scorecard_dictionary.csv` defines accuracy, sample-matching, fitted-period,
 input-freshness, and provider-calendar fields. These are report fields, not new
 source observations. The generated scorecard transformation log and manifests

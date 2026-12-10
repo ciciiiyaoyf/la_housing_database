@@ -1,0 +1,151 @@
+{
+  "verified_at_utc": "2026-12-10T19:16:06.339303+00:00",
+  "scope": "Audit-only production migration, refreshed availability documentation, and final refresh/recovery code verification. No source downloads or forecast refits performed by this repair.",
+  "base_commit": "178298dcb059bf716efb2d280dbafd4ccb04bcc3",
+  "publication_id": "audit_repair_20261210T185149509261Z_7022f1ac",
+  "migration_receipt": "metadata/transformation_audit_migration.json",
+  "migration_receipt_sha256": "1aeba5b44c3b45ed8fa15250ae99f38e562ab8cd76206b5bf2390e056dfec6a7",
+  "history_events": 545,
+  "current_pointers": 139,
+  "historical_event_status_counts": {
+    "legacy_import_unverified": 545
+  },
+  "legacy_status_note": "Original source/execution fields are retained. Unknown historical run IDs and original publication success remain unknown; legacy_import_unverified is not a new execution claim.",
+  "canonical_before": {
+    "count": 2767318,
+    "hash": "5385623394947965163"
+  },
+  "canonical_after": {
+    "count": 2767318,
+    "hash": "5385623394947965163"
+  },
+  "canonical_unchanged": true,
+  "canonical_hash_method": "DuckDB count(*) and bit_xor(hash(f)) across analytics.fact_housing_observation; this is a whole-fact comparison, not a cryptographic source-file checksum.",
+  "mirror_verification": {
+    "publication_id": "audit_repair_20261210T185149509261Z_7022f1ac",
+    "matches_accepted_database": true,
+    "mismatches": []
+  },
+  "source_checkpoint_preflight": {
+    "source_checkpoint_receipts_checked": 0,
+    "pending_source_runs_proven_committed": []
+  },
+  "finance_checkpoint_preflight": {
+    "checkpoint_receipts_checked": 0,
+    "pending_runs_proven_committed": []
+  },
+  "tests": [
+    {
+      "command": ".\\.venv\\Scripts\\python.exe -m pytest -q tests --basetemp output/pt_audit_final",
+      "passed": 1769,
+      "failed": 0,
+      "duration_seconds": 503.43,
+      "exit_code": 0,
+      "scope_note": "Full-suite collection preceded the final source-checkpoint additions. Final affected files are covered by the consolidated focused run below; counts overlap and should not be added."
+    },
+    {
+      "command": ".\\.venv\\Scripts\\python.exe -m pytest -q tests/test_transformation_events.py tests/test_audit_publication.py tests/test_audit_repair.py tests/test_database_audit_preservation.py tests/test_finance_checkpoint.py tests/test_refresh_sources_isolated.py tests/test_refresh_all.py tests/test_system_refresh.py tests/test_zillow_refresh_cli.py --basetemp output/pt_audit_release",
+      "passed": 185,
+      "failed": 0,
+      "duration_seconds": 80.03,
+      "exit_code": 0,
+      "log_path": "output/qa/transformation_audit_focused_tests_2026_12_10.txt",
+      "log_sha256": "e8c5a946fe0fcad75bcb42fb9ec382fd375b7e2705dce8ef5cb5e7f4b5ef0482",
+      "scope_note": "Final immutable-history, database-reset preservation, migration, publication, source/finance interruption, reverse recovery, CLI, and refresh-routing changes together."
+    }
+  ],
+  "database_validation": {
+    "command": ".\\.venv\\Scripts\\python.exe run_pipeline.py --stage validate",
+    "exit_code": 0,
+    "error_checks_failed": 0,
+    "error_checks_passed": 77,
+    "warning_checks": 7,
+    "warnings": [
+      {
+        "check_id": "hsh_quarterly_report_selected_flow_coverage",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 10,
+        "detail": "Report groups without one or more requested flow families remain explicit; unavailable or unrecognized measures are never represented as zero."
+      },
+      {
+        "check_id": "hsh_quarterly_report_broken_cover_links",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Obsolete cover-image links return 404/410; the same-page official full reports were retrieved and independently checked. Failed URLs remain recorded."
+      },
+      {
+        "check_id": "redfin_zip_provider_percentage_review",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 2,
+        "detail": "Provider YoY values above 1,000 percentage points require review but are retained."
+      },
+      {
+        "check_id": "redfin_zip_outside_zillow_spine",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 3254,
+        "detail": "Verified LA Redfin ZIP-month observations outside the Zillow spine remain available in clean and fact tables; they do not expand the ZIP panel."
+      },
+      {
+        "check_id": "non_monthly_gaps",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 443,
+        "detail": "Gaps are retained, never silently interpolated."
+      },
+      {
+        "check_id": "stale_latest_observation",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 1,
+        "detail": "Latest date precedes 2026-08-12."
+      },
+      {
+        "check_id": "extreme_zip_zillow_movement",
+        "severity": "warning",
+        "status": "warn",
+        "failure_count": 4,
+        "detail": "Plausible postal-ZIP Zillow growth outliers are warnings and remain in the data."
+      }
+    ],
+    "qa_csv_sha256": "3fbb312df44c9e3cd8afcf8b01ec947dfe123d7e61e6aef07f94993c83056d35"
+  },
+  "published_forecasting_artifacts_verified": 54,
+  "saved_forecast_models_refitted": false,
+  "native_stata_execution_verified": false,
+  "verification_notes": [
+    "The initial scorecard failure is preserved in its historical receipt and is resolved by this repair. Both BPS proxy method records are current.",
+    "Windows long temporary fixture paths caused setup failures during development; final tests use short output basetemp paths. Source quarantine paths were also shortened and regression-tested.",
+    "No new live provider refresh was run solely to test the design. Publication, failed candidates, abrupt process termination, recovery and concurrency guards were exercised with isolated fixtures.",
+    "Git transfers the reviewed code, metadata and evidence, not ignored DuckDB databases or source archives."
+  ],
+  "final_working_python_sha256": {
+    "scripts/repair_transformation_audit.py": "7a772ead7d70a38992fef16e4e0557917758b43aec367eef5c3dd1e9cc05caeb",
+    "src/cleaning/runner.py": "96b051120828a62b9e639981821a265b19ead0d179abb5d6944e932e1f787dbb",
+    "src/common/audit_publication.py": "d1a28913b1a8b1f3535e42424fc83bf8736eb7a5d4024b9db25a89160dc772d5",
+    "src/common/finance_checkpoint.py": "e89f843db802dd8a9e779657d2969c496a7be5e607b39ca24be449b3a1da2ab8",
+    "src/common/source_checkpoint.py": "c895fb4f0b7cfbb26d59244dc7f95a29b8bb9ca6d2bbbb6801d1b092ee869ecb",
+    "src/common/transformation_log.py": "0003a3f6ffeb57210af15a2f75a4626e61a60080eca70f7607c9fb2cbc1d428d",
+    "src/database/build.py": "93e5869d63a247d23c648ea365fbe5e6b90ce89198256bba65b3400231bc3fc5",
+    "src/harmonization/build.py": "244c31a9bad84e4a6c6334f0d8ef3a044223e0f1d8da91a8ada93d9f38625548",
+    "src/harmonization/nine_constructions.py": "0035de2aec9d177efab2db77fc85be47461edf9857b8b948bff21811bc4d7a86",
+    "src/housing_finance_monthly/metadata.py": "2b5e16a377b1ed4fa31df32b0705b47ac45c6dced7c37893dd0dea48b9680852",
+    "src/pipeline.py": "fb1a19258a371e8c29b641253246e689c7a1da6fb2da832f5ca079a6aaf6450b",
+    "src/refresh_all.py": "8cbff1fb41c6041e5eb5980daf57793b133ca843d43854fdc3565b9f942d49ac",
+    "src/refresh_sources.py": "fa321006295f7a25b6e1288c1dd0389b3e82f1590626b53d1ad27b877bd1e39d",
+    "src/reporting/variable_metadata.py": "ca9b53072ae12344000ddc961689c96fb96c4c619cb3a0d5b1ccfadca2430b62",
+    "src/system_refresh.py": "c6deb76b3a20c04b08636d7c8371accb81e8fc746c18a20952b8363e323a48b4",
+    "tests/test_audit_publication.py": "c4b4d34163b2ed5e8288f1d627991431f972d4c5ec11ce3ef753ed6da548e590",
+    "tests/test_audit_repair.py": "65500f0cfab45ce63feec0948f0da6e8994c6e37fb6893a2e15d04627a33d3dc",
+    "tests/test_database_audit_preservation.py": "55664cc6b92d1f8b5daec093e1b0fa8fe524e29b94cd78ba1468eba67c01072d",
+    "tests/test_finance_checkpoint.py": "ca3b714c670f87987d48d7b34a42d5febd02b4b85207410783dab3de09a03af2",
+    "tests/test_refresh_all.py": "aa0f8d081d99472816b0b10d0be0aa1bb06f881369c40b599fda64009ea8fd6b",
+    "tests/test_refresh_sources_isolated.py": "0a3cbb9b642bcfdf300e4c66a4f17ba4a0ff2688a48889b5e2875ed425e5b8fe",
+    "tests/test_system_refresh.py": "1f32e4b737eb7eeb325b2cc3ff4e975ee343f2f2fab902dfcec3ba27711a2302",
+    "tests/test_transformation_events.py": "4b2ae6786b2ace34cf5d06fac3337410832ffcd15770b7082cea46807c8c3998",
+    "tests/test_zillow_refresh_cli.py": "1ae4cc5bcae63c62f174245b9fb93c2d8897969e92754453d8fb48a38a7c4fae"
+  }
+}

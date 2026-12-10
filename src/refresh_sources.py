@@ -9,8 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-import shutil
-import tempfile
+from uuid import uuid4
 
 import pandas as pd
 import pyarrow.parquet as pq
@@ -18,6 +17,8 @@ import pyarrow.parquet as pq
 from src.cleaning import clean_sources
 from src.cleaning.zillow_history import zillow_history_policy
 from src.common.config import ProjectConfig
+from src.common.source_checkpoint import SourceCheckpoint, SourceCheckpointError, assert_no_pending_source_checkpoints
+from src.common.transformation_log import current_run_id, transformation_paths
 from src.ingestion.download import LOCAL_FILE_SOURCE_IDS
 from src.ingestion.refresh import (
     REFRESH_STATUS_COLUMNS, _archive_status, _clean_path, _clean_signature,
@@ -37,10 +38,6 @@ class SourceRefreshSummary:
 
 class AcceptedSourceUnavailable(RuntimeError):
     """A failed or skipped source has no readable accepted product to retain."""
-
-
-class SourceCheckpointError(RuntimeError):
-    """Generated products could not be safely checkpointed or restored."""
 
 
 def _generated_paths(root: Path, source_id: str) -> list[Path]:
@@ -73,7 +70,7 @@ def _generated_paths(root: Path, source_id: str) -> list[Path]:
     elif source_id.startswith("zillow_"):
         paths.append(root / "output/coverage" / f"{source_id}_append_only.json")
     paths.extend([
-        root / "metadata/transformation_log.csv",
+        transformation_paths(root)["current"],
         root / "metadata/source_clean_coverage_baseline.csv",
     ])
     return paths
@@ -90,6 +87,9 @@ def _safe_generated_path(root: Path, path: Path) -> Path:
     files = [root / "metadata" / name for name in (
         "transformation_log.csv", "source_clean_coverage_baseline.csv",
     )]
+    current_audit = transformation_paths(root)["current"].resolve()
+    if current_audit.is_relative_to((root / "output/refresh").resolve()):
+        files.append(current_audit)
     if resolved not in {p.resolve() for p in files} and not any(
         resolved.is_relative_to(p.resolve()) for p in directories
     ):
@@ -97,61 +97,11 @@ def _safe_generated_path(root: Path, path: Path) -> Path:
     return resolved
 
 
-class _Checkpoint:
-    def __init__(self, root: Path, source_id: str):
-        self.root = root
-        self.paths = [_safe_generated_path(root, path) for path in _generated_paths(root, source_id)]
-        parent = root / "output/refresh/checkpoints"
-        parent.mkdir(parents=True, exist_ok=True)
-        self.directory = Path(tempfile.mkdtemp(prefix="source_", dir=parent))
-        self.entries: list[tuple[Path, Path, bool]] = []
-        try:
-            for index, path in enumerate(self.paths):
-                backup = self.directory / str(index)
-                existed = path.exists()
-                self.entries.append((path, backup, existed))
-                if path.is_dir():
-                    shutil.copytree(path, backup)
-                elif existed:
-                    shutil.copy2(path, backup)
-        except Exception as exc:
-            self._cleanup()
-            raise SourceCheckpointError(f"Could not checkpoint {source_id}: {exc}") from exc
-
-    def _cleanup(self) -> None:
-        parent = (self.root / "output/refresh/checkpoints").resolve()
-        if not parent.is_relative_to(self.root.resolve()) or not self.directory.resolve().is_relative_to(parent):
-            raise SourceCheckpointError("Checkpoint cleanup escaped its dedicated directory")
-        try:
-            shutil.rmtree(self.directory)
-        except OSError as exc:
-            raise SourceCheckpointError(f"Could not remove checkpoint {self.directory}: {exc}") from exc
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, traceback):
-        if exc_type is not None:
-            try:
-                for path, backup, existed in self.entries:
-                    _safe_generated_path(self.root, path)
-                    if path.is_dir():
-                        shutil.rmtree(path)
-                    elif path.exists():
-                        path.unlink()
-                    if existed:
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                        if backup.is_dir():
-                            shutil.copytree(backup, path)
-                        else:
-                            shutil.copy2(backup, path)
-            except Exception as restore_error:
-                # Preserve the checkpoint for recovery if restoration was incomplete.
-                raise SourceCheckpointError(
-                    f"Generated-product restoration failed; checkpoint retained at {self.directory}: {restore_error}"
-                ) from restore_error
-        self._cleanup()
-        return False
+class _Checkpoint(SourceCheckpoint):
+    def __init__(self, root: Path, source_id: str, run_id: str | None = None):
+        paths = [_safe_generated_path(root, path) for path in _generated_paths(root, source_id)]
+        super().__init__(root, source_id, paths,
+                         run_id=run_id or current_run_id(root) or "source_prepare_" + uuid4().hex)
 
 
 def _require_retained_source(config: ProjectConfig, source_id: str) -> None:
@@ -226,6 +176,8 @@ def refresh_sources_independently(
     chooses exit code 2 for completed publication with ``action_ids`` and must keep
     explicitly selected source/group refresh semantics strict if desired.
     """
+    database = config.root / config.pipeline.get("database_path", "database/housing.duckdb")
+    assert_no_pending_source_checkpoints(config.root, database)
     selected = config.selected_sources(source_filter)
     holds = _provider_review_holds(config)
     if "source_history_update_policies" in config.pipeline:
@@ -234,7 +186,9 @@ def refresh_sources_independently(
     if local_file and (source_filter not in LOCAL_FILE_SOURCE_IDS or len(selected) != 1):
         raise ValueError("--local-file requires one explicitly selected supported manual-import source")
     attempted_at = datetime.now(timezone.utc).isoformat()
-    run_id = "refresh_independent_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    run_id = current_run_id(config.root) or (
+        "refresh_independent_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    )
     latest = _latest_records(config.root)
     rows = {
         source.source_id: _initial_row(config, source, run_id, attempted_at, latest.get(source.source_id))
@@ -290,7 +244,7 @@ def refresh_sources_independently(
                 )
                 row.update(_source_report(config, sid, row))
                 phase = "cleaning"
-                with _Checkpoint(config.root, sid):
+                with _Checkpoint(config.root, sid, run_id=run_id):
                     clean_sources(config, source_filter=sid, strict=True)
                     phase = "clean verification"
                     verify_refreshed_clean_outputs(config, source_filter=sid)

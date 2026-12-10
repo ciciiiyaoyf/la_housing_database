@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-10",
   "policy": "Reviewed research outputs; source observations and databases are not distributed",
-  "reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only scorecard_validation.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models.",
+  "reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only source_status.csv source_coverage.csv selected_model_data_periods.csv model_input_freshness.csv source_freshness.csv financing_data_freshness.csv model_freshness_manifest.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models.",
   "native_stata_executed": false,
   "interpretation": "Current adoption follows frozen validation ranking; post-gap accuracy is mixed. See docs/forecasting_assumptions_and_failures.md.",
   "files": [
@@ -282,14 +282,14 @@
       "source": "metadata/source_refresh_status.csv",
       "destination": "source_status.csv",
       "role": "Latest targeted source refresh ledger; not an all-source freshness certificate",
-      "sha256": "3cdbb92481c15d4d84cffa8b1540caf9ce651c1712c6be61cb663c152b2fc5bb",
-      "bytes": 1441
+      "sha256": "1e0de39f49bee854e76ec99d45cf87a0fef8d073503aae9bc1c200ef3680f9c7",
+      "bytes": 56314
     },
     {
       "source": "metadata/source_coverage.csv",
       "destination": "source_coverage.csv",
       "role": "Current validated source-variable-geography coverage; source dates differ",
-      "sha256": "b12aa91d0d275821b12db0d66fed943ef9196c442b594e63dd268cc8dc62bab2",
+      "sha256": "12b2fffd82e169474f3aeaad5af07ecb2cb483e2a24970285ef85b4f75748fdb",
       "bytes": 44483
     },
     {
@@ -338,35 +338,35 @@
       "source": "output/forecasting/model_scorecard_2026_12_10/selected_model_data_periods.csv",
       "destination": "selected_model_data_periods.csv",
       "role": "Saved fitted history versus current completed input endpoints and benchmark cohort constraints",
-      "sha256": "c8ed036319b99c0b165101bcf584d0b4020646e6aa84959d19442da48e76ad01",
-      "bytes": 322753
+      "sha256": "bbece8a7426a355ea30b37ba4b7102bfc7b7c1b07b90886604db06675ffcdca9",
+      "bytes": 321879
     },
     {
       "source": "output/forecasting/model_scorecard_2026_12_10/model_input_freshness.csv",
       "destination": "model_input_freshness.csv",
       "role": "Actual input coverage, geography, provenance, retrieval and macro-imputation audit",
-      "sha256": "76c1c8322b28613857b3e956f4eb850c48413420a5f30ad1c2fbf0af8309f479",
-      "bytes": 2561707
+      "sha256": "67f21862d518b3470a8f81e9ba655985dd69cc1df96e89bcdb0bd5aba9c6cc4c",
+      "bytes": 2565622
     },
     {
       "source": "output/forecasting/model_scorecard_2026_12_10/source_freshness.csv",
       "destination": "source_freshness.csv",
       "role": "Live accepted coverage and separately verified provider release schedules",
-      "sha256": "7a9894c139877e5f3891307e17e2dff4d0fb75c3c5143fe074dca2f3557abf97",
-      "bytes": 23136
+      "sha256": "380d02827efda82e2a302f4c80aa0d13fe67fdfc879f2ef25cb63908e5260907",
+      "bytes": 23139
     },
     {
       "source": "output/forecasting/model_scorecard_2026_12_10/financing_data_freshness.csv",
       "destination": "financing_data_freshness.csv",
       "role": "M5-M7 actual stored coverage, underlying reference periods and construction limitations",
-      "sha256": "8caa4cb766dabf82cd12d957e372410230707971efa195939dd8c41f6517237b",
+      "sha256": "6ef67836d8b3a3bf3e31a9dcd5eb50a438b0e2f475f31f7bed5ebdb203a8ef97",
       "bytes": 7531
     },
     {
       "source": "output/forecasting/model_scorecard_2026_12_10/model_freshness_manifest.json",
       "destination": "model_freshness_manifest.json",
       "role": "Read-only live database identity, audit timestamp, input/output hashes and date definitions",
-      "sha256": "d16af1a26a089c35a893e3a83471c10d9175fc44568c249826885bc8305d4fe1",
+      "sha256": "34d8ac98d177a61a81ea6d03675a4d3a9d85cbac7ad002b8a5d6f60197280b17",
       "bytes": 10261
     },
     {
@@ -386,9 +386,15 @@
   ],
   "publication_mode": "selective",
   "selected_destinations": [
-    "scorecard_validation.json"
+    "source_status.csv",
+    "source_coverage.csv",
+    "selected_model_data_periods.csv",
+    "model_input_freshness.csv",
+    "source_freshness.csv",
+    "financing_data_freshness.csv",
+    "model_freshness_manifest.json"
   ],
-  "previous_manifest_sha256": "fbb39e2eb947119234af16e4c4403cbf0413f6a5143c461eeac583d2e8bff62a",
+  "previous_manifest_sha256": "4c2e15c39ee794e980371a49c115578fb16f8282fa07f1b98f4469e0923686d1",
   "previous_publication_as_of": "2026-12-10",
-  "previous_reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only selected_model_accuracy.csv model_candidate_accuracy.csv postgap_paired_accuracy.csv financing_model_accuracy.csv accuracy_manifest.json selected_model_data_periods.csv model_input_freshness.csv source_freshness.csv financing_data_freshness.csv model_freshness_manifest.json scorecard_transformation_log.csv scorecard_validation.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models."
+  "previous_reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only scorecard_validation.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models."
 }
