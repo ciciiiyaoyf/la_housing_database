@@ -1,0 +1,42 @@
+{
+  "as_of": "2026-12-10",
+  "calculation_type": "Saved-result evidence summary; no data refresh or model reestimation",
+  "source_sha256": {
+    "output/forecasting/finalization_2026_12_10/county/metrics.csv": "1cbee417172b16589fd56102b499e6f8db425c7a884f4aedabb10a0ed8a65f6a",
+    "output/forecasting/finalization_2026_12_10/county/forecasts.csv": "55230a2a67ab7da35608e631ab313e71d1691b93622cf1c058c0dfa969d57f14",
+    "output/forecasting/finalization_2026_12_10/zip/matched_metrics.csv": "2ebb88e482c457c44bb5e1a9e1245291af76c08f827f3c2bad95b5becda25a32",
+    "output/forecasting/finalization_2026_12_10/zip/comparison_forecasts.csv": "6c9912795fb37b9ee200fb08a55734ffbf387f10756843d5e8bfe655f29e4fbf",
+    "output/forecasting/finalization_2026_12_10/zip/config.json": "7aea00d1c39a51d18a40b5a8117ec1846b3bdad34ef5717365893c4024e21321",
+    "output/forecasting/interpolation_2026_12_10/current_model_choices.csv": "502dbca1ad30949112a394ca41aad7938f226ac434858b37dd61f79d0a18e78b",
+    "output/forecasting/interpolation_2026_12_10/current_forecasts.csv": "0ba5724889f09a2f21172ae853ff0a18a98c4a07a266e07836723351d61495ac",
+    "output/forecasting/interpolation_2026_12_10/county/postgap_forecasts.csv": "4e51a41618c16d638f4848f8e94eb0380083415a0247530a57ccbb4a147cc554",
+    "output/forecasting/interpolation_2026_12_10/zip/postgap_forecasts.csv": "0d40b77b3608d58aad99c7decffbdb5cef227d447c9e5bd409be4c8f844e1e57",
+    "output/forecasting/finalization_2026_12_10/m5/retained_metrics.csv": "260797574338d187b2acf7b0e1e7e0d25c73752c2b5243e8c886ff9e60bc7b64",
+    "output/forecasting/finalization_2026_12_10/m5/retained_forecasts.csv": "807468974e02e80d45cf1fac1159a4ff3465f1e2501f706362a6e6d94146db89",
+    "output/forecasting/finalization_2026_12_10/m7/metrics.csv": "f089f4bf2ebd8e02b4db5d8c728584d8fa4885db6bea55ddab17c573960863f2",
+    "output/forecasting/finalization_2026_12_10/m7/resolved_config.json": "929c1d48e091c450adabd9607b5401aca31f42b1587021b5bab7681358a1d563"
+  },
+  "output_sha256": {
+    "selected_model_accuracy.csv": "57f6e8984bbffd7f7975ef93405b3e6bee32bc7a48cbb28be08ef6709e058368",
+    "model_candidate_accuracy.csv": "f539de084b6ff877abc6ce3078fcad293052b1fc4c23d5e0d2f711b213cbc36c",
+    "postgap_paired_accuracy.csv": "bc575f02d967037fe2424afbf4cd701219b13791d5df6cd6c4fc2d6835e20d88",
+    "financing_model_accuracy.csv": "aa9098a4c672b85f3b9c2a3565390e47bc5acc1d8946f7431ae88a24bae17162"
+  },
+  "output_rows": {
+    "selected_model_accuracy.csv": 1134,
+    "model_candidate_accuracy.csv": 17772,
+    "postgap_paired_accuracy.csv": 652,
+    "financing_model_accuracy.csv": 156
+  },
+  "selection": "Reproduce the original complete stable fixed-origin validation RMSE rule. MAE is disclosed but does not change model choices.",
+  "comparability": "Use primary cohort, exact origin set, training start and phase. Incomplete and unstable evidence remains labeled; retrospective/post-gap scores never rank models.",
+  "benchmark_family": "AR3/NAIVE are univariate estimators; comparison parent family is retained only for sample/provenance context.",
+  "model_data_dates": "Current training dates describe the saved model fit, not the newest provider release or live database endpoint.",
+  "omitted_families": {
+    "M6": "Discontinued; no fitted model or RMSE/MAE exists",
+    "M5_M7": "Separate financing table; different scope, never promoted into main candidate ranking"
+  },
+  "preserved_originals": true,
+  "models_refit": false,
+  "database_modified": false
+}

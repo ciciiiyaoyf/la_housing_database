@@ -1,0 +1,5 @@
+transformation_id,inputs,method,limitations
+saved_accuracy,Saved forecast ledgers and saved metrics,Reconcile RMSE=sqrt(mean((predicted-actual)^2)) and MAE=mean(abs(predicted-actual)); join frozen current choices,No refit or new selection; exact geography/target/horizon/phase/start/origin matching
+paired_postgap_accuracy,Saved original and fallback forecasts,Inner-pair finite actual/forecast errors by evaluated origin and target; calculate both error measures on the same pairs,Preserve pending outcomes and instability flags; never use post-gap scores for selection
+completed_input_coverage,Read-only live DuckDB tables,Retain nonmissing completed calendar months; intersect all required input calendars; compare with saved fitted period,Missing required inputs yield no joint endpoint; endpoint alone does not establish continuity or model eligibility
+source_release_calendar,Verified official-source calendar configuration and live provenance,Join documented provider schedules by source ID without converting retrieval/vintage labels into publication dates,Scheduled publication is not local ingestion; unfinished monthly aggregates remain incomplete

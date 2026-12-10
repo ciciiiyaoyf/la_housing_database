@@ -1,5 +1,11 @@
 # Verification tests
 
+`test_model_scorecard.py` protects score reconciliation, matched comparisons,
+eligibility and frozen selections. `test_model_freshness.py` protects completed
+month endpoints, missing-input handling, benchmark sample constraints and
+provenance/date distinctions. Selective publication tests also ensure untouched
+published evidence is checksum-verified without rereading unrelated live sources.
+
 `test_forecasting_publication.py` protects the reviewed current evidence
 publication: missing inputs preserve an earlier delivery, database/path escapes
 are rejected, and published bytes match the checksum manifest. Native handoff

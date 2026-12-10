@@ -9,6 +9,7 @@ course exercises and superseded reports are not the active forecasting framework
 
 | Guide | Purpose |
 |---|---|
+| [Model choices, accuracy, and data dates](model_selection_accuracy_and_freshness.md) | All 1,134 adopted choices, every candidate's RMSE/MAE, actual training windows, input freshness, provider release schedules, and reporting reproduction. |
 | [Current model results](forecasting_results.md) | County and LA postal-ZIP selections, simpler-model comparisons, training dates, and reviewed published results. |
 | [Assumptions and failure register](forecasting_assumptions_and_failures.md) | Every documented modeling/input assumption, excluded or failed specification, fallback treatment, unresolved item, and interpretation limit. |
 | [Forecasting reproduction](forecasting_finalization.md) | Current fixed specifications, validation policy, live-DuckDB inputs, commands, M5 retention, M6 discontinuation, and the single exploratory M7 comparison. |

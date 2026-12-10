@@ -1,5 +1,10 @@
 # Current forecasting results — December 10, 2026
 
+For both error measures and exact input dates, use the new
+[model choices, RMSE/MAE, and freshness guide](model_selection_accuracy_and_freshness.md).
+It links the full selected/candidate scorecards and distinguishes saved training
+periods, live completed observations, retrieval timestamps, and next releases.
+
 The current research forecasts use the refreshed live DuckDB and the separately
 flagged October 2025 unemployment/CPI interpolation. All 90 eligible county
 target/horizon choices and all 1,044 eligible LA ZIP choices now produce stable

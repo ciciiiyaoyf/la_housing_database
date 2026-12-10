@@ -1,5 +1,14 @@
 # Python source
 
+`forecasting/model_scorecard.py` reconciles saved predictions and metrics into
+selected-model, candidate, paired post-gap, and financing RMSE/MAE tables.
+`forecasting/model_freshness.py` audits actual inputs in a read-only DuckDB
+transaction, separates saved training from current availability, excludes
+unfinished monthly observations, and joins verified provider schedules.
+Run both with `python run_model_scorecard.py`; neither fits models nor refreshes
+or changes observations. Definitions and limitations are in the
+[scorecard guide](../docs/model_selection_accuracy_and_freshness.md).
+
 The `forecasting/interpolation*.py` modules implement the separately authorized
 October 2025 macro-input layer, county/ZIP current reruns, paired fallback
 comparisons, sensitivity diagnostics, native input exports and report. Only nine

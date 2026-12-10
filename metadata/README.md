@@ -1,5 +1,10 @@
 # Metadata and audit evidence
 
+`model_scorecard_dictionary.csv` defines accuracy, sample-matching, fitted-period,
+input-freshness, and provider-calendar fields. These are report fields, not new
+source observations. The generated scorecard transformation log and manifests
+record formulas, input hashes, audit time, and the unchanged selection policy.
+
 `final_forecast_dictionary.csv` defines finalization transforms, priors,
 validation choices, operational fallback, dates and uncertainty labels.
 Per-run source provenance, input coverage and transformation logs are under

@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-10",
   "policy": "Reviewed research outputs; source observations and databases are not distributed",
-  "reproduce": "python run_final_forecasting.py --stage all; python scripts/publish_forecasting_evidence.py",
+  "reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only scorecard_validation.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models.",
   "native_stata_executed": false,
   "interpretation": "Current adoption follows frozen validation ranking; post-gap accuracy is mixed. See docs/forecasting_assumptions_and_failures.md.",
   "files": [
@@ -298,6 +298,97 @@
       "role": "Pre-push complete tests, database QA, publication and repaired native mapping checks; distinct from original calculation QA",
       "sha256": "57ed54301e9e5a14edaef9487af39467e705a0b1d8b7d8a15a68f7fdd536f436",
       "bytes": 4937
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/selected_model_accuracy.csv",
+      "destination": "selected_model_accuracy.csv",
+      "role": "All adopted geography-target-horizon choices with matched RMSE/MAE and saved training periods",
+      "sha256": "57f6e8984bbffd7f7975ef93405b3e6bee32bc7a48cbb28be08ef6709e058368",
+      "bytes": 1253520
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/model_candidate_accuracy.csv",
+      "destination": "model_candidate_accuracy.csv",
+      "role": "Every saved scored candidate; matched samples, stability, validation eligibility and both error measures",
+      "sha256": "f539de084b6ff877abc6ce3078fcad293052b1fc4c23d5e0d2f711b213cbc36c",
+      "bytes": 10540793
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/postgap_paired_accuracy.csv",
+      "destination": "postgap_paired_accuracy.csv",
+      "role": "Paired restored-original versus fallback RMSE/MAE; pending outcomes remain explicit",
+      "sha256": "bc575f02d967037fe2424afbf4cd701219b13791d5df6cd6c4fc2d6835e20d88",
+      "bytes": 178689
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/financing_model_accuracy.csv",
+      "destination": "financing_model_accuracy.csv",
+      "role": "Separately scoped saved M5/M7 errors; not competitive winner selection",
+      "sha256": "aa9098a4c672b85f3b9c2a3565390e47bc5acc1d8946f7431ae88a24bae17162",
+      "bytes": 73153
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/accuracy_manifest.json",
+      "destination": "accuracy_manifest.json",
+      "role": "Saved calculation inputs and scorecard output hashes; unchanged selection and interpretation rules",
+      "sha256": "012f81f4a839fb66f2a3ff767fac7a0dcee1a0a549051f1957ce80f6ef6adc5b",
+      "bytes": 3534
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/selected_model_data_periods.csv",
+      "destination": "selected_model_data_periods.csv",
+      "role": "Saved fitted history versus current completed input endpoints and benchmark cohort constraints",
+      "sha256": "c8ed036319b99c0b165101bcf584d0b4020646e6aa84959d19442da48e76ad01",
+      "bytes": 322753
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/model_input_freshness.csv",
+      "destination": "model_input_freshness.csv",
+      "role": "Actual input coverage, geography, provenance, retrieval and macro-imputation audit",
+      "sha256": "76c1c8322b28613857b3e956f4eb850c48413420a5f30ad1c2fbf0af8309f479",
+      "bytes": 2561707
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/source_freshness.csv",
+      "destination": "source_freshness.csv",
+      "role": "Live accepted coverage and separately verified provider release schedules",
+      "sha256": "7a9894c139877e5f3891307e17e2dff4d0fb75c3c5143fe074dca2f3557abf97",
+      "bytes": 23136
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/financing_data_freshness.csv",
+      "destination": "financing_data_freshness.csv",
+      "role": "M5-M7 actual stored coverage, underlying reference periods and construction limitations",
+      "sha256": "8caa4cb766dabf82cd12d957e372410230707971efa195939dd8c41f6517237b",
+      "bytes": 7531
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/model_freshness_manifest.json",
+      "destination": "model_freshness_manifest.json",
+      "role": "Read-only live database identity, audit timestamp, input/output hashes and date definitions",
+      "sha256": "d16af1a26a089c35a893e3a83471c10d9175fc44568c249826885bc8305d4fe1",
+      "bytes": 10261
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/scorecard_transformation_log.csv",
+      "destination": "scorecard_transformation_log.csv",
+      "role": "Accuracy formulas, pairing and completed-month calendar transformations without changing observations",
+      "sha256": "ee4fbd138dce975155dd8ee5ae1257f2bb8885ceab9bfbf507553d6e156dc204",
+      "bytes": 1164
+    },
+    {
+      "source": "output/forecasting/model_scorecard_2026_12_10/scorecard_validation.json",
+      "destination": "scorecard_validation.json",
+      "role": "Scorecard checks, database validation and explicit unrelated local metadata-lineage test failure",
+      "sha256": "52e9cd71ff77d444e507e344bcb46c29f0f5be2f7a0042d5709898b8db140952",
+      "bytes": 3495
     }
-  ]
+  ],
+  "publication_mode": "selective",
+  "selected_destinations": [
+    "scorecard_validation.json"
+  ],
+  "previous_manifest_sha256": "fbb39e2eb947119234af16e4c4403cbf0413f6a5143c461eeac583d2e8bff62a",
+  "previous_publication_as_of": "2026-12-10",
+  "previous_reproduce": "Provision the selected records' source files and retain the prior published evidence, then run: python scripts/publish_forecasting_evidence.py --only selected_model_accuracy.csv model_candidate_accuracy.csv postgap_paired_accuracy.csv financing_model_accuracy.csv accuracy_manifest.json selected_model_data_periods.csv model_input_freshness.csv source_freshness.csv financing_data_freshness.csv model_freshness_manifest.json scorecard_transformation_log.csv scorecard_validation.json. Unselected inputs are not reread; retained published files are verified against their prior manifest. This command does not refresh data or rerun models."
 }

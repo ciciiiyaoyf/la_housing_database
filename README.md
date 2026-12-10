@@ -8,6 +8,7 @@ results. The database and source archives must be provisioned separately.
 ## Current forecasting framework
 
 The current reviewed delivery is dated **December 10, 2026**. Start with the
+[model choices, RMSE/MAE, and data-freshness guide](docs/model_selection_accuracy_and_freshness.md),
 [model results](docs/forecasting_results.md) and the
 [assumptions and failure register](docs/forecasting_assumptions_and_failures.md).
 These explain what was estimated, which inputs or models failed, the fallback
@@ -27,6 +28,14 @@ Read the [detailed interpolation report](output/pdf/BVAR_Interpolation_2026_12_1
 and the selected reviewed tables under [current results](output/forecasting/current/).
 Those are published evidence from the stated run, not a live connection to the
 local database. Full generated experiments remain under ignored `output/` paths.
+The [selected-model scorecard](output/forecasting/current/selected_model_accuracy.csv)
+contains all 1,134 choices and both error measures. The
+[data-period table](output/forecasting/current/selected_model_data_periods.csv)
+separates actual fitted history from current input availability; the
+[source calendar](config/source_release_calendar.json) records verified upcoming
+release dates and unknown dates explicitly. Regenerate these reports with
+`python run_model_scorecard.py`; this audits saved results and live DuckDB without
+refreshing sources or fitting models.
 Older narrative reports and intermediate results are retained in Git history or
 the local ignored archive; they are not the active model-selection framework.
 

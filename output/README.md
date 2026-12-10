@@ -10,6 +10,12 @@ before interpreting the tables. These are research outputs dated December 10,
 
 | Published evidence | Meaning |
 |---|---|
+| `selected_model_accuracy.csv`, `model_candidate_accuracy.csv` | Every adopted choice and all saved candidate scores, with RMSE and MAE, matching groups, sample counts, and eligibility. |
+| `postgap_paired_accuracy.csv`, `financing_model_accuracy.csv` | Both error measures for paired interpolation/fallback comparisons and separately scoped M5/M7 experiments. |
+| `selected_model_data_periods.csv`, `model_input_freshness.csv` | Saved fitted periods and actual input-by-input live DuckDB coverage; completed endpoints and benchmark-parent constraints remain explicit. |
+| `source_freshness.csv`, `financing_data_freshness.csv` | Accepted source coverage/provenance, official release calendars, and underlying finance reference periods. |
+| `accuracy_manifest.json`, `model_freshness_manifest.json`, `scorecard_transformation_log.csv` | Source/output hashes, audit timestamps, read-only database identity, formulas, and limitations for the scorecard. |
+| `scorecard_validation.json` | Final focused checks, full-suite result, database validation and the unresolved separate local refresh-lineage failure. |
 | `current_model_choices.csv` | The active county and LA ZIP selection for each outcome/horizon, with model and interpolation flags. |
 | `current_forecasts.csv`, `march_2027_forecasts.csv` | Forecast levels, training periods, information endpoints and target dates; March may have multiple selection policies per ZIP. |
 | `postgap_comparison_by_location.csv`, `zip_postgap_summary.csv` | Recent interpolated-original versus complete-data fallback errors; they do not change the frozen validation ranking. |
@@ -26,6 +32,7 @@ publish only the declared evidence allowlist:
 
 ```powershell
 .\.venv\Scripts\python.exe run_final_forecasting.py --stage all
+.\.venv\Scripts\python.exe run_model_scorecard.py
 .\.venv\Scripts\python.exe scripts/publish_forecasting_evidence.py
 ```
 

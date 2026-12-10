@@ -1,0 +1,85 @@
+{
+  "as_of": "2026-12-10",
+  "scope": "Accuracy/freshness documentation and reproducible reporting; no source refresh or model refit",
+  "full_suite": {
+    "command": "python -m pytest -q tests --basetemp output/pt_scorecard_1210",
+    "passed": 1692,
+    "failed": 1,
+    "seconds": 302.62,
+    "status": "failed_one_unrelated_working_metadata_lineage_check",
+    "failure": "tests/test_construction_proxy_integration.py::test_dictionary_and_methodology_lineage_cover_all_four_scenario_fields"
+  },
+  "focused_final_code": {
+    "command": "python -m pytest -q tests/test_model_scorecard.py tests/test_model_freshness.py tests/test_forecasting_publication.py",
+    "passed": 46,
+    "failed": 0,
+    "seconds": 1.51,
+    "note": "Includes five additional final regression cases added after full-suite collection; no model numerical outputs affected"
+  },
+  "database_validation": {
+    "command": "python run_pipeline.py --stage validate",
+    "exit_code": 0,
+    "structural_errors": 0,
+    "warning_checks": 7,
+    "summary_source": "output/qa/qa_summary.csv",
+    "summary_sha256": "3fbb312df44c9e3cd8afcf8b01ec947dfe123d7e61e6aef07f94993c83056d35",
+    "warnings": [
+      {
+        "check_id": "hsh_quarterly_report_selected_flow_coverage",
+        "failure_count": 10
+      },
+      {
+        "check_id": "hsh_quarterly_report_broken_cover_links",
+        "failure_count": 2
+      },
+      {
+        "check_id": "redfin_zip_provider_percentage_review",
+        "failure_count": 2
+      },
+      {
+        "check_id": "redfin_zip_outside_zillow_spine",
+        "failure_count": 3254
+      },
+      {
+        "check_id": "non_monthly_gaps",
+        "failure_count": 443
+      },
+      {
+        "check_id": "stale_latest_observation",
+        "failure_count": 1
+      },
+      {
+        "check_id": "extreme_zip_zillow_movement",
+        "failure_count": 4
+      }
+    ]
+  },
+  "unrelated_failure_evidence": {
+    "file": "metadata/transformation_log.csv",
+    "working_file_sha256": "97cbb5c65f5f145d29101af43602ceb071580e7b4fc8825f9fea56f7739f3391",
+    "working_file_missing_ids": [
+      "bps_5_plus_distributed_completion_lag_v1",
+      "bps_5_plus_stock_flow_pipeline_v1"
+    ],
+    "git_head_has_both_ids": true,
+    "working_refresh_metadata_excluded_from_commit": true,
+    "action": "Preserved separate refresh working changes; did not overwrite or publish them. Refresh lineage repair remains unresolved outside this reporting update.",
+    "mechanism": "Cleaner replaces all prior transformation-log rows by source_id. Successful census_bps_county cleaning removes downstream construction-proxy entries; later harmonization recreates them. Completion of the separate refresh was not established; intermediate/interrupted state remains possible.",
+    "live_proxy_nonmissing_rows": {
+      "new_apartments_completed_proxy_central": 293,
+      "new_apartments_completed_proxy_slow": 287,
+      "multifamily_under_construction_proxy_central": 293,
+      "multifamily_under_construction_proxy_slow": 287
+    },
+    "selected_forecasts_use_these_construction_proxies": false
+  },
+  "report_checks": {
+    "selected_choices": 1134,
+    "candidate_score_rows": 17772,
+    "source_calendar_verified_on": "2026-12-10",
+    "relative_document_links_valid": true,
+    "published_evidence_hashes_verified": true,
+    "saved_canonical_facts_match_live_audit": true
+  },
+  "native_stata_executed": false
+}

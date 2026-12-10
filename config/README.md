@@ -1,5 +1,12 @@
 # Configuration
 
+`source_release_calendar.json` records official publication schedules verified
+as of December 10, 2026. It separates reference periods, exact scheduled dates,
+approximate windows, unannounced dates, evidence URLs, and model eligibility.
+It is reviewed documentation, not a scheduler or evidence of local ingestion.
+`run_model_scorecard.py` joins it to the live DuckDB freshness audit. Review the
+calendar against official sources when updating the issue date.
+
 `forecasting_finalization.json` freezes the December 10 scope and decisions:
 M1-M4/M8 comparisons, retained M5 payment results, no M6, one exploratory M7,
 fixed lag3/lambda0.20 and validation-only choices. Earlier payment configuration
