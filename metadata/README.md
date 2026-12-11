@@ -17,6 +17,16 @@ input-freshness, and provider-calendar fields. These are report fields, not new
 source observations. The generated scorecard transformation log and manifests
 record formulas, input hashes, audit time, and the unchanged selection policy.
 
+`recent_forecast_dictionary.csv` defines the separate live-data experiment's
+capped training windows, exact per-origin periods, validation-only ranking,
+RMSE/MAE, later assessment and current-feasibility fields. See the
+[recent-training method](../docs/forecasting_recent_windows.md). These fields
+describe new research runs; they do not replace source observations or the
+previously published frozen choices.
+The same dictionary also defines the final fixed-cohort model/window report,
+its separate validation and retrospective rankings, current-fit coverage, and
+the configuration hashes that prevent reuse of mismatched stage evidence.
+
 `final_forecast_dictionary.csv` defines finalization transforms, priors,
 validation choices, operational fallback, dates and uncertainty labels.
 Per-run source provenance, input coverage and transformation logs are under

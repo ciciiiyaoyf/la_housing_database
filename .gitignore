@@ -45,6 +45,12 @@ output/**
 !output/forecasting/current/
 !output/forecasting/current/*.csv
 !output/forecasting/current/*.json
+# Reviewed live-data model/window comparison, with compact ranking evidence.
+!output/forecasting/recent_window_review/
+!output/forecasting/recent_window_review/*.csv
+!output/forecasting/recent_window_review/*.json
+!output/docx/
+!output/docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx
 !output/pdf/
 !output/pdf/BVAR_Interpolation_2026_12_10.pdf
 # Reviewed audit-repair verification only; other QA runs remain local.

@@ -1,5 +1,13 @@
 # Generated results and published evidence
 
+The concise [final model/window Word report](docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx)
+uses the fresh live-DuckDB experiment. Its compact, reviewed
+[evidence bundle](forecasting/recent_window_review/) contains joint winners,
+candidate metrics, exact cohort membership, transformation rules, source hashes
+and QA. Each row pairs one model and window with its own validation/later
+RMSE and MAE. The later-best column is retrospective, not a replacement for
+validation selection. See [rebuild and scope](../docs/forecasting_recent_windows.md).
+
 The current GitHub-visible forecasting results are in
 [`forecasting/current/`](forecasting/current/), with the reviewed
 [interpolation report](pdf/BVAR_Interpolation_2026_12_10.pdf). Read the

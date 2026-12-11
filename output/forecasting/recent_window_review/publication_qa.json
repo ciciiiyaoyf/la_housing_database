@@ -1,0 +1,49 @@
+{
+  "as_of": "2026-12-10",
+  "document": {
+    "docx": "output\\docx\\LA_Housing_Training_Window_Comparison_2026_12_10.docx",
+    "sha256": "90c07862b20e54d863568631d32d5b46eb61f24eb6fb24fedd343b2102d0513f",
+    "table_cells_verified": true,
+    "tables": 2,
+    "rows": 18,
+    "source_csv_sha256": "4be17e93eeec0b17759ab9a9930234d4f3c79cff3a41a2a16fd956f51084c862",
+    "rendered_pages": 2,
+    "all_pages_visually_reviewed": true,
+    "evidence_links_verified": 4,
+    "staged_report_and_evidence_bytes_verified": true
+  },
+  "rankings": {
+    "candidate_rows": 324,
+    "winner_rows": 18,
+    "independent_reconciliation_passed": true,
+    "same_location_cohorts": true,
+    "validation_later_selection_separate": true
+  },
+  "tests": {
+    "full_command": ".venv/Scripts/python.exe -m pytest tests --basetemp=<fresh short repository path>",
+    "full_passed": 1816,
+    "full_sandbox_failures": 4,
+    "sandbox_failure_reason": "Three Windows hardlink access-denied failures and one Git/MSYS namespace permission failure.",
+    "affected_files_host_rerun_passed": 13,
+    "final_recent_tests_passed": 38,
+    "unresolved_failures": 0
+  },
+  "pipeline_validation": {
+    "command": ".venv/Scripts/python.exe run_pipeline.py --stage validate",
+    "exit_code": 0,
+    "errors": 0,
+    "warning_checks": 7
+  },
+  "publication": {
+    "raw_observations_and_database_excluded": true,
+    "exact_bytes_preserved_in_git": true,
+    "required_separate_working_data": "Live writable DuckDB, source archives and local model-run evidence are separately provisioned; Git does not transfer them."
+  },
+  "artifacts_sha256": {
+    "joint_model_window_candidates.csv": "4e00b74c3ab336c360f7f57fbcfa2de4af012d7c6726fa87c78c2f6f9ae195f5",
+    "joint_model_window_winners.csv": "4be17e93eeec0b17759ab9a9930234d4f3c79cff3a41a2a16fd956f51084c862",
+    "joint_model_window_cohorts.csv": "b579467b16da511ea96fe207acb65f77d3fff97c1bbf5289181d07dc031eb915",
+    "review_manifest.json": "91072adec3e1053b2e719afe07be05a74b1b7fd12bc1918367864c53520d8c2b",
+    "review_transformation_log.csv": "5e931b3478d78617f69a82a19fce954e884c27d2403b3c8dd545b9e6fe8e29f8"
+  }
+}

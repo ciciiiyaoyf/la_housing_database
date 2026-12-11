@@ -1,0 +1,40 @@
+{
+  "source_run": "output/forecasting/live_refresh_2026_12_10",
+  "canonical_identity": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "method": "One fixed model/window across the shared cohort; median validation RMSE then MAE; later-best diagnostic separate.",
+  "cohort_rule": "Intersection of usable complete within-window policies across full, rolling60 and rolling48; identical phase origins.",
+  "current_fit_rule": "Current usability establishes the shared cohort; each fixed pair's current usability is reported, not a ranking gate.",
+  "validation_gate": "Entire shared cohort has complete finite stable validation and complete finite later scores; later stability does not affect validation ranking.",
+  "later_gate": "Among validation-eligible pairs with stable later histories across the entire cohort.",
+  "tie_order": "RMSE, MAE, estimator simplicity (no change, AR3, BVAR), full/60/48, family identifier.",
+  "assessment_used_for_selection": false,
+  "retrospective_revised_history": true,
+  "candidate_rows": 324,
+  "winner_rows": 18,
+  "cohort_rows": 18,
+  "sources_sha256": {
+    "county\\scores.csv": "87e715209df8fbb69adf731333dd8dda2da1684195a37b608dae56d4e7f6625c",
+    "county\\forecasts.csv": "a2234a4bf05fa3cfadd6b3ddbf9fa863e9c17efb0285efe9cfc773f6f8585494",
+    "zip\\scores.csv": "09bf79e2532d2e6557244617c37330f2a9722f13168008339eea03f704e5aaa9",
+    "zip\\forecasts.csv": "4f22a311471be9fa4c75492599de941e421429f5f51eb36c280f6cbe678352bf",
+    "resolved_config.json": "ac07eb3365bf09c945d72fd709830bf38e0ffa0f2df5eddec6e93fe91e923c6f",
+    "inputs_verification.json": "86273af99f8c197ba1cd4e535d85fefd3aa32a3362caef8516130709e1a0495a",
+    "county_verification.json": "ef8c05d45571a753e4335e58071b867bb597e8caa70abc0ef3a2e92fd4b06484",
+    "zip_verification.json": "5d64fd1391de986b6c037c108ae42768ef65f7e0e7a2876a8e6e0fce4ba0088a",
+    "finance_verification.json": "9d88c96f8ade5166143515a711be557fa797b2e1d5472cc3f378b7ddcf81e703",
+    "summarize_verification.json": "2f50c9bf243eff8cac1ba5c330b95b9bfa465e47e6d3d28778d5dcf8527b8275",
+    "county\\run_manifest.json": "0fd4277caae2d2422866863c9299c0afed1683622d94b4bd4d8cabf3af8a2231",
+    "county\\live_database_identity.json": "a7549f5ca4b667e07d2ab1ed5e82ee0fd5dbdaacf0f74dde198cb45ba5e9d823",
+    "zip\\run_manifest.json": "c1ef675b9ee1a9eac63c1a5a9b658ae7c718bbb3e4a278f0626010ba5e5be620",
+    "zip\\live_database_identity.json": "a7549f5ca4b667e07d2ab1ed5e82ee0fd5dbdaacf0f74dde198cb45ba5e9d823"
+  },
+  "outputs_sha256": {
+    "joint_model_window_candidates.csv": "4e00b74c3ab336c360f7f57fbcfa2de4af012d7c6726fa87c78c2f6f9ae195f5",
+    "joint_model_window_winners.csv": "4be17e93eeec0b17759ab9a9930234d4f3c79cff3a41a2a16fd956f51084c862",
+    "joint_model_window_cohorts.csv": "b579467b16da511ea96fe207acb65f77d3fff97c1bbf5289181d07dc031eb915",
+    "review_transformation_log.csv": "5e931b3478d78617f69a82a19fce954e884c27d2403b3c8dd545b9e6fe8e29f8"
+  }
+}

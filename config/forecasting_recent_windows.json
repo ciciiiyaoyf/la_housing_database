@@ -1,0 +1,26 @@
+{
+  "as_of": "2026-12-10",
+  "output_directory": "output/forecasting/live_refresh_2026_12_10",
+  "lag": 3,
+  "prior_lambda": 0.2,
+  "common_holdback": 6,
+  "minimum_response_rows": 36,
+  "horizons": [3, 6, 12],
+  "windows": [
+    {"window_id": "full", "months": null, "floor": "2015-01"},
+    {"window_id": "rolling60", "months": 60, "floor": "2015-01"},
+    {"window_id": "rolling48", "months": 48, "floor": "2015-01"}
+  ],
+  "validation_origins": ["2022-01", "2022-04", "2022-07", "2022-10", "2023-01", "2023-04", "2023-07", "2023-10"],
+  "assessment_origins": ["2024-12", "2025-03", "2025-06", "2025-09"],
+  "competitive_families": ["M1", "M2", "M3", "M4", "M8"],
+  "selection": "Complete stable validation histories; lowest RMSE, then MAE, estimator simplicity, full/60/48 window order and specification ID. Choose family and training window jointly using validation only. Require a stable current fit; preserve blocked attempts.",
+  "assessment": "Four matched later retrospective origins; already examined revised-history data, not an untouched final test. Latest validation 12-month target precedes first assessment origin.",
+  "current_origin": "Latest jointly observed completed month for the target and home-value series; no unfinished month or future value enters training.",
+  "macro_layer": "Rebuild the already-authorized nine October 2025 macro midpoints from live DuckDB, persist separately, verify live lineage. Apply only when origin is at least November 2025. No housing fill.",
+  "m5": "Refit retained payment20, rate-only and underlying-price controls on the same windows and evaluation dates; descriptive LA comparison, separate from core selection.",
+  "m6": "Reaudit live data; do not estimate if insufficient or constant.",
+  "m7": "Fresh live-DuckDB refit of fixed debt/baseline pair at July/October 2025 and latest joint origin; short-history hindsight sensitivity outside core selection.",
+  "window_search": "Predeclared three-window comparison, unchanged variables, lag, prior and minimum sample. A shorter available history can shorten a nominal window; exact per-fit starts and level counts are recorded.",
+  "publication": "Separate research experiment; does not overwrite the previously published frozen winner map or raw source files."
+}

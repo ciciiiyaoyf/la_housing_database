@@ -58,6 +58,23 @@ To rerun only the interpolation extension after the base comparison is available
 use `python run_interpolated_forecasting.py --stage all` in the activated project
 environment. Read the reproduction guides before changing data or parameters.
 
+A separate [live-data and recent-training experiment](docs/forecasting_recent_windows.md)
+reruns feasible families from the current DuckDB and compares the full history
+with capped 60- and 48-month windows. Run `python run_recent_forecasting.py --stage all`
+in the activated project environment, then `python -m pytest` and
+`python run_pipeline.py --stage validate`. It uses its own recent validation and
+later assessment dates and writes to `output/forecasting/live_refresh_2026_12_10/`.
+
+The concise [final Word comparison](output/docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx)
+pairs the best model with its training window for every county/ZIP target and
+3-, 6-, and 12-month horizon. It reports validation and later RMSE/MAE for the
+same model, with a separately labeled retrospective winner. The
+[reviewed ranking evidence](output/forecasting/recent_window_review/)
+uses fixed common location cohorts; it does not replace the older operational
+winner map. Rebuild instructions are in the [recent-training guide](docs/forecasting_recent_windows.md).
+Its results require review; the experiment does not replace the published frozen
+winner map or refresh provider sources automatically.
+
 After reviewing a completed rerun, `python scripts/publish_forecasting_evidence.py`
 updates the declared Git-visible result/failure tables and their checksum manifest.
 Commit and push those artifacts with the corresponding code and documentation;

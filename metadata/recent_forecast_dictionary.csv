@@ -1,0 +1,132 @@
+field_or_concept,definition
+experiment,Separate live-DuckDB recent-training comparison dated 2026-12-10; does not overwrite the prior published frozen winner map.
+geo_level,County or postal ZIP; postal ZIP identifiers are not Census ZCTAs.
+geo_id,Source geography identifier with leading zeros preserved; shared controls retain their explicit source geographies in input provenance.
+outcome,Forecast target: p=ZHVI home value; r=smoothed seasonally adjusted ZORI rent; i=active inventory; s=homes sold. ZIP outcomes are native p/r only.
+cohort,Primary system cohort: price_rent for rent; price_only for other modeled targets.
+family,M-family of the multivariate specification; AR3 and NAIVE are separate target-only benchmark estimators.
+spec_id,Deterministic identifier for the declared variables and geography scope; a window_id further identifies its training policy.
+variables,Aliases actually used by the fitted system; benchmark inputs contain only their target.
+estimator,BVAR posterior forecast; AR3 univariate autoregression with three lags; or NAIVE unchanged-level benchmark.
+window_id,full uses an expanding history; rolling60 and rolling48 cap the number of monthly levels including the forecast origin.
+window_months,Nominal maximum monthly levels: 60 or 48; null for expanding full history. The available series may produce a shorter actual history.
+training_floor,January 2015 for the core and M5 window search; an input's later first nonmissing observation can move the actual start forward.
+train_start,"Actual first monthly level used: maximum of the floor and required-series starts, plus origin minus window_months plus one for a capped window. Internal gaps do not reset this date."
+train_end,Actual final monthly level used; equals the forecast origin for every historical and current fit.
+train_start_min,Earliest actual start across the forecast origins represented by this score row; does not imply one fixed rolling-window start.
+train_start_max,Latest actual start across the forecast origins represented by this score row.
+train_start_by_origin,JSON mapping from each forecast origin to its actual training start.
+train_end_min,Earliest fitted endpoint across the scored origins.
+train_end_max,Latest fitted endpoint across the scored origins.
+level_months,"Number of monthly levels in the actual complete fit history, including start and origin."
+level_months_min,Minimum actual number of monthly levels across the score row's fit histories.
+level_months_max,Maximum actual number of monthly levels across the score row's fit histories.
+response_rows,Estimation response count after differencing and the common holdback; with the fixed convention equals complete level_months minus seven.
+minimum_response_rows,36 responses required; at least 43 complete monthly levels under the unchanged differencing and holdback convention.
+lag,Three autoregressive lags; the window comparison does not search lags.
+prior_lambda,Minnesota shrinkage parameter fixed at 0.20; the window comparison does not tune priors.
+common_holdback,Six transformed initial rows held back under the shared fitting convention.
+phase,"validation selects candidates; assessment evaluates them later; current rows use the latest joint input origin and are excluded from selection scores. A delayed input can leave a current-origin forecast with an already realized outcome, recorded separately."
+validation,Eight origins: 2022-01;2022-04;2022-07;2022-10;2023-01;2023-04;2023-07;2023-10.
+assessment,"Four origins: 2024-12;2025-03;2025-06;2025-09. Already examined revised-history assessment, not an untouched final test."
+validation_assessment_separation,"Latest validation 12-month target is 2024-10, before the first assessment origin 2024-12. Later assessment scores never select families or windows."
+origin,Month through which the model trains before producing its forecast path.
+current_origin,Latest completed jointly nonmissing home-value and target month for the core contest. Every system must supply its required inputs through that date or record a failure; no partial current month is accepted.
+horizon,"Forecast steps after origin: 3, 6 or 12 months; distinct from lag length and training-window length."
+target_month,Calendar month origin plus horizon.
+origin_value,Observed target level at the forecast origin.
+predicted,Forecast target level in its original unit after inverse transformation.
+actual,Live-DuckDB observed target level for target_month; unavailable outcomes remain missing.
+error,Predicted level minus actual level; missing current actuals do not produce zero errors.
+rmse,sqrt(mean(error squared)) over the finite matched scored origins; in original target units.
+mae,mean(abs(error)) over the same finite matched scored origins; in original target units.
+error_units,Home value: ZHVI index dollars; rent: ZORI dollars per month; inventory and sales: homes. Do not pool raw errors across these units.
+n,"Count of finite forecast/actual pairs actually scored for this candidate, target, horizon and phase."
+origins,Pipe-separated forecast origins actually contributing finite errors.
+expected_origins,"Required origin count: eight for core/M5 validation, four for their assessment. M7 retains its separately documented two-origin sensitivity."
+expected_origin_months,Exact configured origin list that a complete phase must match.
+complete_origin_cohort,True only when finite scored origins exactly equal the configured origins; incomplete histories are ineligible for selection.
+complete_fixed_origins,Alias of complete_origin_cohort.
+directional_accuracy,Fraction of scored forecasts with the same sign of change from origin_value as the actual target; complementary descriptive metric.
+stable,Own fitted estimator's stability flag; a finite prediction does not establish stability.
+spectral_radius,Largest absolute companion-matrix eigenvalue for the fitted autoregressive dynamics; less than one satisfies the stated stability gate.
+stable_all,All finite scored fits pass their own stability gate; complete origin coverage is a separate requirement.
+stable_forecast_count,Number of scored forecast-origin fits marked stable.
+unstable_forecast_count,Number of scored forecast-origin fits marked unstable; their finite errors remain visible.
+primary_outcome_cohort,Rent uses price_rent; other targets use the non-rent cohort. Only the primary cohort can enter the reported competitive ranking.
+validation_rank,"Within geography/target/horizon, eligible candidates sort by RMSE, MAE, estimator simplicity NAIVE/AR3/BVAR, window order full/rolling60/rolling48, then deterministic specification/estimator identifiers."
+current_usable,True when the validation-ranked candidate has an available stable current fit with a finite prediction when checked.
+current_selection_status,available_stable or blocked_no_feasible_ranked_candidate; blocked choices retain their policy and failure evidence without fabricated forecasts.
+validation_fallback_used,True when current feasibility requires a candidate below rank one; later error scores do not choose the fallback.
+imputed_training_cells,Number of separately authorized macro-layer cells actually used in the current training history; zero for historical core evaluation and housing observations.
+macro_layer,"Nine October 2025 midpoints: eight county unemployment values and LA metro CPI, rebuilt from live September/November anchors with provenance and separate flags. Used only for eligible current origins at or after November 2025."
+information_status,Revised-history research unless separately identified; no historical release-vintage reconstruction or untouched-test claim.
+M5_scope,"Separate LA retained payment20, rate-only and transaction-price controls, matched across declared windows/dates; excluded from core competitive selection."
+M6_scope,"Reaudit only while the input remains insufficient and constant: 20 repeated entries at 0.20. Missing model errors are unavailable, not zero."
+M7_scope,Fresh fixed LA modeled-debt versus baseline pair at July/October 2025 and the latest joint origin; short-history hindsight sensitivity outside core selection.
+canonical_facts_unchanged,Before/after canonical fact identities match; the separate authorized macro layer does not change source observations.
+input_provenance,"Source ID, vintage, retrieval timestamp, filename, checksum and geography retained from current DuckDB inputs and exact manifest lineage."
+transformation_log,"Per-run record of unchanged transforms, inverse transforms, permitted missingness behavior and the new training-window policy; separate from source observations."
+paired_metric_locations,Identical available selected geographies with complete validation and assessment scores; both-period median errors use this same set.
+later_stable_family_diagnostic,Lowest later-assessment RMSE among complete stable BVAR family/window histories; hindsight evidence only and never a validation selection.
+later_stable_overall_diagnostic,Lowest later-assessment RMSE among complete stable candidates including AR3 and NAIVE; hindsight evidence only. Overview counts are restricted to the same current-available selected geography keys.
+matched_selected_vs_full,Validation-selected window-search policy versus the best full-only policy; compare only identical available geography/target/horizon keys and matching scored origin sets.
+config_sha256,SHA-256 of sorted compact UTF-8 JSON run configuration; completed-stage receipts must match before dependencies are reused.
+joint_model_window_cohort,"Fixed intersection of available validation-selected policies across full, 60-month and 48-month windows, with complete validation and assessment origin cohorts. Used only for the retrospective common-location report."
+joint_model_window_candidate,"One family, estimator and training window applied to every location in a target/horizon cohort; values are medians of individual location errors, not a mix of location-specific winners."
+validation_selected_model,"Family or benchmark of the fixed-cohort candidate with lowest median validation RMSE, then median MAE, estimator simplicity and deterministic window order. Later errors do not select this pair."
+validation_selected_window,Training policy paired with validation_selected_model; full/rolling60/rolling48. NAIVE uses a canonical tie-break window only; display N/A because forecasts do not depend on window.
+selected_later_rmse,Median location-level assessment RMSE for the exact validation-selected model/window pair.
+selected_later_mae,Median location-level assessment MAE for the exact validation-selected model/window pair.
+selected_current_usable,"Number of cohort locations with finite stable current forecasts for the validation-selected pair; diagnostic only, not a historical ranking gate."
+later_best_model,"Family or benchmark with lowest assessment median RMSE among validation-eligible pairs with stable complete assessment histories. Hindsight diagnostic, never an adopted choice."
+later_best_window,Training window paired with later_best_model. NAIVE window is not applicable because all windows yield identical forecasts.
+later_best_rmse,Median assessment RMSE of the exact retrospectively best model/window pair on the fixed cohort.
+later_best_mae,Median assessment MAE of the exact retrospectively best RMSE-ranked pair. It need not be the lowest MAE across candidates.
+later_best_current_usable,Number of cohort locations with finite stable current forecasts for the retrospectively best pair.
+review_transformation_log,"Recorded fixed-cohort matching, median error aggregation and separate validation versus retrospective ranking steps; transforms saved forecast evidence, not housing observations."
+locations,Number of locations in the fixed target/horizon comparison cohort.
+geography_ids,Pipe-separated exact geography identifiers in the shared cohort; ZIP leading zeros retained.
+observed_locations,"Number of locations with saved validation candidate records, before complete-cohort eligibility checks."
+current_usable_locations,Number of shared cohort locations with a finite stable current forecast for the fixed candidate pair.
+current_blocked_ids,Shared cohort geography identifiers lacking a finite stable current forecast for the candidate.
+window_display,Reader-facing training window; NAIVE displays not applicable because its forecasts tie across windows.
+validation_eligible,True only when the fixed pair has complete finite stable validation and complete finite later errors across the entire shared cohort. Later stability and current fit coverage do not rank it.
+later_diagnostic_eligible,Validation-eligible fixed pair additionally stable across every assessment location and origin; allowed in the retrospective later ranking.
+eligible_candidates,Number of fixed model/window pairs eligible for the common-cohort validation comparison.
+assessment_used_for_selection,False for the historical validation choice; the distinct later-best columns are explicitly retrospective diagnostics.
+selection_status,"available when a fixed pair meets comparison eligibility; otherwise no_eligible_fixed_pair, without fabricated errors."
+validation_selected_window_display,Reader-facing window for the validation-selected pair; no-change is N/A.
+selected_current_blocked,Cohort geography identifiers without a finite stable current forecast from the validation-selected fixed pair.
+selected_validation_stable,Number of cohort locations with complete stable validation histories for the selected pair.
+selected_later_stable,Number of cohort locations with complete stable later histories for the validation-selected pair; does not determine validation ranking.
+selected_validation_forecast_count,Total scored validation forecast errors across locations for the selected pair.
+selected_later_forecast_count,Total scored assessment forecast errors across locations for the validation-selected pair.
+later_best_window_display,Reader-facing window for the retrospective later-best pair; no-change is N/A.
+later_best_validation_rmse,Median location-level validation RMSE of the retrospectively selected later-best pair; descriptive only.
+later_best_validation_mae,Median location-level validation MAE of the retrospectively selected later-best pair; descriptive only.
+later_best_validation_stable,Number of cohort locations with stable complete validation histories for the retrospective pair.
+later_best_later_stable,Number of cohort locations with stable complete assessment histories for the retrospective pair.
+later_best_validation_forecast_count,Number of scored validation errors across locations for the retrospective pair.
+later_best_later_forecast_count,Number of scored assessment errors across locations for the retrospective pair.
+operation,Named transformation of saved forecast evidence in the review transformation log.
+rule,"Explicit matching, aggregation or ranking rule for a review transformation."
+housing_observations_changed,False: the review only transforms saved evaluation results and never changes housing observations.
+validation_origins,Exact pipe-separated forecast origins shared by every location and window in the validation cohort.
+validation_errors_per_location,Expected scored error count per location in the validation origin cohort.
+validation_complete_locations,"Number of candidate locations with all expected validation origins, finite RMSE/MAE and matching sample counts."
+validation_stable_locations,Number of complete validation locations whose fits are stable at every origin.
+validation_complete,True when the candidate covers the entire fixed cohort with complete finite validation scores on identical origins.
+validation_stable,True when every shared location has complete stable validation histories.
+validation_forecast_count,Sum of scored validation errors over complete candidate locations.
+validation_rmse,Median location-level validation RMSE for the fixed candidate; compare only eligible complete cohorts. Not a pooled RMSE.
+validation_mae,Median location-level validation MAE for the same fixed candidate and cohort.
+assessment_origins,Exact pipe-separated forecast origins shared by every location and window in the assessment cohort.
+assessment_errors_per_location,Expected scored error count per location in the assessment origin cohort.
+assessment_complete_locations,"Number of candidate locations with all expected assessment origins, finite RMSE/MAE and matching sample counts."
+assessment_stable_locations,Number of complete assessment locations whose fits are stable at every origin.
+assessment_complete,True when the candidate covers the entire fixed cohort with complete finite assessment scores on identical origins.
+assessment_stable,True when every shared location has complete stable assessment histories.
+assessment_forecast_count,Sum of scored assessment errors over complete candidate locations.
+assessment_rmse,Median location-level assessment RMSE for the fixed candidate; compare only eligible complete cohorts. Not a pooled RMSE.
+assessment_mae,Median location-level assessment MAE for the same fixed candidate and cohort.

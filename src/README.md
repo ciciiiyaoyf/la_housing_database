@@ -33,6 +33,20 @@ forecast kernel remains unchanged. See [the method guide](../docs/forecasting_in
 one debt sensitivity, transparent current-use fallbacks, Stata exports and the
 detailed report. See `docs/forecasting_finalization.md` for scope and limitations.
 
+`run_recent_forecasting.py` is a separate live-DuckDB experiment using
+`forecasting/recent_run.py`, `recent_windows.py`, `recent_finance.py` and
+`recent_summary.py`. The separate `recent_report.py` reduces saved, verified
+results to fixed-cohort joint model/window rankings and preserves validation
+selection separately from retrospective later rankings. It compares full, capped 60-month and capped 48-month
+training histories while retaining the existing lag, prior, transforms and
+minimum sample. Eight recent validation origins choose the family/window;
+four later assessment origins do not rerank it. Exact starts, source lineage,
+failures and current feasibility remain explicit. See the
+[recent-training method](../docs/forecasting_recent_windows.md) and
+[field dictionary](../metadata/recent_forecast_dictionary.csv); this run does
+not overwrite the published frozen results. Run the full test suite and
+`python run_pipeline.py --stage validate` before declaring a rerun complete.
+
 This package acquires official data, normalizes observations, builds analytical
 tables, materializes DuckDB, validates results, and serves queries. Run the root
 entry points from the project directory. A fresh clone contains code and metadata,

@@ -1,0 +1,6 @@
+operation,rule,housing_observations_changed
+shared_cohort_intersection,Intersect usable complete within-window policy locations across all three windows; retain identical validation/later origin schedules.,False
+fixed_pair_location_medians,"For each family/window/estimator on the entire shared cohort, take separate medians of per-location RMSE and MAE; no pooling or imputation.",False
+joint_validation_selection,"Complete finite stable validation and complete later scores across shared cohort; rank validation RMSE, MAE, simplicity, window, family. Later stability/errors do not rank validation selection.",False
+retrospective_later_ranking,"Among validation-eligible pairs with stable later histories, rank later RMSE then MAE and the same deterministic ties. Descriptive hindsight only.",False
+current_usability_diagnostic,Report currently usable fit counts for each fixed pair; do not exclude a pair from historical ranking because its current fit is unavailable or unstable.,False
