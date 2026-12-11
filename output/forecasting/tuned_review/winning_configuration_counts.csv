@@ -1,0 +1,289 @@
+geo_level,outcome,horizon,family,window_id,lag,prior_lambda,rate_mode,rate_prior_mean,seasonal,window_display,mortgage_rate_specification,selected_locations,target_name,geography_name
+county,i,3,M1,full,1,0.5,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,3,M2,full,1,0.5,difference,0,True,Full history,Monthly percentage-point changes,2,Active inventory,County-level results
+county,i,3,M2,rolling60,1,0.5,difference,0,True,5 years,Monthly percentage-point changes,2,Active inventory,County-level results
+county,i,3,M2,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,2,Active inventory,County-level results
+county,i,3,M3,full,3,0.5,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,6,M1,rolling60,6,0.5,level,1,True,5 years,Not included,1,Active inventory,County-level results
+county,i,6,M2,rolling60,1,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Active inventory,County-level results
+county,i,6,M3,full,1,0.5,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,6,M3,full,3,0.20000000000000001,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,6,M3,full,3,0.5,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,6,M3,rolling60,3,0.5,level,1,True,5 years,Not included,1,Active inventory,County-level results
+county,i,6,M4,full,1,0.5,level,1,True,Full history,Not included,2,Active inventory,County-level results
+county,i,12,M1,full,3,0.5,level,1,False,Full history,Not included,1,Active inventory,County-level results
+county,i,12,M1,full,6,0.5,level,1,False,Full history,Not included,1,Active inventory,County-level results
+county,i,12,M2,rolling48,3,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,1,Active inventory,County-level results
+county,i,12,M3,full,3,0.5,level,1,True,Full history,Not included,1,Active inventory,County-level results
+county,i,12,M3,full,6,0.5,level,1,False,Full history,Not included,3,Active inventory,County-level results
+county,i,12,M3,rolling48,3,0.5,level,1,True,4 years,Not included,1,Active inventory,County-level results
+county,p,3,M1,rolling60,3,0.5,level,1,True,5 years,Not included,2,Home value,County-level results
+county,p,3,M3,rolling60,3,0.5,level,1,False,5 years,Not included,1,Home value,County-level results
+county,p,3,M4,full,3,0.5,level,1,True,Full history,Not included,1,Home value,County-level results
+county,p,3,M4,rolling60,3,0.5,level,1,True,5 years,Not included,4,Home value,County-level results
+county,p,6,M1,rolling60,3,0.5,level,1,True,5 years,Not included,1,Home value,County-level results
+county,p,6,M2,full,3,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Home value,County-level results
+county,p,6,M2,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Home value,County-level results
+county,p,6,M3,full,3,0.5,level,1,True,Full history,Not included,1,Home value,County-level results
+county,p,6,M3,rolling60,3,0.5,level,1,True,5 years,Not included,1,Home value,County-level results
+county,p,6,M4,full,3,0.5,level,1,True,Full history,Not included,1,Home value,County-level results
+county,p,6,M4,rolling60,3,0.5,level,1,True,5 years,Not included,2,Home value,County-level results
+county,p,12,M2,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Home value,County-level results
+county,p,12,M2,rolling60,6,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Home value,County-level results
+county,p,12,M3,full,3,0.5,level,1,True,Full history,Not included,1,Home value,County-level results
+county,p,12,M3,full,6,0.5,level,1,True,Full history,Not included,1,Home value,County-level results
+county,p,12,M3,rolling48,3,0.5,level,1,False,4 years,Not included,1,Home value,County-level results
+county,p,12,M3,rolling60,3,0.5,level,1,True,5 years,Not included,2,Home value,County-level results
+county,p,12,M8,rolling48,3,0.5,difference,0,True,4 years,Monthly percentage-point changes,1,Home value,County-level results
+county,r,3,M3,full,3,0.20000000000000001,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,3,M3,full,3,0.5,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,3,M3,full,6,0.20000000000000001,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,3,M3,full,6,0.5,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,3,M3,rolling48,1,0.5,level,1,False,4 years,Not included,1,Rent,County-level results
+county,r,3,M3,rolling60,3,0.5,level,1,False,5 years,Not included,1,Rent,County-level results
+county,r,6,M3,full,1,0.050000000000000003,level,1,False,Full history,Not included,2,Rent,County-level results
+county,r,6,M3,full,3,0.20000000000000001,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,6,M3,full,6,0.5,level,1,False,Full history,Not included,2,Rent,County-level results
+county,r,6,M3,rolling48,3,0.5,level,1,True,4 years,Not included,1,Rent,County-level results
+county,r,12,M3,full,1,0.050000000000000003,level,1,True,Full history,Not included,1,Rent,County-level results
+county,r,12,M3,full,3,0.5,level,1,False,Full history,Not included,1,Rent,County-level results
+county,r,12,M3,full,6,0.5,level,1,False,Full history,Not included,2,Rent,County-level results
+county,r,12,M3,rolling60,3,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,County-level results
+county,r,12,M3,rolling60,3,0.5,level,1,True,5 years,Not included,1,Rent,County-level results
+county,s,3,M4,full,1,0.050000000000000003,level,1,True,Full history,Not included,1,Homes sold,County-level results
+county,s,3,M4,full,1,0.5,level,1,True,Full history,Not included,4,Homes sold,County-level results
+county,s,3,M4,full,3,0.050000000000000003,level,1,True,Full history,Not included,2,Homes sold,County-level results
+county,s,3,M4,rolling60,6,0.050000000000000003,level,1,True,5 years,Not included,1,Homes sold,County-level results
+county,s,6,M4,full,1,0.5,level,1,True,Full history,Not included,3,Homes sold,County-level results
+county,s,6,M4,full,6,0.050000000000000003,level,1,True,Full history,Not included,1,Homes sold,County-level results
+county,s,6,M4,full,6,0.5,level,1,False,Full history,Not included,2,Homes sold,County-level results
+county,s,6,M4,rolling48,3,0.050000000000000003,level,1,True,4 years,Not included,1,Homes sold,County-level results
+county,s,6,M4,rolling60,1,0.20000000000000001,level,1,True,5 years,Not included,1,Homes sold,County-level results
+county,s,12,M4,rolling48,1,0.5,level,1,True,4 years,Not included,4,Homes sold,County-level results
+county,s,12,M4,rolling48,3,0.050000000000000003,level,1,False,4 years,Not included,1,Homes sold,County-level results
+county,s,12,M4,rolling48,3,0.050000000000000003,level,1,True,4 years,Not included,1,Homes sold,County-level results
+county,s,12,M4,rolling60,1,0.5,level,1,True,5 years,Not included,1,Homes sold,County-level results
+county,s,12,M4,rolling60,6,0.050000000000000003,level,1,True,5 years,Not included,1,Homes sold,County-level results
+zip,p,3,M1,full,3,0.5,level,1,False,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M1,full,6,0.5,level,1,True,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M2,rolling48,3,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M3,full,3,0.5,level,1,False,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M3,rolling48,3,0.5,level,1,False,4 years,Not included,4,Home value,Postal ZIP-level results in LA County
+zip,p,3,M3,rolling60,3,0.5,level,1,True,5 years,Not included,2,Home value,Postal ZIP-level results in LA County
+zip,p,3,M3,rolling60,6,0.5,level,1,False,5 years,Not included,10,Home value,Postal ZIP-level results in LA County
+zip,p,3,M3,rolling60,6,0.5,level,1,True,5 years,Not included,4,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,full,3,0.5,level,1,True,Full history,Not included,3,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,full,6,0.5,level,1,True,Full history,Not included,11,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling48,3,0.20000000000000001,level,1,False,4 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling48,3,0.5,level,1,False,4 years,Not included,6,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling48,3,0.5,level,1,True,4 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling48,6,0.5,level,1,False,4 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling60,3,0.5,level,1,False,5 years,Not included,35,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling60,3,0.5,level,1,True,5 years,Not included,76,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling60,6,0.20000000000000001,level,1,False,5 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling60,6,0.5,level,1,False,5 years,Not included,12,Home value,Postal ZIP-level results in LA County
+zip,p,3,M4,rolling60,6,0.5,level,1,True,5 years,Not included,103,Home value,Postal ZIP-level results in LA County
+zip,p,6,M1,rolling60,1,0.5,level,1,True,5 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M2,rolling48,6,0.050000000000000003,difference,0,False,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,full,3,0.20000000000000001,level,1,True,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,full,3,0.5,level,1,True,Full history,Not included,2,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,full,6,0.5,level,1,True,Full history,Not included,2,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,rolling48,3,0.5,level,1,False,4 years,Not included,5,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,rolling60,3,0.5,level,1,True,5 years,Not included,21,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,rolling60,6,0.5,level,1,False,5 years,Not included,2,Home value,Postal ZIP-level results in LA County
+zip,p,6,M3,rolling60,6,0.5,level,1,True,5 years,Not included,9,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,full,3,0.5,level,1,True,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,full,6,0.5,level,1,True,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,rolling48,3,0.5,level,1,True,4 years,Not included,4,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,rolling60,3,0.5,level,1,True,5 years,Not included,91,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,rolling60,6,0.5,level,1,False,5 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,6,M4,rolling60,6,0.5,level,1,True,5 years,Not included,129,Home value,Postal ZIP-level results in LA County
+zip,p,6,M8,rolling48,3,0.5,difference,0,True,4 years,Monthly percentage-point changes,2,Home value,Postal ZIP-level results in LA County
+zip,p,6,M8,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M2,full,6,0.5,level,0.94999999999999996,True,Full history,Level (prior mean 0.95),1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M2,rolling48,1,0.5,difference,0,False,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M2,rolling48,1,0.5,difference,0,True,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M2,rolling48,6,0.050000000000000003,difference,0,False,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,full,3,0.5,level,1,False,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,full,3,0.5,level,1,True,Full history,Not included,33,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,full,6,0.5,level,1,True,Full history,Not included,37,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling48,1,0.5,level,1,False,4 years,Not included,7,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling48,3,0.5,level,1,False,4 years,Not included,7,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling48,3,0.5,level,1,True,4 years,Not included,43,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling48,6,0.5,level,1,False,4 years,Not included,9,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling60,3,0.5,level,1,True,5 years,Not included,6,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling60,6,0.5,level,1,False,5 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M3,rolling60,6,0.5,level,1,True,5 years,Not included,35,Home value,Postal ZIP-level results in LA County
+zip,p,12,M4,full,6,0.5,level,1,True,Full history,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M4,rolling48,3,0.5,level,1,False,4 years,Not included,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M8,rolling48,3,0.20000000000000001,difference,0,True,4 years,Monthly percentage-point changes,1,Home value,Postal ZIP-level results in LA County
+zip,p,12,M8,rolling48,3,0.5,difference,0,True,4 years,Monthly percentage-point changes,82,Home value,Postal ZIP-level results in LA County
+zip,p,12,M8,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,6,Home value,Postal ZIP-level results in LA County
+zip,r,3,M1,full,1,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,1,0.20000000000000001,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,1,0.5,level,1,False,Full history,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,1,0.5,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,6,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,6,0.5,level,1,False,Full history,Not included,6,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,full,6,0.5,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling48,1,0.20000000000000001,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling48,1,0.5,level,1,False,4 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling48,3,0.20000000000000001,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling48,3,0.20000000000000001,level,1,True,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling48,6,0.5,level,1,False,4 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,1,0.050000000000000003,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,1,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,3,0.050000000000000003,level,1,False,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,3,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,6,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M1,rolling60,6,0.5,level,1,False,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,full,1,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,full,3,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,full,6,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,full,6,0.20000000000000001,difference,0,True,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling48,1,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling48,1,0.5,difference,0,False,4 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling48,6,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,1,0.050000000000000003,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,1,0.20000000000000001,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,1,0.20000000000000001,difference,0,True,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,1,0.5,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,1,0.5,difference,0,True,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,3,0.5,difference,0,False,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,6,0.050000000000000003,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,6,0.20000000000000001,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M2,rolling60,6,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,1,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,3,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,3,0.20000000000000001,level,1,False,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,6,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,6,0.5,level,1,False,Full history,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,full,6,0.5,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling48,3,0.5,level,1,True,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling48,6,0.050000000000000003,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling48,6,0.20000000000000001,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling48,6,0.5,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling60,1,0.050000000000000003,level,1,False,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling60,3,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling60,6,0.5,level,1,False,5 years,Not included,4,Rent,Postal ZIP-level results in LA County
+zip,r,3,M3,rolling60,6,0.5,level,1,True,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,1,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,1,0.5,difference,0,False,Full history,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,1,0.5,difference,0,True,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,3,0.5,difference,0,False,Full history,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,6,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,6,0.5,difference,0,False,Full history,Monthly percentage-point changes,4,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,full,6,0.5,level,1,True,Full history,Level (prior mean 1),1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling48,1,0.050000000000000003,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling48,1,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling48,3,0.5,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling60,1,0.050000000000000003,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling60,1,0.5,difference,0,False,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,3,M8,rolling60,6,0.5,difference,0,False,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,full,1,0.20000000000000001,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,full,3,0.5,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,full,6,0.5,level,1,True,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling48,1,0.5,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling48,3,0.20000000000000001,level,1,True,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling48,3,0.5,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling48,3,0.5,level,1,True,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,1,0.050000000000000003,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,1,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,1,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,1,0.5,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,3,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,3,0.5,level,1,False,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,3,0.5,level,1,True,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,6,0.20000000000000001,level,1,False,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M1,rolling60,6,0.5,level,1,True,5 years,Not included,5,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,1,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,1,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,1,0.5,difference,0,False,Full history,Monthly percentage-point changes,3,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,6,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,6,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,6,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,full,6,0.5,level,0.94999999999999996,True,Full history,Level (prior mean 0.95),1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling48,1,0.5,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling48,6,0.20000000000000001,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,1,0.050000000000000003,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,1,0.20000000000000001,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,1,0.20000000000000001,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,1,0.5,difference,0,False,5 years,Monthly percentage-point changes,3,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,1,0.5,difference,0,True,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,6,0.20000000000000001,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,6,0.20000000000000001,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M2,rolling60,6,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,full,1,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,full,1,0.5,level,1,False,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,full,6,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,full,6,0.20000000000000001,level,1,False,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,full,6,0.5,level,1,False,Full history,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,rolling48,6,0.20000000000000001,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,rolling48,6,0.5,level,1,False,4 years,Not included,4,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,rolling60,3,0.5,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,rolling60,6,0.5,level,1,False,5 years,Not included,6,Rent,Postal ZIP-level results in LA County
+zip,r,6,M3,rolling60,6,0.5,level,1,True,5 years,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,1,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,1,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,3,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,3,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,6,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,6,0.5,difference,0,False,Full history,Monthly percentage-point changes,5,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,full,6,0.5,level,0.94999999999999996,True,Full history,Level (prior mean 0.95),2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,rolling48,1,0.5,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,rolling60,1,0.050000000000000003,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,rolling60,3,0.20000000000000001,difference,0,True,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,rolling60,3,0.5,difference,0,False,5 years,Monthly percentage-point changes,2,Rent,Postal ZIP-level results in LA County
+zip,r,6,M8,rolling60,6,0.5,difference,0,False,5 years,Monthly percentage-point changes,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,1,0.20000000000000001,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,1,0.5,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,1,0.5,level,1,True,Full history,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,3,0.050000000000000003,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,6,0.5,level,1,False,Full history,Not included,4,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,full,6,0.5,level,1,True,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling48,1,0.5,level,1,False,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling48,3,0.5,level,1,False,4 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,1,0.20000000000000001,level,1,True,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,1,0.5,level,1,False,5 years,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,1,0.5,level,1,True,5 years,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,3,0.20000000000000001,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,3,0.5,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,6,0.050000000000000003,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,6,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,6,0.20000000000000001,level,1,True,5 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,6,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M1,rolling60,6,0.5,level,1,True,5 years,Not included,4,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,1,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,1,0.050000000000000003,difference,0,True,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,1,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,1,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,3,0.20000000000000001,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,3,0.5,difference,0,True,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,6,0.050000000000000003,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,full,6,0.5,level,0.94999999999999996,True,Full history,Level (prior mean 0.95),2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,rolling60,1,0.050000000000000003,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,rolling60,1,0.20000000000000001,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,rolling60,1,0.5,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M2,rolling60,6,0.050000000000000003,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,full,1,0.5,level,1,True,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,full,3,0.5,level,1,False,Full history,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,full,6,0.050000000000000003,level,1,False,Full history,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,full,6,0.5,level,1,False,Full history,Not included,4,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,full,6,0.5,level,1,True,Full history,Not included,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling48,1,0.5,level,1,False,4 years,Not included,2,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling48,3,0.5,level,1,True,4 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,1,0.20000000000000001,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,1,0.5,level,1,False,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,3,0.5,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,6,0.050000000000000003,level,1,True,5 years,Not included,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,6,0.5,level,1,False,5 years,Not included,7,Rent,Postal ZIP-level results in LA County
+zip,r,12,M3,rolling60,6,0.5,level,1,True,5 years,Not included,13,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,full,3,0.5,difference,0,False,Full history,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,full,6,0.5,difference,0,False,Full history,Monthly percentage-point changes,3,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,full,6,0.5,level,0.94999999999999996,False,Full history,Level (prior mean 0.95),1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,rolling48,3,0.5,difference,0,False,4 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,rolling60,3,0.5,difference,0,True,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County
+zip,r,12,M8,rolling60,6,0.5,difference,0,False,5 years,Monthly percentage-point changes,1,Rent,Postal ZIP-level results in LA County

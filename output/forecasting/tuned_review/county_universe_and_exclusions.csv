@@ -1,0 +1,59 @@
+geo_id,county_fips,county_name,eligible_core,reason
+COUNTY_06001,06001,Alameda County,True,eligible_live_core
+COUNTY_06003,06003,California county 06003,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06005,06005,California county 06005,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06007,06007,California county 06007,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06009,06009,California county 06009,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06011,06011,California county 06011,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06013,06013,California county 06013,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06015,06015,California county 06015,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06017,06017,California county 06017,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06019,06019,California county 06019,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06021,06021,California county 06021,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06023,06023,California county 06023,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06025,06025,California county 06025,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06027,06027,California county 06027,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06029,06029,California county 06029,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06031,06031,California county 06031,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06033,06033,California county 06033,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06035,06035,California county 06035,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06037,06037,Los Angeles County,True,eligible_live_core
+COUNTY_06039,06039,California county 06039,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06041,06041,California county 06041,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06043,06043,California county 06043,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06045,06045,California county 06045,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06047,06047,California county 06047,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06049,06049,California county 06049,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06051,06051,California county 06051,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06053,06053,California county 06053,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06055,06055,California county 06055,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06057,06057,California county 06057,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06059,06059,Orange County,True,eligible_live_core
+COUNTY_06061,06061,California county 06061,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06063,06063,California county 06063,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06065,06065,Riverside County,True,eligible_live_core
+COUNTY_06067,06067,Sacramento County,True,eligible_live_core
+COUNTY_06069,06069,California county 06069,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06071,06071,San Bernardino County,True,eligible_live_core
+COUNTY_06073,06073,San Diego County,True,eligible_live_core
+COUNTY_06075,06075,California county 06075,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06077,06077,California county 06077,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06079,06079,California county 06079,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06081,06081,California county 06081,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06083,06083,California county 06083,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06085,06085,Santa Clara County,True,eligible_live_core
+COUNTY_06087,06087,California county 06087,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06089,06089,California county 06089,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06091,06091,California county 06091,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06093,06093,California county 06093,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06095,06095,California county 06095,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06097,06097,California county 06097,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06099,06099,California county 06099,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06101,06101,California county 06101,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06103,06103,California county 06103,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06105,06105,California county 06105,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06107,06107,California county 06107,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06109,06109,California county 06109,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06111,06111,California county 06111,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06113,06113,California county 06113,False,no_nonmissing_live_DuckDB_core:p|i
+COUNTY_06115,06115,California county 06115,False,no_nonmissing_live_DuckDB_core:p|i

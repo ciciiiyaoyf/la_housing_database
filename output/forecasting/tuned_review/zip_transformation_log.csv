@@ -1,0 +1,11 @@
+alias,variable_id,variant,formula,inverse,missing_policy
+p,zhvi,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+r,zori_smoothed_sa,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+ci,active_inventory,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+cs,homes_sold,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+cn,new_listings,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+cu,unemployment_rate,level,percentage-point level,identity,reject internal gaps; no housing fills; flagged authorized macro overlay current only
+m,mortgage_rate_30y_monthly_average,level,percentage-point level,identity,reject internal gaps; no housing fills; flagged authorized macro overlay current only
+c,cpi_u_all_items_la_nsa,level,100*log(value[t]/value[t-1]),origin_value*exp(cumulative_prediction/100),reject internal gaps; no housing fills; flagged authorized macro overlay current only
+m,mortgage_rate_30y_monthly_average,difference,m[t]-m[t-1] in percentage points,origin_rate+cumulative_predicted_changes,same observed response sample; first transformed month discarded
+month_Feb_to_Dec,forecast_calendar_month_dummies,seasonal,11 deterministic monthly indicators; January reference,included in recursive forecast equation,calendar only; no observation imputation

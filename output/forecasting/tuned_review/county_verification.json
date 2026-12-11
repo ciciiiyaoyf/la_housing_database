@@ -1,0 +1,21 @@
+{
+  "canonical_before": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "canonical_after": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "canonical_facts_unchanged": true,
+  "source_code_sha256": "8e7eb6021dee0326645b10a29461f86e42146605a8e0d73e00a0b9bb31729b86",
+  "config_sha256": "5dc25556344c05f2f91f988e5b38185bceb1d1a06d03413371b542c64b66e3c6",
+  "result": {
+    "later_current_forecasts": 3800,
+    "later_current_failures": 0,
+    "geographies": 8,
+    "fits": 35544,
+    "validation_forecasts": 178992,
+    "partial_geography_limit": null
+  }
+}

@@ -30,3 +30,17 @@ src/benchmark/pipeline.py -text whitespace=cr-at-eol,-blank-at-eof
 src/benchmark/pums.py -text whitespace=cr-at-eol,-blank-at-eof
 src/benchmark/qa.py -text whitespace=cr-at-eol,-blank-at-eof
 src/benchmark/schema.py -text whitespace=cr-at-eol,-blank-at-eof
+
+# Preserve reviewed tuning evidence bytes and their publication checksums.
+output/forecasting/tuned_review/*.csv -text whitespace=cr-at-eol,-blank-at-eof
+output/forecasting/tuned_review/*.json -text whitespace=cr-at-eol,-blank-at-eof
+
+# Keep the recorded tuning source/config/dictionary file hashes stable on checkout.
+run_tuned_forecasting.py text eol=lf
+config/forecasting_tuning.json text eol=lf
+metadata/tuned_forecast_dictionary.csv text eol=lf
+src/forecasting/tuning_core.py text eol=lf
+src/forecasting/tuning_evidence.py text eol=lf
+src/forecasting/tuning_finance.py text eol=lf
+src/forecasting/tuning_run.py text eol=lf
+src/forecasting/tuning_selection.py text eol=lf

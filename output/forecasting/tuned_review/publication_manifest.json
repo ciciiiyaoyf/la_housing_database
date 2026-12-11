@@ -1,0 +1,240 @@
+{
+  "publication": "Reviewed December 11, 2026 BVAR tuning evidence",
+  "published_at_utc": "2026-12-11T09:12:37.817950+00:00",
+  "source_directory": "output/forecasting/bvar_tuning_2026_12_11",
+  "source_of_record": "Live writable DuckDB; refits read observed inputs and source lineage from the database, never raw archives or saved panel exports",
+  "canonical_identity": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "config_sha256": "5dc25556344c05f2f91f988e5b38185bceb1d1a06d03413371b542c64b66e3c6",
+  "core_source_code_sha256": "8e7eb6021dee0326645b10a29461f86e42146605a8e0d73e00a0b9bb31729b86",
+  "code_file_sha256": {
+    "run_tuned_forecasting.py": "31b754eaa8278f4b83ef65388cd9eac1c3a8ccf8d4a6ea6a7a3fb087fb721918",
+    "config/forecasting_tuning.json": "e7bdc9818c121aac170609818cadcbd0b56a7c1124d9f07d211217160f06043d",
+    "metadata/tuned_forecast_dictionary.csv": "22e0955584d1536e6050e22087e63b775cedafe0067ae6fc393675b2b0efc9db",
+    "src/forecasting/tuning_core.py": "588f8d1341588cba50794b0d93d10b93e7bc1f6a3eaaafa706b10f0b394616cb",
+    "src/forecasting/tuning_evidence.py": "a59ff82abfc099ac57411232b8bcf985cd94636ee6071b77c2671455f13654b3",
+    "src/forecasting/tuning_finance.py": "4d77a301d20c04ab9dce5ef46bd20090227cc16f6241a8dd3737b45d3102e8a7",
+    "src/forecasting/tuning_run.py": "734b87471eb2aee92d9d11a30adafebb44575fe44902997f69b1b9ad55141378",
+    "src/forecasting/tuning_selection.py": "3b580667aa088441e651b7055c5db8939d2eb698525f05026a0b47bf968885bf"
+  },
+  "primary_results": [
+    "best_bvar_by_location.csv",
+    "performance_overview.csv"
+  ],
+  "aggregation": "Separate medians of per-location RMSE and MAE; each location uses its own validation-selected configuration",
+  "comparison_cohort": "Identical locations with complete finite errors in both periods for tuned BVAR, fixed-lag/prior BVAR, and AR3; later stability is reported without removing forecasts",
+  "baseline_definition": "Best validation-stable BVAR family/window with fixed lag3, lambda0.2, rate levels, unit rate prior, no monthly dummies",
+  "validation_origins": [
+    "2022-01",
+    "2022-04",
+    "2022-07",
+    "2022-10",
+    "2023-01",
+    "2023-04",
+    "2023-07",
+    "2023-10"
+  ],
+  "assessment_origins": [
+    "2024-12",
+    "2025-03",
+    "2025-06",
+    "2025-09"
+  ],
+  "assessment_used_for_selection": false,
+  "family_scope": {
+    "core": "M1, M2, M3, M4, M8; county M8 is LA-only",
+    "M5": "LA-only financing experiment assessed separately",
+    "M6": "Not estimable: only 20 nonmissing constant levels",
+    "M7": "Short-history hindsight sensitivity only; no validated tuned winner"
+  },
+  "limitations": [
+    "Best means best within the declared grid, selected only by validation errors and stability requirements.",
+    "Revised historical data and already-examined later period; no untouched final-test claim.",
+    "Median RMSE and MAE summarize location-specific policies; they do not identify one universal configuration.",
+    "No housing interpolation or county-to-ZIP housing fills; shared controls retain source geography.",
+    "The previously authorized nine October 2025 macro estimates remain separately flagged.",
+    "Three ZIP 91301 current rent choices have a missing November 2023 ZORI input; ZIP 91767 12-month home-value choice fails current stability.",
+    "M6 errors are unavailable; M7 is excluded from winner rankings.",
+    "Source manifests also reference larger ignored local artifacts that are not distributed in this compact bundle.",
+    "Database, raw/source archives, large model panels and full candidate forecasts require separate provisioning or local regeneration; Git does not transfer them."
+  ],
+  "reproduction_commands": [
+    "python run_tuned_forecasting.py --stage inputs",
+    "python run_tuned_forecasting.py --stage county --workers 4",
+    "python run_tuned_forecasting.py --stage zip --workers 4",
+    "python run_tuned_forecasting.py --stage finance",
+    "python run_tuned_forecasting.py --stage summarize",
+    "python -m pytest",
+    "python run_pipeline.py --stage validate"
+  ],
+  "publication_method": "Each included file is copied byte-for-byte from its recorded source after source-manifest verification. This manifest records the exact allowlist and hashes; it is not a full database or a document.",
+  "artifacts": {
+    "baseline_reconciliation_summary.json": {
+      "source": "output/qa/bvar_tuning_20261211/baseline_reconciliation_summary.json",
+      "sha256": "a3cd388236a6178131061aba04e488cd6593ca049649730f7c84b743426b50b3",
+      "bytes": 1591
+    },
+    "best_bvar_by_location.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/best_bvar_by_location.csv",
+      "sha256": "bbf72e9b83696aab0b53c78bfef715210b5ab526d00a964b5aff63f12fa51fe2",
+      "bytes": 244161
+    },
+    "county_input_coverage.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/county/input_coverage.csv",
+      "sha256": "fdac40f03752faa8695f239aba9e9bcd7b291cf5e77b8f66dfbd8d4d79408402",
+      "bytes": 48422
+    },
+    "county_run_manifest.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/county/run_manifest.json",
+      "sha256": "a8cc175da3851833cdebcc313b1d124983e93f4a54f51741f4122a11bf866149",
+      "bytes": 2787
+    },
+    "county_transformation_log.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/county/transformation_log.csv",
+      "sha256": "a521eeccb77914809b67654b080750b41a3c56a535e6a7ec8512be30edd5f3ae",
+      "bytes": 1840
+    },
+    "county_universe_and_exclusions.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/county/county_universe_and_exclusions.csv",
+      "sha256": "b1e21511ab6096dc31b01faa7794d3a55261c8bb87e8886387fe7bd2c5462f78",
+      "bytes": 4796
+    },
+    "county_verification.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/county_verification.json",
+      "sha256": "b895a2269484f2e69fa2254163703c7329fb06eb1c13db227ba61dbb10c7e1b9",
+      "bytes": 683
+    },
+    "family_paired_performance.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/family_paired_performance.csv",
+      "sha256": "77a0ca3b26422201cc0e0a163cd76f73aa943386b76f9f9b2cca0ff5b5ebdb42",
+      "bytes": 86853
+    },
+    "family_tuning_improvements.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/family_tuning_improvements.csv",
+      "sha256": "92c66406dfedc9c4c97e6f06498beb65cd917ddc5d9fb6d4617a0a1f0e03329d",
+      "bytes": 47957
+    },
+    "family_tuning_vs_finite_baseline.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/family_tuning_vs_finite_baseline.csv",
+      "sha256": "882b2b193c772278fb64c96c6108ab804655444dfc6557555dd84ac992f6cb69",
+      "bytes": 89720
+    },
+    "finance_input_coverage.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/input_coverage.csv",
+      "sha256": "196c96b7ea9735b432ec88b16361f375dd82aab1e58217a698bcc1a312230389",
+      "bytes": 456
+    },
+    "finance_run_summary.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/run_summary.json",
+      "sha256": "621a1efce47d985a9f23b7d953a084b57d93f52491a86d2b4e5161a6919416c4",
+      "bytes": 1443
+    },
+    "finance_source_manifest.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/artifact_manifest.json",
+      "sha256": "c0a677a13ecf3387b3e71d7d524d3701cf25e1b9ca2f0c8dc5ec247ddd618c3a",
+      "bytes": 2720
+    },
+    "finance_transformation_log.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/transformation_log.csv",
+      "sha256": "12dbd64a3d8ff0cfda510208b953d54441aca603c48ce3e408a7db233e54bf32",
+      "bytes": 3477
+    },
+    "finance_variable_contract.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/variable_contract.csv",
+      "sha256": "33d0bd45a4894787ea2f89894725532a34fa85c50a40ab2e8d76f85c85466f13",
+      "bytes": 3003
+    },
+    "finance_verification.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance_verification.json",
+      "sha256": "5e13115a398b88b6a4cac4c23f07b86b96ea13b269f73c6a7f5ef4f06961b7cb",
+      "bytes": 2007
+    },
+    "inputs_verification.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/inputs_verification.json",
+      "sha256": "de320eeefe7245ac94a5d83b0d9b9f4321262ad39c8d111f66f819389957127e",
+      "bytes": 553
+    },
+    "live_database_identity.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/live_database_identity.json",
+      "sha256": "52a3503ef14c18b0358cd511c594ee2701fc56bd046cc8b9bf879d6bde1b102d",
+      "bytes": 96
+    },
+    "m5_assessment_scores.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/m5_assessment_scores.csv",
+      "sha256": "9d87623fc90cf48e781c08a8dd83a66bce0d0f49cce5677afe52017600438e2b",
+      "bytes": 19372
+    },
+    "m5_improvement_comparison.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/m5_improvement_comparison.csv",
+      "sha256": "7866fcfd4188b6e70b5210cda7599ba83caab17bab2b20137a528d39ff4b1d0d",
+      "bytes": 10864
+    },
+    "m5_selected.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/m5_selected.csv",
+      "sha256": "68d5280550572f2eb4f598fe369ccd22e40ace5890052d3b0182a5782979dc67",
+      "bytes": 11476
+    },
+    "m6_status.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/m6_status.json",
+      "sha256": "5b8f5ddedc17fceedfc2e282d9472f184eab4ff505607c440a2c5d5b6390a712",
+      "bytes": 566
+    },
+    "m7_status.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/finance/m7_status.json",
+      "sha256": "039a09b1ecc2979ff2139ea69953328d03a72e5a3406b6c19113578912f02da4",
+      "bytes": 666
+    },
+    "paired_performance_summary.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/paired_performance_summary.csv",
+      "sha256": "c100c7deb4585cf71e340bbe91a923c63943a6f21cdaeceb91e089a46bacf8e5",
+      "bytes": 30129
+    },
+    "performance_overview.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/performance_overview.csv",
+      "sha256": "506f790332438d1e7494da7400e36287cc7aa505aaecda24cefd3939dd6ed5ad",
+      "bytes": 5273
+    },
+    "resolved_config.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/resolved_config.json",
+      "sha256": "127f602accc9ada1f1792287c30615b457b6bba1fe90686a341cac55ddbae2bd",
+      "bytes": 2327
+    },
+    "source_evidence_manifest.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/manifest.json",
+      "sha256": "90140b70ec341fb5cc337ce427a1c5db8bc58788c6da06cf8b9c91e75569755b",
+      "bytes": 38788
+    },
+    "verification_summary.json": {
+      "source": "output/qa/bvar_tuning_20261211/verification_summary.json",
+      "sha256": "fea58826a29f6f17be22f604172ce85c557630ec9fa646eb4913b86c2781fc2c",
+      "bytes": 2846
+    },
+    "winning_configuration_counts.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/summary/winning_configuration_counts.csv",
+      "sha256": "ad9bfaa5d33628567a4c909e55be7311aa3e8884b9c6b2aaab2d769839b1cfea",
+      "bytes": 35228
+    },
+    "zip_input_coverage.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/zip/input_coverage.csv",
+      "sha256": "98d2a8241e9267d1ca94a53d61081af3302cc353a45e73eac764be0ab2496786",
+      "bytes": 251247
+    },
+    "zip_run_manifest.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/zip/run_manifest.json",
+      "sha256": "1db9523c610e177cf20e6eeb1906308d447aadb41c7b127c47a15ca2b2056bac",
+      "bytes": 2795
+    },
+    "zip_transformation_log.csv": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/zip/transformation_log.csv",
+      "sha256": "f725730c17518401db0a978d10dd42f87b0df13f98c44f84d899ff3206234497",
+      "bytes": 1844
+    },
+    "zip_verification.json": {
+      "source": "output/forecasting/bvar_tuning_2026_12_11/zip_verification.json",
+      "sha256": "5c41f56bf480aee1e298f80700d0261067a6f5e8db22f50fcfa778b7ddf15fcf",
+      "bytes": 691
+    }
+  }
+}

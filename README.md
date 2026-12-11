@@ -77,8 +77,74 @@ are retained; document-generation code is excluded from the repository.
 Its results require review; the experiment does not replace the published frozen
 winner map or refresh provider sources automatically.
 
-After reviewing a completed rerun, `python scripts/publish_forecasting_evidence.py`
-updates the declared Git-visible result/failure tables and their checksum manifest.
+A separate **December 11 BVAR tuning experiment** selects a BVAR for each
+geography, target and 3/6/12-month horizon. It searches 1/3/6 lags, shrinkage
+0.05/0.2/0.5, full/60/48-month histories, optional monthly seasonal indicators,
+and mortgage-rate levels or percentage-point changes. Level-rate prior means
+of 1 and 0.95 are compared; rate changes use a zero prior mean. The declared
+grid is in [forecasting_tuning.json](config/forecasting_tuning.json), and all
+derived inputs and evidence fields are in the
+[tuning dictionary](metadata/tuned_forecast_dictionary.csv).
+
+```powershell
+.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage inputs
+.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage county --workers 4
+.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage zip --workers 4
+.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage finance
+.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage summarize
+```
+
+Each estimation stage reads observations and exact source lineage from the live
+DuckDB. `--resume` accepts completed geography results only when source code,
+configuration, live database identity, loaded panel and artifact hashes match.
+No archived raw file or saved model-panel export supplies a new fit. Validation
+uses eight origins in 2022–2023; its winners are frozen before the four later
+origins (December 2024 through September 2025) are evaluated. These are revised
+historical data and an already-examined later period, not an untouched final
+test. The many tuning trials can improve validation scores optimistically.
+
+The primary choice requires complete, finite, strictly stable validation fits.
+A separate finite-only sensitivity retains candidates failing that stability
+rule. Current availability and later performance never rerank historical
+choices. AR(3) and no-change are separately window-selected benchmarks, not
+replacements for the BVAR. Shared county controls retain their source geography
+for ZIP models; no ZIP housing observations are filled. M5 remains LA-only;
+M6 has insufficient constant inputs; M7 is an unranked short-history sensitivity.
+
+Results are numerical CSV/Parquet/JSON files under
+`output/forecasting/bvar_tuning_2026_12_11/`. The `county/` and `zip/`
+`selected_bvar_comparison.csv` files give the exact model settings, training
+dates and both validation/later errors for each location. Summary medians
+describe location-specific tuned choices, not one universal model. Finished
+Word documents and the earlier frozen publication remain unchanged. Run
+`python -m pytest` and `python run_pipeline.py --stage validate` after changes;
+if Windows sandbox temporary-file renames fail, pass pytest a unique
+`--basetemp` inside the project's ignored `output/qa/` directory.
+
+The completed December 11 run selects 1,194 core BVAR policies: 90 county
+target/horizon choices, 822 ZIP home-value choices and 282 ZIP rent choices.
+Start with the reviewed [local model settings and training dates](output/forecasting/tuned_review/best_bvar_by_location.csv)
+and [matched RMSE/MAE overview](output/forecasting/tuned_review/performance_overview.csv).
+The compact [tuning evidence bundle](output/forecasting/tuned_review/) also includes
+family comparisons, M5 results, M6/M7 status, source coverage, and verification
+receipts. Its [publication manifest](output/forecasting/tuned_review/publication_manifest.json)
+records exact source paths, checksums, configuration, scope and limitations.
+The files are byte-for-byte copies from the completed local run; larger panels
+and candidate forecasts remain ignored. The separate new Word deliverable and
+document-authoring helpers are not published to GitHub.
+Later-period median RMSE and MAE improve over the fixed-lag/prior BVAR policy
+in 14 of 18 target/horizon cells; later RMSE beats AR(3) in 17 of 18. These
+are retrospective comparisons of validation-selected local policies. Rent
+comparisons cover 93 complete ZIP histories. ZIP 91301 has a missing November
+2023 rent observation, blocking its three current choices; ZIP 91767's
+12-month home-value choice fails current stability. The other 1,190 current
+choices are finite and stable. No gap is filled to make a model usable.
+
+After reviewing a completed base-workflow rerun, `python scripts/publish_forecasting_evidence.py`
+updates its declared Git-visible result/failure tables and checksum manifest in
+`output/forecasting/current/`. It does not publish the separate tuning bundle;
+that bundle's exact allowlist and source-to-copy checksums are recorded in its
+publication manifest and `.gitignore`.
 Commit and push those artifacts with the corresponding code and documentation;
 running a forecast alone does not update GitHub.
 

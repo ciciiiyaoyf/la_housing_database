@@ -1,0 +1,18 @@
+{
+  "family": "M6",
+  "status": "not_estimated",
+  "stored_rows": 56,
+  "nonmissing_rows": 20,
+  "distinct_values": 1,
+  "first_nonmissing": "2025-01-31 00:00:00",
+  "last_nonmissing": "2026-08-31 00:00:00",
+  "value": 0.19999999999999996,
+  "rmse": null,
+  "mae": null,
+  "reasons": [
+    "Only 20 nonmissing levels; at least 43 consecutive levels are needed for 36 responses",
+    "The monthly entries repeat a constant annual benchmark; no varying endogenous input"
+  ],
+  "database_read_only": true,
+  "information_cutoff_date": "2026-08-17"
+}

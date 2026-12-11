@@ -245,3 +245,28 @@ Regression tests protect revised-input sensitivity, no future-data leakage,
 complete-history gaps, per-model stability, paired BVAR benchmark reporting,
 M5 full-history reconciliation and native input contracts. Evidence exports
 contain numerical outputs; Stata execution remains unverified.
+
+## BVAR tuning (December 11)
+
+`forecasting/tuning_core.py` prepares each training design once, then reuses
+its likelihood for shrinkage/prior comparisons. It preserves the original
+Minnesota kernel when seasonal indicators and rate differencing are disabled.
+Monthly rate changes are percentage-point differences within the observed
+window; predictions are accumulated back to rate levels. Housing and CPI use
+100 times monthly log differences and are reconstructed in their original
+units. Eleven monthly indicators use January as the reference and are excluded
+from the companion-matrix stability calculation. The minimum response count
+is still `max(36, number_of_regressors + 12)`, including seasonal regressors.
+
+`forecasting/tuning_run.py` reads current DuckDB values/provenance, evaluates
+the declared grid on validation only, checkpoints each geography, and then
+refits frozen choices for later accuracy/current projections. The CLI wrapper
+`run_tuned_forecasting.py` limits each worker's BLAS threads to one. Resume
+validates code, configuration, panel, database identity and output hashes.
+`tuning_selection.py` checks identical origins and observed targets, ranks
+only validation scores, and separates the strict-stable BVAR policy from the
+finite-only sensitivity and target-only benchmarks. `tuning_finance.py` treats
+M5 separately, audits M6, and keeps M7's inadequate hindsight history unranked.
+`tuning_evidence.py` exports paired numerical comparisons and configuration
+counts; it generates no documents. Per-run dictionaries and transformation
+logs accompany source lineage, settings, exclusions and actual training dates.

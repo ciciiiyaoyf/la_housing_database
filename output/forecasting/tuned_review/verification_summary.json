@@ -1,0 +1,61 @@
+{
+  "full_suite": {
+    "command": "python -u -m pytest tests --basetemp=output/pt_bvar11",
+    "collected": 1908,
+    "passed": 1904,
+    "failed": 4,
+    "duration_seconds": 364.94,
+    "failed_tests": [
+      "tests/test_benchmark_acs.py::test_summary_file_archive_preserves_exact_provider_bytes_and_provenance",
+      "tests/test_benchmark_acs.py::test_summary_file_clean_maps_bulk_fields_without_claiming_api_provenance",
+      "tests/test_benchmark_acs.py::test_summary_file_clean_rejects_embedded_member_checksum_drift",
+      "tests/test_version_a_clone.py::test_version_a_clone"
+    ],
+    "failure_causes": [
+      "Sandbox denies Windows hard links",
+      "Sandbox denies Git/MSYS named OS object creation"
+    ]
+  },
+  "exact_failed_test_host_rerun": {
+    "passed": 4,
+    "failed": 0,
+    "duration_seconds": 4.53,
+    "tests": [
+      "tests/test_benchmark_acs.py::test_summary_file_archive_preserves_exact_provider_bytes_and_provenance",
+      "tests/test_benchmark_acs.py::test_summary_file_clean_maps_bulk_fields_without_claiming_api_provenance",
+      "tests/test_benchmark_acs.py::test_summary_file_clean_rejects_embedded_member_checksum_drift",
+      "tests/test_version_a_clone.py::test_version_a_clone"
+    ],
+    "approved_scope": "Disposable workspace test fixtures only; no production raw archives"
+  },
+  "updated_evidence_targeted_suite": {
+    "tests": 12,
+    "passed": 12,
+    "failed": 0,
+    "duration_seconds": 1.32,
+    "tests_added_after_full_suite_collection": 4
+  },
+  "coverage_note": "Full suite completed with four sandbox failures, all four passed when rerun outside sandbox; updated evidence tests also passed. This is combined verification, not one uninterrupted full-suite pass.",
+  "pipeline_validate": {
+    "exit_code": 0,
+    "error_checks_failed": 0,
+    "warning_checks": 7,
+    "warning_check_ids": [
+      "hsh_quarterly_report_selected_flow_coverage",
+      "hsh_quarterly_report_broken_cover_links",
+      "redfin_zip_provider_percentage_review",
+      "redfin_zip_outside_zillow_spine",
+      "non_monthly_gaps",
+      "stale_latest_observation",
+      "extreme_zip_zillow_movement"
+    ]
+  },
+  "artifacts_sha256": {
+    "pytest_full_short_path_20261211.log": "edad5c2e9877531e74ecd8954d3a5a3c2c3fbfc2f5912cfa237de8ce621d9d43",
+    "pytest_sandbox_failures_host_rerun.log": "e0b5c07bc3531e7c9633aa585b778d65b0334c1dac26e25fe04bc544132dad2c",
+    "pipeline_validate.log": "d569a159675a4e9d16f1f373b074e71c9364f93639bbb0b5dd71fa394c6a5c40",
+    "qa_summary.csv": "7a2171538f7c29cec7b820a4c98d752b8682d5293b06988426b306f36f356b14",
+    "qa_failures.csv": "1307e877aea40fc7f6a2a893853c41a485f2e38250d470ad309aef86d4b4cd4b"
+  },
+  "final_evidence_source_sha256": "a59ff82abfc099ac57411232b8bcf985cd94636ee6071b77c2671455f13654b3"
+}

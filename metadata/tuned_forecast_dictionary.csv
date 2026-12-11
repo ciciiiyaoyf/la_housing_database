@@ -1,0 +1,33 @@
+field_or_concept,definition
+experiment,Separately versioned live-DuckDB BVAR tuning dated 2026-12-11; original frozen experiments and finished documents remain unchanged.
+candidate_id,Complete identity of specification plus window lag shrinkage rate representation rate prior mean and seasonality; deterministic and unique within a geography.
+geo_id,Observed source geography identifier preserving leading zeros; postal ZIP and Census ZCTA remain distinct.
+outcome,p=ZHVI home value; r=smoothed seasonally adjusted ZORI rent; i=active inventory; s=homes sold. ZIP targets are native p/r only.
+variables,Actual endogenous inputs; ZIP county controls are explicitly shared and their source geography is preserved in provenance.
+lag,Number of monthly dynamic lags searched over 1/3/6 with a common six-month response holdback.
+prior_lambda,Minnesota shrinkage scale searched over 0.05/0.2/0.5; smaller values imply tighter shrinkage.
+rate_mode_level,Observed mortgage rate in percentage-point levels; no rescaling or filling.
+rate_mode_difference,Observed mortgage rate at t minus observed rate at t-1 in percentage points within the training window; discard the first transformed month as for other growth inputs.
+rate_prior_mean,First own-lag prior mean for mortgage rates: 1 or 0.95 for levels; zero for rate changes. Rate settings are inactive when variables does not contain m; human-readable summaries label these Not included.
+rate_difference_inverse,Origin mortgage rate plus cumulative predicted monthly percentage-point changes; output is a mortgage-rate level.
+log_growth_inputs,Home value rent housing activity CPI and positive finance inputs use 100 times the monthly log difference; inverse is origin level times exp of cumulative predicted growth divided by 100.
+seasonal,Optional eleven deterministic calendar-month indicators February through December with January reference; prior SD is ten times the outcome residual scale.
+spectral_radius,Largest absolute eigenvalue of dynamic companion matrix; deterministic intercept and calendar indicators are excluded.
+strict_stable,Primary candidate has finite complete forecasts and spectral radius below one at every declared validation origin.
+stable_all,All recorded fitted systems pass the dynamic stability rule; this does not imply actual target coverage. A missing-actual score can have stable_all true but complete false and remains ineligible.
+finite_only_sensitivity,Separate best-error validation candidate retaining finite complete forecasts regardless of strict stability; instability remains flagged and does not automatically authorize current use.
+window_id,Full history from 2015-01 or first required observation; rolling60/rolling48 cap observed monthly levels including the origin; internal gaps fail.
+minimum_sample,At least max of 36 and q+12 response observations; q includes intercept all dynamic coefficients and optional eleven seasonal indicators.
+validation_origins,Eight January/April/July/October origins in 2022 and 2023; targets are observed at 3/6/12 months after each origin.
+assessment_origins,Four later origins December 2024 and March/June/September 2025; already examined revised-history assessment never selects a tuning setting.
+validation_rmse,Root mean squared forecast error over the exact eight validation origins in the target's original units.
+validation_mae,Mean absolute forecast error over the same eight validation origins in the target's original units.
+assessment_rmse,Root mean squared error for the frozen validation choice on the four specified later origins; missing observations remain incomplete.
+assessment_mae,Mean absolute error for the same frozen choice and later origins; no missing errors are filled.
+baseline,Original lag3 shrinkage0.2 mortgage-rate-level prior1 no-seasonality design; windows are separately identified and selected on validation only.
+training_dates,Every fit records train_start and train_end; aggregated scores preserve ranges and per-origin maps rather than presenting a nominal window as actual coverage.
+paired_summary,Compare tuned BVAR baseline BVAR and benchmarks on explicitly identical locations and origins; medians are across location-specific fitted policies and not one universal setting.
+current_status,Latest target/price information date with complete required inputs and explicit stability diagnostics; current feasibility does not rerank the historical winner.
+macro_overlay,Only nine previously authorized October2025 macro estimates in a separate flagged layer at origins from November2025 onward; housing observations are never filled.
+model_scope,M1/M2/M3/M4/M8 compete for supported county/ZIP outcomes; county M8 only LA. M5 financing remains LA-only; M6 inadequate constant data; M7 unranked short-history sensitivity.
+source_identity,Canonical DuckDB count and value/provenance hash before and after runs plus exact checksummed source lineage; resume also verifies code configuration panel and result hashes.

@@ -1,0 +1,40 @@
+{
+  "database": "C:\\Users\\yifan\\Downloads\\la_housing_database\\database\\housing.duckdb",
+  "source": "Fresh live DuckDB; no saved panels or raw archive observations",
+  "before": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "after": {
+    "canonical_rows": 2767318,
+    "canonical_value_provenance_hash": "5385623394947965163"
+  },
+  "canonical_facts_unchanged": true,
+  "m5_candidates": 162,
+  "m5_primary_choices": 18,
+  "m5_current_origin": "2026-10",
+  "m7_current_origin": "2026-08",
+  "m7_tuned_winner": false,
+  "m6": {
+    "family": "M6",
+    "status": "not_estimated",
+    "stored_rows": 56,
+    "nonmissing_rows": 20,
+    "distinct_values": 1,
+    "first_nonmissing": "2025-01-31 00:00:00",
+    "last_nonmissing": "2026-08-31 00:00:00",
+    "value": 0.19999999999999996,
+    "rmse": null,
+    "mae": null,
+    "reasons": [
+      "Only 20 nonmissing levels; at least 43 consecutive levels are needed for 36 responses",
+      "The monthly entries repeat a constant annual benchmark; no varying endogenous input"
+    ],
+    "database_read_only": true,
+    "information_cutoff_date": "2026-08-17"
+  },
+  "fitted": 4626,
+  "failures": 369,
+  "selection": "M5 validation only; strict stable primary and finite-only sensitivity shown separately; later errors never rank choices",
+  "generated_at_utc": "2026-12-11T08:29:13.657738+00:00"
+}

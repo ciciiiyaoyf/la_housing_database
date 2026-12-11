@@ -1,0 +1,16 @@
+{
+  "status": "sensitivity_only_not_validated_tuning",
+  "information_status": "Hindsight-only exploratory sensitivity; not a historical real-time backtest; excluded from final model selection",
+  "debt_first": "2022-01",
+  "debt_last": "2026-08",
+  "nonmissing": 56,
+  "earliest_minimum_sample_origin": "2025-07",
+  "latest_origin_with12month_actual": "2025-10",
+  "sensitivity_origins": [
+    "2025-07",
+    "2025-10"
+  ],
+  "current_origin": "2026-08",
+  "reason": "Too few eligible early origins for the common8validation/4assessment protocol; fixed-cutoff modeled debt is hindsight, not observed historical debt",
+  "selected_candidate": null
+}
