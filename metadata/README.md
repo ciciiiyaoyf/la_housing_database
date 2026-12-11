@@ -26,6 +26,9 @@ previously published frozen choices.
 The same dictionary also defines the final fixed-cohort model/window report,
 its separate validation and retrospective rankings, current-fit coverage, and
 the configuration hashes that prevent reuse of mismatched stage evidence.
+The univariate dictionary covers numerical model outputs. Document-only
+formatting and descriptive prose diagnostics were removed with the document
+generators; published historical artifacts remain unchanged.
 
 `final_forecast_dictionary.csv` defines finalization transforms, priors,
 validation choices, operational fallback, dates and uncertainty labels.

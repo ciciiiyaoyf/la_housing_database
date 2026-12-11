@@ -18,3 +18,4 @@
 - Keep the project Python 3.11+ compatible and avoid unnecessary frameworks.
 - Keep README.md files at the project root and top-level module folders. Describe nested modules in their parent guide.
 - Use output/ for generated exports, QA, and reports. Historical presentation artifacts belong in the ignored output/archive/ tree, not a second outputs/ folder.
+- Do not commit document-generation or rendering code. Keep finished reports and numerical CSV/JSON evidence under output/; document-authoring helpers must stay outside tracked source.

@@ -1,7 +1,7 @@
 {
   "source_run": "output/forecasting/live_refresh_2026_12_10",
   "evidence_directory": "output/forecasting/recent_window_review",
-  "document": "output/docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx",
+  "finished_document": "output/docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx",
   "selection": "One fixed model/window across identical locations; lowest median validation RMSE, then MAE, estimator simplicity and window order. Later errors and current usability do not rank the historical choice.",
   "later_comparison": "Lowest later median RMSE, then MAE, among validation-eligible pairs with stable complete later histories. Retrospective only.",
   "no_change_window_display": "Not applicable: all windows tie",

@@ -150,17 +150,15 @@ as not applicable. The existing location-specific deployment choices are unchang
 Rebuild the compact evidence after a verified fresh run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.forecasting.recent_report --run output/forecasting/live_refresh_2026_12_10 --output output/forecasting/recent_window_review
-python scripts/report_authoring/build_recent_forecast_overview.py
+.\.venv\Scripts\python.exe -m src.forecasting.recent_evidence --run output/forecasting/live_refresh_2026_12_10 --output output/forecasting/recent_window_review
 ```
 
-The document builder needs `python-docx` and `pandas`; use the bundled
-document-authoring Python environment when available. Render and inspect the
-final Word document before publication. The report builder does not fit models.
 The review reducer reads saved verified scores, not raw observations, and emits
 candidate/winner/cohort CSVs, a transformation log and source/output hashes.
+It does not compose or render documents. The finished Word report is retained;
+document-generation code is excluded from the repository.
 Only this small evidence bundle and the final DOCX are allowlisted in Git.
-[`forecasting_recent_report.json`](../config/forecasting_recent_report.json)
+[`forecasting_recent_publication.json`](../config/forecasting_recent_publication.json)
 defines the published document/evidence paths and exact reviewed artifact list.
 Full forecasts, native input panels, raw archives and the writable DuckDB remain
 separately provisioned local working data.

@@ -12,27 +12,27 @@ from src.forecasting.week1 import backtest, evaluate, evaluation_calendar, publi
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_locked_report_rolls_back_all_published_tables(tmp_path, monkeypatch):
+def test_locked_export_rolls_back_all_published_tables(tmp_path, monkeypatch):
     stage, output = tmp_path / "stage", tmp_path / "week1"
     stage.mkdir()
     output.mkdir()
-    for name in ("accuracy.csv", "selections.csv", "week1_memo.pdf"):
+    for name in ("accuracy.csv", "selections.csv", "transformation_log.csv"):
         (stage / name).write_bytes(b"new")
-    for name in ("accuracy.csv", "week1_memo.pdf", "user-notes.txt"):
+    for name in ("accuracy.csv", "transformation_log.csv", "user-notes.txt"):
         (output / name).write_bytes(b"old")
 
     replace = Path.replace
 
     def replace_unlocked(path, destination):
-        if path == stage / "week1_memo.pdf":
-            raise PermissionError("Report is open in another program")
+        if path == stage / "transformation_log.csv":
+            raise PermissionError("Export is open in another program")
         return replace(path, destination)
 
     monkeypatch.setattr(Path, "replace", replace_unlocked)
     with pytest.raises(PermissionError):
         publish_results(stage, output)
     assert {p.name: p.read_bytes() for p in output.iterdir()} == {
-        "accuracy.csv": b"old", "week1_memo.pdf": b"old", "user-notes.txt": b"old",
+        "accuracy.csv": b"old", "transformation_log.csv": b"old", "user-notes.txt": b"old",
     }
     assert not (tmp_path / ".week1.publish.lock").exists()
 

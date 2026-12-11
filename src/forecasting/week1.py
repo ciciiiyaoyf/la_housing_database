@@ -161,9 +161,6 @@ def evaluate(forecasts, calendar, horizons=(3, 6, 12)):
 
 
 def run_week1(database: Path, config_path: Path, output: Path):
-    from src.forecasting.exercises import write_exercise_report
-    from src.forecasting.report import write_report
-
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     calendar = evaluation_calendar(config)
     observations, inventory = load_inputs(database)
@@ -176,10 +173,8 @@ def run_week1(database: Path, config_path: Path, output: Path):
                       regressions=fits, accuracy=accuracy, selections=selections)
         for name, frame in tables.items():
             frame.to_csv(stage / f"{name}.csv", index=False)
-        write_report(stage)
-        write_exercise_report(stage)
         write_transformation_log(stage, observations, forecasts, config)
-        # The previous submission stays usable if analysis or rendering raises.
+        # The previous result set stays usable if analysis or publication raises.
         publish_results(stage, output)
 
 
@@ -224,19 +219,13 @@ def write_transformation_log(stage, observations, forecasts, config):
         month = inputs.observation_date.dt.to_period("M")
         inputs = inputs[month.between(pd.Period(spec["train_start"], "M"),
                                      pd.Period(runs.target_date.max(), "M"))]
-        diagnostics = ["rmse_reduction_pct"]
-        if spec["geo_id"].startswith("COUNTY_") and spec["variable_id"] == "zhvi":
-            diagnostics.append("county_growth_sd")
-        if spec["geo_id"] == LA and spec["variable_id"] in {"zhvi", "active_inventory"}:
-            diagnostics.append("calendar_month_variance_share")
         records.append({
             **spec, "executed_at_utc": stamp,
             "source_ids": json.dumps(sorted(inputs.source_id.dropna().unique().tolist())),
             "source_vintages": json.dumps(sorted(inputs.source_vintage.dropna().astype(str).unique().tolist())),
-            "lineage_file": "observations.csv", "code_module": "src.forecasting.data|src.forecasting.week1|src.forecasting.models|src.forecasting.report|src.forecasting.exercises",
+            "lineage_file": "observations.csv", "code_module": "src.forecasting.data|src.forecasting.week1|src.forecasting.models",
             "dictionary": "metadata/week1_forecast_dictionary.csv",
             "operations": "extract monthly levels with lineage; fit/iterate model; score signed error, MAE, RMSE and MAPE; select on validation RMSE",
-            "report_diagnostics": ", ".join(diagnostics),
             "validation_origins": "/".join(config["validation"]), "test_origins": "/".join(config["test"]),
             "horizons_months": json.dumps(config["horizons"]), "forecast_rows": len(runs),
         })

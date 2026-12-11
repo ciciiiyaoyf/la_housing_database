@@ -7,10 +7,10 @@ venv/
 *.log
 node_modules/
 tmp/
-# Optional historical report-authoring scripts depend on a local private bundle.
+# Keep local document-authoring helpers out of the shared repository.
 scripts/build_database_system_overview.mjs
 scripts/build_variable_data_summary.mjs
-scripts/report_authoring/soffice.exe
+scripts/report_authoring/
 
 # Retired presentation folder; generated reports now belong under output/.
 outputs/

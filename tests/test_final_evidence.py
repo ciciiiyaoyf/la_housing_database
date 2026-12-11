@@ -1,7 +1,7 @@
-"""Report comparisons must not select BVARs using later outcomes."""
+"""Paired accuracy exports must not select BVARs using later outcomes."""
 import pandas as pd
 
-from src.forecasting.refreshed_report import matched_bvar_comparisons
+from src.forecasting.final_evidence import matched_bvar_comparisons
 
 
 def metrics():

@@ -204,5 +204,5 @@ design, and repeats the single M7 pair. It preserves old deliveries. Current
 forecasts and March illustrations expose actual origins and missing-input blocks.
 Regression tests protect revised-input sensitivity, no future-data leakage,
 complete-history gaps, per-model stability, paired BVAR benchmark reporting,
-M5 full-history reconciliation and native input contracts. The generated report
-is built from numerical outputs; Stata execution remains unverified.
+M5 full-history reconciliation and native input contracts. Evidence exports
+contain numerical outputs; Stata execution remains unverified.

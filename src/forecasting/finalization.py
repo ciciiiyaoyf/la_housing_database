@@ -189,12 +189,12 @@ def package_delivery(root,out,*,as_of='2026-12-10'):
            p.suffix in {'.do','.py','.md'} and '__pycache__' not in p.parts]
     files+=list((out/'stata_input').rglob('*.csv'))+list((out/'stata_input').glob('*.json'))
     files += [root/'config/forecasting_finalization.json',root/'config/forecasting_m5_finalization.yaml',root/'metadata/final_forecast_dictionary.csv',
-              root/'docs/forecasting_finalization.md',root/f'output/pdf/BVAR_Finalization_{slug}.pdf']
+              root/'docs/forecasting_finalization.md']
     for name in ['final_summary_table.csv','task_status.csv','qa_results.json','stata_static_contract_audit.json','stata_point_reconciliation.json',
-                 'pytest.log','pipeline_validate.log','end_to_end.log','archive_permission_retry.json','pdf_verification.json',
+                 'pytest.log','pipeline_validate.log','end_to_end.log','archive_permission_retry.json',
                  'resolved_config.json','previous_run_comparison.csv','march_2027_selected_forecasts.csv',
                  'bvar_vs_baselines_by_location.csv','bvar_vs_baselines_summary.csv','input_database_audit.json',
-                 'previous_delivery_checksums.json','preservation_verification.json','report_content.json','finance_rerun_verification.json']:
+                 'previous_delivery_checksums.json','preservation_verification.json','finance_rerun_verification.json']:
         path=out/name
         if path.exists():files.append(path)
     for sub in ['zip','county','m5','m7','operational']:

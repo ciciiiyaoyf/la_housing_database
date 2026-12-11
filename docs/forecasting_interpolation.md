@@ -37,7 +37,7 @@ after the baseline exists and matches live inputs:
 .\.venv\Scripts\python.exe run_pipeline.py --stage validate
 ```
 
-The independent stages are `inputs`, `county`, `zip`, `assemble`, `report`, and
+The independent stages are `inputs`, `county`, `zip`, `assemble`, `summarize`, and
 `package`. Results go to `output/forecasting/interpolation_2026_12_10/`, separately
 from the original December 10 results. The base comparison must match current
 live inputs; if a source refresh changes those inputs, rerun the base forecasting
@@ -46,6 +46,8 @@ The dated experiment deliberately uses the default base comparison directory.
 A custom base `--output` with finalization `--stage all` is rejected before work,
 so the interpolation step cannot silently read a different baseline. A custom
 destination for the interpolation-only command is supported.
+The `summarize` stage exports numeric comparison and forecast tables. Document
+generation is not part of the pipeline.
 
 Git does not transfer ignored databases, raw vintages or every generated experiment.
 The reviewed current result extract is a deliberate publication exception;

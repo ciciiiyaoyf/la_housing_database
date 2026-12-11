@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parent
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--stage',choices=['all','zip','county','m5','m7','operational','assemble','report','package','interpolation'],default='all')
+    parser.add_argument('--stage',choices=['all','zip','county','m5','m7','operational','assemble','summarize','package','interpolation'],default='all')
     parser.add_argument('--output',type=Path)
     args=parser.parse_args();db=ROOT/'database/housing.duckdb'
     if args.stage=='interpolation':
@@ -26,7 +26,7 @@ def main():
         raise ValueError('Frozen finalization contract changed; revise code, tests and documentation before running')
     out.mkdir(parents=True,exist_ok=True)
     (out/'resolved_config.json').write_text(json.dumps(cfg,indent=2),encoding='utf-8')
-    stages=['zip','county','m5','m7','operational','assemble','report','package'] if args.stage=='all' else [args.stage]
+    stages=['zip','county','m5','m7','operational','assemble','summarize','package'] if args.stage=='all' else [args.stage]
     if args.stage=='all' and cfg.get('interpolation',{}).get('enabled',False):
         stages.append('interpolation')
     for stage in stages:
@@ -55,9 +55,9 @@ def main():
             from stata.audit_contract import inspect_contract
             audit=inspect_contract(out/'stata_input')
             (out/'stata_static_contract_audit.json').write_text(json.dumps(audit,indent=2,default=str),encoding='utf-8')
-        elif stage=='report':
-            from src.forecasting.final_report import build_report
-            build_report(ROOT,out,as_of=cfg['as_of'])
+        elif stage=='summarize':
+            from src.forecasting.final_evidence import export_summary
+            export_summary(ROOT,out)
         elif stage=='package':
             from src.forecasting.finalization import package_delivery
             package_delivery(ROOT,out,as_of=cfg['as_of'])

@@ -7,6 +7,8 @@ candidate metrics, exact cohort membership, transformation rules, source hashes
 and QA. Each row pairs one model and window with its own validation/later
 RMSE and MAE. The later-best column is retrospective, not a replacement for
 validation selection. See [rebuild and scope](../docs/forecasting_recent_windows.md).
+Finished documents are retained as deliverables; their generation/rendering code
+is excluded from the repository. Rebuild commands reproduce the numerical evidence.
 
 The current GitHub-visible forecasting results are in
 [`forecasting/current/`](forecasting/current/), with the reviewed

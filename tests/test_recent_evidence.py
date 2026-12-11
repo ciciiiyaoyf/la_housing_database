@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.forecasting.recent_report import build_joint_review, _verified_run_sources
+from src.forecasting.recent_evidence import build_joint_review, _verified_run_sources
 from src.forecasting.recent_windows import aggregate_scores
 
 

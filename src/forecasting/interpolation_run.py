@@ -142,8 +142,7 @@ def package(root, out):
     files += [root / 'run_interpolated_forecasting.py', root / 'config/forecasting_interpolation.json',
               root / 'docs/forecasting_interpolation.md', root / 'metadata/forecast_interpolation_dictionary.csv',
               root / 'docs/forecasting_assumptions_and_failures.md', root / 'docs/forecasting_results.md',
-              root / 'metadata/final_forecast_dictionary.csv',
-              root / 'output/pdf/BVAR_Interpolation_2026_12_10.pdf']
+              root / 'metadata/final_forecast_dictionary.csv']
     files += list((root / 'src/forecasting').glob('interpolation*.py'))
     files = sorted(set(files))
     manifest = {p.relative_to(root).as_posix(): sha(p) for p in files}
@@ -174,7 +173,7 @@ def run(root, *, stage='all', output=None, config=None):
     out.mkdir(parents=True, exist_ok=True)
     database = root / 'database/housing.duckdb'
     source = root / BASE
-    stages = ['inputs', 'county', 'zip', 'assemble', 'report', 'package'] if stage == 'all' else [stage]
+    stages = ['inputs', 'county', 'zip', 'assemble', 'summarize', 'package'] if stage == 'all' else [stage]
     for name in stages:
         print('START interpolation_' + name, flush=True)
         if name == 'inputs':
@@ -188,9 +187,9 @@ def run(root, *, stage='all', output=None, config=None):
             run_zip(database, source / 'zip', out / 'zip', load_layer(database, config=settings), as_of=AS_OF)
         elif name == 'assemble':
             assemble(root, out)
-        elif name == 'report':
-            from .interpolation_report import build_report
-            build_report(root, out)
+        elif name == 'summarize':
+            from .interpolation_evidence import export_summary
+            export_summary(root, out)
         elif name == 'package':
             package(root, out)
         else:

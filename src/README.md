@@ -23,19 +23,19 @@ or changes observations. Definitions and limitations are in the
 
 The `forecasting/interpolation*.py` modules implement the separately authorized
 October 2025 macro-input layer, county/ZIP current reruns, paired fallback
-comparisons, sensitivity diagnostics, native input exports and report. Only nine
+comparisons, sensitivity diagnostics and native input/evidence exports. Only nine
 macro cells may be constructed; original observations are unchanged. The shared
 forecast kernel remains unchanged. See [the method guide](../docs/forecasting_interpolation.md).
 
 `run_final_forecasting.py` uses `forecasting/final_core.py`, `final_zip.py`,
 `final_county.py`, `final_m7.py`, `final_operational.py`, `finalization.py` and
-`final_report.py` for frozen research comparisons, live input reconciliation,
+`final_evidence.py` for frozen research comparisons, live input reconciliation,
 one debt sensitivity, transparent current-use fallbacks, Stata exports and the
-detailed report. See `docs/forecasting_finalization.md` for scope and limitations.
+numeric evidence tables. See `docs/forecasting_finalization.md` for scope and limitations.
 
 `run_recent_forecasting.py` is a separate live-DuckDB experiment using
 `forecasting/recent_run.py`, `recent_windows.py`, `recent_finance.py` and
-`recent_summary.py`. The separate `recent_report.py` reduces saved, verified
+`recent_summary.py`. The separate `recent_evidence.py` reduces saved, verified
 results to fixed-cohort joint model/window rankings and preserves validation
 selection separately from retrospective later rankings. It compares full, capped 60-month and capped 48-month
 training histories while retaining the existing lag, prior, transforms and
@@ -59,8 +59,8 @@ not a ready-to-query database.
   published results are retired to the ignored local archive and Git history.
   Within `forecasting/`, `data.py` verifies monthly facts and source lineage,
   `models.py` fits and iterates univariate models, `week1.py` evaluates common
-  historical targets, and `report.py` renders the memo and figures.
-  `exercises.py` generates the seven exercise responses from the verified tables.
+  historical targets and exports numerical accuracy/selection tables.
+  Document composition, narrative exercise answers and report figures are excluded.
 
 - [run_payment_forecasting.py](../run_payment_forecasting.py) runs the focused LA
   M5 revision in `forecasting/payment_bvar.py`. It reads the live DuckDB, estimates
@@ -243,5 +243,5 @@ design, and repeats the single M7 pair. It preserves old deliveries. Current
 forecasts and March illustrations expose actual origins and missing-input blocks.
 Regression tests protect revised-input sensitivity, no future-data leakage,
 complete-history gaps, per-model stability, paired BVAR benchmark reporting,
-M5 full-history reconciliation and native input contracts. The generated report
-is built from numerical outputs; Stata execution remains unverified.
+M5 full-history reconciliation and native input contracts. Evidence exports
+contain numerical outputs; Stata execution remains unverified.

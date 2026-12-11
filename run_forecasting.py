@@ -14,4 +14,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=root / "output/forecasting/week1")
     args = parser.parse_args()
     run_week1(args.database, args.config, args.output)
-    print(f"Week 1 forecasts and memo: {args.output.resolve()}")
+    print(f"Week 1 forecast tables: {args.output.resolve()}")

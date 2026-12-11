@@ -33,7 +33,7 @@ From the project root, run these commands in sequence, stopping on failure:
 
 On macOS/Linux, use `.venv/bin/python` instead of `.\.venv\Scripts\python.exe`.
 The `all` command runs `zip`, `county`, `m5`, `m7`, `operational`, `assemble`,
-`report`, `package`, then the enabled `interpolation` stage. It does not refresh
+`summarize`, `package`, then the enabled `interpolation` stage. It does not refresh
 provider sources. The base model reads canonical inputs without changing them;
 the interpolation extension creates its separate derived table in DuckDB.
 It never changes the original missing cells or raw archives.
@@ -81,7 +81,7 @@ The equivalent finalization entry point is:
 ```
 
 Independent interpolation stages are `inputs`, `county`, `zip`, `assemble`,
-`report` and `package`. Stages depend on outputs of preceding stages; for example,
+`summarize` and `package`. Stages depend on outputs of preceding stages; for example,
 `assemble` needs the completed county/ZIP exports. A full database rebuild can
 remove the optional derived table; the `inputs` stage reconstructs it from live
 validated facts. An official nonmissing October value or changed provenance
@@ -171,6 +171,8 @@ checks if that option is used.
 | `output/forecasting/BVAR_Interpolation_Delivery_2026_12_10.zip` | Local code/input/provenance handoff; excludes DuckDB, source archives and licensed runtime. |
 
 Rerunning model code does not itself push to GitHub or refresh provider data.
+The `summarize` stages export numeric CSV/JSON evidence. They do not generate
+documents; finished Word/PDF reports are retained separately from the code.
 Publishing requires reviewing the resulting source metadata, failure ledgers,
 QA and numerical artifacts, then committing and pushing the intended files.
 Historical generated reports belong in ignored `output/archive/`; old reported

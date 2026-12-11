@@ -2,7 +2,7 @@
 
 Use DuckDB directly for viewing, retrieval, and modeling; the Data Browser is a
 backup CSV interface. These scripts support data access, acquisition, verification,
-and presentation. Run them with the project Python environment; the
+and numeric evidence exports. Run them with the project Python environment; the
 [project tutorial](../README.md) explains the main workflow.
 
 | File or folder | Purpose |
@@ -18,7 +18,6 @@ and presentation. Run them with the project Python environment; the
 | `static_browser/` | Standalone public-trial viewer assets: `index.html`, `style.css`, and `app.js`. The static exporter copies these with selected generated data. |
 | `hsh_ocr.ps1` | Optional diagnostic Windows OCR helper for image-only pages; its unreviewed text and coordinates are not loaded into the active database. |
 | `normalize_workbook_theme.py` | Normalize workbook theme display names without changing cell values. |
-| `report_authoring/` | Document-building and rendering helpers, described below. |
 | `publish_forecasting_evidence.py` | Copy only the reviewed current result/failure allowlist into Git-visible `output/forecasting/current/`, with checksums; never publish databases or raw panels. |
 
 Refresh helpers do not by themselves publish a complete database. Audit outputs
@@ -63,21 +62,8 @@ to link measure, place, row-type, and regime choices. Its selections are separat
 from the table filters except for the shared date range. Unsupported combinations
 are excluded from chart choices; exported observations are not changed.
 
-## Optional document tools
-
-The [univariate exercise answer builder](report_authoring/build_week1_answers.py)
-supports the maintained regression/teaching harness. It converts newly generated
-exercise Markdown and charts into Word/PDF; its old published scores have been
-retired from the active Git tree.
-It requires optional `python-docx`, Node/Sharp and a document renderer; see the
-[forecast guide](../docs/forecasting_week1.md#reproduce-the-run) for the command.
-
-[SofficeWordBridge.cs](report_authoring/SofficeWordBridge.cs) is a Windows Word-to-PDF
-bridge requiring installed Microsoft Word. Its compiled `soffice.exe` is retained
-locally and excluded from Git; it is not a LibreOffice installation.
-
-These helpers are not part of data refresh. Use a new output filename to preserve
-an earlier report. Historical workbook authoring scripts, when locally present,
-also remain preserved; new reports belong under `output/`.
+Document-building and rendering code is excluded from this repository.
+Finished reports remain under `output/`; the numerical calculations and
+reviewed CSV/JSON evidence can be reproduced with the forecasting commands.
 
 [Project tutorial](../README.md) · [Build and refresh guide](../docs/database_build_and_refresh.md)

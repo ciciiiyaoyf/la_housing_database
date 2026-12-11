@@ -11,7 +11,7 @@ for name in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'OMP_NUM_THREADS'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--stage', choices=['all', 'inputs', 'county', 'zip', 'assemble', 'report', 'package'], default='all')
+    parser.add_argument('--stage', choices=['all', 'inputs', 'county', 'zip', 'assemble', 'summarize', 'package'], default='all')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     from src.forecasting.interpolation_run import run

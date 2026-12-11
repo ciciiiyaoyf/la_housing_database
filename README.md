@@ -71,7 +71,9 @@ pairs the best model with its training window for every county/ZIP target and
 same model, with a separately labeled retrospective winner. The
 [reviewed ranking evidence](output/forecasting/recent_window_review/)
 uses fixed common location cohorts; it does not replace the older operational
-winner map. Rebuild instructions are in the [recent-training guide](docs/forecasting_recent_windows.md).
+winner map. Numeric evidence rebuild instructions are in the
+[recent-training guide](docs/forecasting_recent_windows.md). Finished documents
+are retained; document-generation code is excluded from the repository.
 Its results require review; the experiment does not replace the published frozen
 winner map or refresh provider sources automatically.
 
@@ -1272,14 +1274,13 @@ key files, and inputs/outputs. Nested modules are described in their parent guid
 | [output/](output/README.md) | Generated CSVs, coverage, QA reports, and local historical report archives. |
 | [src/](src/README.md) | Pipeline and modeling modules and their responsibilities. |
 | [stata/](stata/README.md) | Separate native Stata/Mata code and execution guide. |
-| [scripts/](scripts/README.md) | Source refresh helpers, audits, browser page, and preserved document tools. |
+| [scripts/](scripts/README.md) | Source refresh helpers, audits, browser page, and numeric evidence exports. |
 | [sql/](sql/README.md) | Saved model-input query, database schemas, optional views, and checks. |
 | [tests/](tests/README.md) | Verification and required local fixtures. |
 
 Metro variables and finer-geography alternatives are covered in the
 [data guide](docs/data_inventory_and_limitations.md#metro-variables-and-finer-geography-alternatives).
-The standalone progress report has been absorbed there. Its reusable building and
-QA code is preserved in [report authoring](scripts/README.md#optional-document-tools).
+The standalone progress report has been absorbed there.
 
 For current variable definitions, use the [data dictionary](metadata/data_dictionary.csv),
 which contains 559 IDs. The generated Excel catalog is `metadata/data_catalog.xlsx`

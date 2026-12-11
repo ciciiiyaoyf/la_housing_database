@@ -1,4 +1,4 @@
-"""Compare one fixed model/window across a shared location cohort.
+"""Export numeric comparisons of fixed models/windows on a shared cohort.
 
 Reads saved fresh-run evidence only. It neither refits models nor opens DuckDB.
 Validation selects the primary pair; later errors provide a separate hindsight
