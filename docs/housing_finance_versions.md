@@ -16,6 +16,13 @@ All monthly dates are calendar month ends and county FIPS is the permanent geogr
 
 The Version A freeze is enforced through [the checksum manifest](../metadata/version_a_freeze_manifest.csv). Version B/C preflight, build, and validation verify the frozen runner, configuration, catalogs, benchmark code, and `data/final/housing_finance_benchmark.parquet` before proceeding; build and validation verify the freeze again on completion.
 
+All 18 manifest-listed files are included in Git, including the small accepted
+benchmark Parquet. Their original checksums remain unchanged; Git attributes
+preserve frozen text bytes across operating systems. No separate benchmark ZIP
+is needed for a fresh clone. Supporting raw archives, the live DuckDB, and other
+ignored products still require the documented working-project setup. Existing
+checkouts follow the [one-time migration and checks](database_build_and_refresh.md#version-a-freeze-in-new-and-existing-checkouts).
+
 ## Variable surface and methods
 
 The dictionaries are closed contracts: emitted IDs must match their version dictionary exactly. Version B configures 58 IDs: 28 canonical modeled repeats, 16 canonical explicit-null targets, four Redfin flow proxies, and ten debt/equity sensitivities or scenarios. Version C also configures 58 IDs: 28 canonical modeled carries, 16 canonical explicit-null targets, four Redfin flow proxies, and ten debt/equity sensitivities or scenarios.

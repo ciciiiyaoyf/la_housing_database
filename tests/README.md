@@ -1,5 +1,12 @@
 # Verification tests
 
+`test_version_a_freeze.py` verifies all 18 accepted Version A checksums.
+`test_version_a_clone.py` checks that Git includes the benchmark while other
+generated data remain ignored, and that staging and fresh checkouts preserve
+every frozen byte under Windows and macOS/Linux newline settings. These tests
+protect the clone/pull workflow without changing the freeze manifest or using a
+database snapshot.
+
 Transformation-audit tests cover stage ownership, immutable events, original
 timestamps, exact replay, historical import, deterministic current pointers,
 failed-source attempt history, atomic candidate acceptance, audit/data agreement,

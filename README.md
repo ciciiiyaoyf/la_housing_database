@@ -158,8 +158,9 @@ ignored data and required build inputs provisioned separately.
 
 A collaborator needs repository access, an internet connection, and enough local
 space for the working database, source archives, build products, and local backups.
-The Git clone contains code, configuration, tracked metadata/documentation, and
-the selected reviewed results linked above. The database, raw archives, full
+The Git clone contains code, configuration, tracked metadata/documentation, the
+exact frozen Version A benchmark, and the selected reviewed results linked above.
+The database, raw archives, full
 model-input panels and other generated products are excluded from Git and must
 be provisioned or rebuilt separately, as explained in step 3.
 
@@ -366,9 +367,11 @@ location, preserving these paths and their matching provenance records:
 - `database/housing.duckdb`: the complete working database for the agreed scope.
 - `data/raw/`, `data/restricted/` where authorized, and their source manifests:
   archived official inputs with original filenames, vintages, and checksums.
-- `data/interim/`, `data/clean/`, `data/final/`, and `data/benchmark/`:
-  supporting inputs, analytical products, frozen finance A files, and finance C
-  vintages needed by the project.
+- Ignored files in `data/interim/`, `data/clean/`, `data/final/`, and
+  `data/benchmark/`: supporting inputs, analytical products, and finance C
+  vintages needed by the project. The frozen
+  `data/final/housing_finance_benchmark.parquet` is already supplied by Git,
+  together with its frozen code, configuration, catalogs, and checksum manifest.
 - Ignored provenance files such as `metadata/raw_file_manifest.csv` and
   `metadata/version_a_raw_file_manifest.csv`, together with the matching build
   records and the code revision used to produce the data.
@@ -396,7 +399,8 @@ history, including its original row provenance. A missing database or missing
 accepted Zillow source history stops cleaning: provision or restore the accepted
 working state first. The newest raw CSV alone cannot reconstruct that history.
 `run_system_refresh.py` requires an existing database and frozen finance A files;
-it is not an empty-clone installer.
+Git now supplies every file covered by the Version A freeze manifest, without a
+separate ZIP. The runner is still not an empty-clone database installer.
 
 **B. Confirm the database exists, then validate the provisioned project.** Close
 all database sessions and run each command separately in the project folder.
@@ -646,6 +650,13 @@ installed packages, existing source archives, permitted
 source access, an existing database, and the frozen finance A files. The
 [complete refresh guide](docs/database_build_and_refresh.md#refresh-everything-before-modeling)
 describes prerequisites and source-specific actions.
+
+All Version A freeze inputs arrive with the Git checkout, including the small
+accepted benchmark Parquet. Their original checksums are preserved across
+Windows, macOS, and Linux. For an older checkout, follow
+[the one-time freeze migration](docs/database_build_and_refresh.md#version-a-freeze-in-new-and-existing-checkouts)
+before its first pull of this correction. A missing database or source archive
+still requires the working-data setup above.
 
 First, the maintainer closes **every DuckDB session** with `.quit`, including the
 terminal running DuckDB's graphical interface, stops the CSV Data Browser with
@@ -899,8 +910,9 @@ CSV again. The update command does not automatically reopen the browser.
 Every collaborator uses the project code, required working data, and actual
 DuckDB database. **Pull accepted code → rebuild or refresh locally → validate →
 open DuckDB or reopen the browser.** Shared code and metadata changes use Git
-commits, pushes, and pull requests. Source archives, build inputs, and database
-files need separate provisioning as described in step 3.
+commits, pushes, and pull requests. Ignored source archives, build inputs, and
+database files need separate provisioning as described in step 3; the exact
+Version A benchmark and its freeze manifest are included in Git.
 
 Git does not synchronize two open databases or merge independent SQL edits.
 Record changes intended for everyone in reproducible Python or SQL, with the
@@ -1031,7 +1043,7 @@ preserved and resolved. Database applications remain closed.
 
 After the push succeeds, collaborators follow step 8 to pull the accepted code
 and update their working databases. Newly required inputs must be provisioned
-with their matching provenance. A push alone does not send observations or
+with their matching provenance. A push alone does not send ignored observations or
 change another person's database.
 
 ### Contributing changes to the shared database
@@ -1187,7 +1199,8 @@ database backups or perform background synchronization.
 | Python environment is missing | Run step 2 inside the project folder. |
 | Package installation reports an error | Stop before the next step. Check the internet connection and Python version; give the complete error to the maintainer if retrying does not resolve it. |
 | Database not found | Complete step 3; cloning alone does not provide the database. |
-| Missing raw archives, manifests, or frozen finance inputs | Complete the working-data provisioning in step 3; `git pull` does not supply these files. |
+| Missing raw archives, local source manifests, or supporting finance inputs | Complete the working-data provisioning in step 3; `git pull` does not supply these ignored files. |
+| `Version A freeze mismatch` | Follow [the freeze migration/check instructions](docs/database_build_and_refresh.md#version-a-freeze-in-new-and-existing-checkouts). All 18 freeze inputs are supplied by Git; preserve local edits, pull the correction, and verify exact hashes. Do not regenerate the benchmark or edit its manifest. |
 | Redfin county successor refresh fails validation | Inspect the source status and publication report. Raw archives remain immutable; a failed candidate does not replace live DuckDB. |
 | GitHub authentication fails | Run `gh auth status` and complete step 1 with the repository-authorized account. |
 | `duckdb.exe` cannot be found | Return to the project folder and rerun step 2's `pip install -r requirements.txt` command. |

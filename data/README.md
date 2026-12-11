@@ -1,7 +1,10 @@
 # Data storage layers
 
 Stores source archives and the local products constructed from them. Most payloads
-are excluded from Git; cloning the repository does not populate these folders.
+are excluded from Git. The narrow exception is the exact accepted
+`final/housing_finance_benchmark.parquet`, which is included with the frozen
+Version A code and checksum manifest so every checkout can verify the freeze.
+Cloning does not populate the other working-data inputs or the live DuckDB.
 
 | Folder | Role |
 |---|---|
@@ -18,7 +21,8 @@ raw manifests and transformation log to identify selected inputs. Never delete o
 edit archived raw vintages, interpolate missing observations, or relabel geography
 to make an output appear complete.
 
-Version A's completed benchmark is checksum-frozen. Version B observations and
+Version A's completed benchmark is checksum-frozen and tracked without byte
+conversion; do not regenerate it during routine refresh. Version B observations and
 lineage are paired; Version C retains append-only cutoff partitions. Follow the
 [finance guide](../docs/housing_finance_versions.md) before rebuilding them.
 Detailed restricted inputs and derivatives stay outside Git and public exports.

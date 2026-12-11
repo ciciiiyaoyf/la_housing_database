@@ -7,3 +7,24 @@ output/forecasting/current/*.json -text whitespace=cr-at-eol,-blank-at-eof
 metadata/transformation_log.csv -text whitespace=cr-at-eol,-blank-at-eof
 metadata/transformation_history.csv -text whitespace=cr-at-eol,-blank-at-eof
 metadata/transformation_publication.json -text whitespace=cr-at-eol,-blank-at-eof
+
+# Version A is frozen by exact SHA-256 bytes, including mixed LF/CRLF endings.
+# Preserve the accepted bytes on both staging and checkout on every platform.
+run_version_a.py -text whitespace=cr-at-eol,-blank-at-eof
+config/version_a_benchmark.yaml -text whitespace=cr-at-eol,-blank-at-eof
+config/version_a_variables.yaml -text whitespace=cr-at-eol,-blank-at-eof
+metadata/version_a_source_status.csv -text whitespace=cr-at-eol,-blank-at-eof
+metadata/version_a_transformation_catalog.csv -text whitespace=cr-at-eol,-blank-at-eof
+data/final/housing_finance_benchmark.parquet binary
+src/benchmark/__init__.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/acquisition.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/acs.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/build.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/cpi.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/finance.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/hmda.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/nmdb.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/pipeline.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/pums.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/qa.py -text whitespace=cr-at-eol,-blank-at-eof
+src/benchmark/schema.py -text whitespace=cr-at-eol,-blank-at-eof

@@ -28,6 +28,8 @@ data/benchmark/**
 !data/benchmark/**/.gitkeep
 data/final/**
 !data/final/.gitkeep
+# Small immutable input required by the Version A freeze on every checkout.
+!data/final/housing_finance_benchmark.parquet
 # Licensed/restricted snapshots stay inside the project workspace but never enter Git.
 data/restricted/**
 !data/restricted/**/.gitkeep

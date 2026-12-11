@@ -17,17 +17,19 @@ complete database installation recipe for a fresh clone.
 
 Each person works with the Git checkout and the actual writable
 `database/housing.duckdb` file, together with the inputs needed to maintain it.
-Git synchronizes code, configuration, SQL, documentation, and tracked metadata.
-It excludes the DuckDB file, raw and generated data, benchmark files, and local
-raw-file manifests. A clone or pull therefore does not transfer the maintained
-database or its complete build inputs.
+Git synchronizes code, configuration, SQL, documentation, tracked metadata, and
+every file in the Version A freeze manifest. This includes the exact accepted
+`data/final/housing_finance_benchmark.parquet`; no separate ZIP is needed for the
+freeze. Git excludes the DuckDB file, raw archives, other generated data and
+supporting benchmark inputs, and local raw-file manifests. A clone or pull
+therefore does not transfer the maintained database or its complete build inputs.
 
 After cloning and setting up a local Python environment, obtain the permitted
 working data from the project maintainer through the agreed file-transfer method.
 Preserve the project's relative paths, original archived filenames, checksums,
 and matching manifests. The full provision includes the actual database,
-required raw/manual/supporting files, frozen Version A inputs and freeze manifest,
-and the eligible finance inputs and existing immutable C vintages needed for the
+required raw/manual/supporting files, and the eligible finance inputs and existing
+immutable C vintages needed for the
 intended products. Include required provenance evidence under `output/qa/`,
 especially `output/qa/hsh_quarterly_reports/inventory.json`, which county-report
 validation reads. Source permissions still apply to licensed detail. Do not
@@ -71,6 +73,8 @@ Follow this sequence **before** a new refresh, while the checkout
 is clean. It assumes the GitHub CLI installation and sign-in in README step 1
 are complete. Close DuckDB with `.quit`, close the old Data Browser tab, stop its
 server with **Ctrl+C** in its terminal, and close Python database connections.
+For a checkout created before the frozen benchmark was tracked, first preserve
+its older local benchmark using the [one-time migration below](#version-a-freeze-in-new-and-existing-checkouts).
 
 The existing build folder is opened in the appropriate terminal.
 **Windows PowerShell:**
@@ -100,8 +104,8 @@ git pull --ff-only origin main
 ```
 
 Each line runs separately. A failed pull stops the sequence; a forced reset or
-force push is not a remedy. This downloads accepted code and tracked metadata,
-not provider observations or the DuckDB file. Each working project updates its
+force push is not a remedy. This downloads accepted code, tracked metadata, and
+the frozen Version A benchmark, not raw provider archives or the DuckDB file. Each working project updates its
 local database with the supported build or refresh workflow after inputs are provisioned.
 
 Install the pulled code's packages. **Windows PowerShell:**
@@ -121,6 +125,71 @@ requiring review starts on a contribution branch before editing or refreshing;
 the [branch and pull-request commands](../README.md#contributing-changes-to-the-shared-database)
 describe that route. Pulling or switching branches is not an extra step after a
 refresh has already generated uncommitted metadata.
+
+### Version A freeze in new and existing checkouts
+
+A new clone includes all 18 files required by `metadata/version_a_freeze_manifest.csv`.
+The benchmark is a narrow exception to the ignored generated-data policy.
+`.gitattributes` preserves the exact bytes of the frozen text files, including
+their existing mixed line endings. Cloning on macOS or Linux therefore does not
+change their checksums. Refresh continues to reject genuinely missing or changed
+frozen files; the guard is not disabled.
+
+**Existing checkout: preserve an older local benchmark before the first pull of
+this correction.** Close database readers, reconcile any tracked local edits,
+and run the command for your platform from the project folder. It copies an
+existing benchmark to a new timestamped folder under `output/archive/`; a missing
+benchmark needs no backup. It does not modify the database or raw archives.
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\python.exe -c "from pathlib import Path; from datetime import datetime, timezone; import shutil; p=Path('data/final/housing_finance_benchmark.parquet'); b=Path('output/archive/version_a_before_git')/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'); b.mkdir(parents=True, exist_ok=False) if p.is_file() else None; shutil.copy2(p, b/p.name) if p.is_file() else None"
+```
+
+**macOS/Linux Terminal:**
+
+```bash
+.venv/bin/python -c "from pathlib import Path; from datetime import datetime, timezone; import shutil; p=Path('data/final/housing_finance_benchmark.parquet'); b=Path('output/archive/version_a_before_git')/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'); b.mkdir(parents=True, exist_ok=False) if p.is_file() else None; shutil.copy2(p, b/p.name) if p.is_file() else None"
+```
+
+Then follow the normal clean-checkout pull sequence above. After installing the
+pulled requirements, verify the freeze and preflight. Run one command at a time,
+stopping on a failure:
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_version_a_freeze.py
+.\.venv\Scripts\python.exe run_system_refresh.py --check
+```
+
+**macOS/Linux Terminal:**
+
+```bash
+.venv/bin/python -m pytest -q tests/test_version_a_freeze.py
+.venv/bin/python run_system_refresh.py --check
+```
+
+The freeze test needs no database. Integrated preflight also needs the provisioned
+working database and can return code 2 for manual-source or retained-finance
+actions after the freeze passes. Review those actions before refreshing. If the
+freeze still fails, preserve local edits and confirm that the corrected commit
+was pulled in full. Do not force-reset the project, delete raw vintages, rewrite
+checksums, or rebuild Version A to bypass a mismatch.
+
+**Maintainer publication:** publish `.gitattributes`, `.gitignore`, the accepted
+benchmark, and all 17 accepted frozen text files together. From the maintained
+working copy whose freeze test passes, explicitly stage the text bytes with:
+
+```text
+git add -- .gitattributes .gitignore data/final/housing_finance_benchmark.parquet
+git add --renormalize -- run_version_a.py config/version_a_benchmark.yaml config/version_a_variables.yaml metadata/version_a_source_status.csv metadata/version_a_transformation_catalog.csv src/benchmark
+```
+
+Include the regression tests and documentation in the reviewed change, then use
+the normal commit/review/push workflow. Publishing only the attributes leaves
+older LF-normalized Git blobs in place. Keep the freeze manifest unchanged.
 
 ## Choose the right refresh command
 
@@ -672,8 +741,9 @@ stage. Do not run two builders at once.
 
 ## What a rebuild requires
 
-A Git clone includes configuration, code, metadata, and reference documents.
-It excludes observation files, raw archives, `.venv`, and `database/housing.duckdb`.
+A Git clone includes configuration, code, metadata, reference documents, and the
+exact frozen Version A benchmark. It excludes other observation files, raw
+archives, `.venv`, and `database/housing.duckdb`.
 The inventory describes the maintained research database, not data
 automatically installed by cloning.
 
@@ -1142,9 +1212,9 @@ unrecognized format stop ingestion until their definitions are reviewed.
 
 ## Finance layers and integrated refresh
 
-Version A is frozen separately. Versions B and C require its exact benchmark,
-matching freeze manifest, and eligible supporting archives. A fresh general build
-alone does not create them. Follow the [finance guide](housing_finance_versions.md)
+Version A is frozen separately. Git supplies its exact benchmark and matching
+freeze manifest. Versions B and C also require eligible supporting archives;
+a fresh general build alone does not create them. Follow the [finance guide](housing_finance_versions.md)
 for preflight, build, validation, lineage, and cutoff rules.
 
 On a fully provisioned research workspace, complete the finance guide's preflight
