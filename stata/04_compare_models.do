@@ -1,4 +1,8 @@
 version 17.0
+if "$FINAL_CONTRACT"=="tuned_bvar_v1" {
+    do "$FINAL_ROOT/stata/04_compare_tuned_policies.do"
+    exit
+}
 /* Pairwise BVAR/baseline comparisons use the same geography, target, origin,
    horizon, phase and effective raw/response training starts. No winner is tuned. */
 use "$FINAL_RESULTS/backtest_forecasts.dta", clear

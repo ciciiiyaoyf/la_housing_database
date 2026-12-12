@@ -39,11 +39,14 @@ geographic controls, exact paired comparisons, retained unstable errors, current
 stability decisions, sparse twelve-month inventory evidence and optional-layer
 structural QA. The interpolation CLI must not rewrite the preceding base delivery.
 
-`test_finalization.py`, `test_final_county.py`, `test_final_m7.py`,
-`test_final_operational.py` and `test_final_stata_contract.py` verify posterior
+`test_finalization.py`, `test_final_county.py`, `test_final_m7.py` and
+`test_final_operational.py` verify posterior
 math, own-model benchmark dynamics, validation-only ranking, strict calendar and
 provenance rules, the one-pair debt scope, current-use fallback and native input
-contracts. Static Stata checks do not imply native compilation or execution.
+contracts. Stata-specific legacy and tuned contract tests now live under
+[`stata/tests/`](../stata/tests/), with usage in the [Stata guide](../stata/README.md).
+Run `python -m pytest tests stata/tests` to include both suites. Static Stata
+checks do not imply native compilation or execution.
 
 `test_zillow_refresh_cli.py` covers the four-source Zillow group and its routing
 through the existing general and integrated refresh commands, including strict

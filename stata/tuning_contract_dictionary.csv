@@ -1,0 +1,25 @@
+field,scope,unit,definition,allowed_values,transformation,missing_policy
+input_variant,panel/job,category,Separates observed historical levels from authorized current macro and finance input panels,observed|current_macro|finance_m5|finance_m7,Identity; no merging across variants,Required for tuned handoff
+geo_id,panel/job/policy,identifier,County FIPS or postal ZIP identity; preserve leading zeros,COUNTY_#####|ZIP_#####,Identity; postal ZIP is not ZCTA,Required
+month,panel,calendar month,Month of each raw level; continuous within each geography and input variant,YYYY-MM,Monthly period identity,Missing calendar rows rejected for a scheduled training window
+study,specification,category,Distinguishes the tuned kernel contract from explicit legacy schedules,tuning|legacy,Identity,Legacy defaults only for legacy inputs
+window_months,specification,months,Number of raw monthly levels retained; zero means full declared history,0|48|60,Cap training history before transformations,Required
+lags,specification,months,Endogenous autoregressive lag count; independent of forecast horizon,1|3|6;0 for NAIVE,Construct lagged transformed values with common response holdback,Required
+lambda,specification,prior scale,Minnesota prior scale for dynamic coefficients only,0.05|0.2|0.5 for studied BVAR grid,Own SD=lambda/lag; cross SD=lambda*0.5*sigma_i/sigma_j/lag,Positive finite for BVAR
+rate_mode,specification,category,Mortgage rate representation in the endogenous system,level|difference,Level m or monthly percentage-point change m[t]-m[t-1],Difference requires mortgage alias m
+rate_prior_mean,specification,coefficient,Mortgage first own-lag prior mean; unused without m,1|0.95 for level;0 for difference;benchmarks without m retain 0,Other level variables retain unit own-first-lag mean,Required for tuned specification
+seasonal,specification,indicator,Whether eleven monthly deterministic indicators enter the equation,0|1,February through December; January omitted; response/forecast calendar month,No observation imputation
+holdback,specification,months,Common transformed response holdback for all studied lags,6,One initial raw month removed then six transformed observations held back,Required for tuned specification
+minimum_responses,specification,observations,Absolute minimum response count in addition to parameter-count margin,36,"BVAR requires max(36,q+12); q=1+K*p+11*seasonal",Exclude undersized training jobs
+transform=logdiff100,variable,log percentage points,Housing CPI payment debt and other declared positive inputs,Declared variable aliases,100*(log(x[t])-log(x[t-1])); inverse origin*exp(cumulative forecast/100),Reject missing or nonpositive training values
+transform=level,variable,native units,Unemployment and mortgage base representation,u|cu|m,Identity except per-spec mortgage difference; inverse identity or origin+cumulative rate changes,Reject missing training values
+train_start,job,calendar month,Raw training start supplied by the frozen policy at this origin,YYYY-MM,Each window ends at its own origin; no future target inputs,Required
+phase,job,category,Historical selection assessment current or exploratory context,validation|assessment|current|exploratory;retrospective for legacy,Only validation selected policies; no assessment/current reranking,Required
+horizon,job,months ahead,Distance from origin to target month; not lag count,3|6|12 in current study,target_month=origin_month+horizon,Required
+response_start,forecast,calendar month,First regression response after shared holdback,YYYY-MM,actual_train_start+7 months for declared study,Required for fitted job
+n_train,forecast,observations,Number of effective regression responses,Nonnegative integer,N raw monthly levels minus 7,Exact reconciliation required
+companion_radius,forecast,unitless,Spectral radius of dynamic companion matrix,Finite nonnegative,Use dynamic coefficient rows only; exclude seasonal/intercept terms,Missing invalidates a claimed fitted primary result
+current_usable,availability,indicator,Primary current fit has finite forecast and strict dynamic stability,0|1,Radius<1 and successful fit; never change frozen policy to manufacture availability,Explicit unavailable record for gaps or failed stability
+rmse,score,original outcome units,Root mean square error within one location specification target horizon and historical phase,Finite nonnegative,sqrt(mean((forecast-actual)^2)); no current-job scoring,Missing targets remain unscored and incomplete coverage visible
+mae,score,original outcome units,Mean absolute error in the same historical evaluation cell,Finite nonnegative,mean(abs(forecast-actual)); preserve assessment vs validation,Missing targets remain unscored
+source_provenance,provenance,mixed,Live input source variable geography vintage retrieval filename and checksum,Recorded live source metadata,No source metadata invented; native input variants retain explicit overlay lineage,Missing required lineage stops export

@@ -44,3 +44,10 @@ src/forecasting/tuning_evidence.py text eol=lf
 src/forecasting/tuning_finance.py text eol=lf
 src/forecasting/tuning_run.py text eol=lf
 src/forecasting/tuning_selection.py text eol=lf
+
+# Cross-platform native handoff/source fingerprints use stable source bytes.
+stata/*.do text eol=lf
+stata/*.py text eol=lf
+stata/*.md text eol=lf
+stata/*.csv text eol=lf
+stata/tests/*.py text eol=lf

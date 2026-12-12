@@ -16,23 +16,31 @@ if _N isid geo_level geo_id outcome horizon spec_id
 tempfile candidates
 save `candidates'
 import delimited using "$FINAL_INPUT/selected_models.csv", clear stringcols(_all) varnames(1)
-keep geo_level geo_id outcome horizon spec_id
+capture confirm variable reason
+if _rc generate str244 reason=""
+rename reason selection_unavailability_reason
+keep geo_level geo_id outcome horizon spec_id selection_unavailability_reason
 destring horizon, replace
 if "$FINAL_LEVEL"!="" keep if geo_level=="$FINAL_LEVEL"
 if "$FINAL_ID"!="" keep if geo_id=="$FINAL_ID"
 if _N isid geo_level geo_id outcome horizon
 merge 1:1 geo_level geo_id outcome horizon spec_id using `candidates', keep(master match)
+generate byte native_current_usable=_merge==3 & !missing(forecast,companion_radius)
+replace native_current_usable=0 if study=="tuning" & companion_radius>=1
 preserve
-keep if _merge==1
+keep if !native_current_usable
 generate str180 unavailability_reason="No successful current estimate for the frozen specification. Review run_failures.csv and the input availability/exclusion audit; no model substitution was made."
-export delimited using "$FINAL_RESULTS/current_forecast_unavailable.csv", replace
+replace unavailability_reason="Current fit has unstable dynamics (spectral radius at least one); frozen validation choice retained, current projection not promoted." if _merge==3 & study=="tuning" & companion_radius>=1 & !missing(companion_radius)
+replace unavailability_reason=selection_unavailability_reason if _merge==1 & selection_unavailability_reason!=""
+export delimited using "$FINAL_RESULTS/current_forecast_unavailable.csv", replace datafmt
 restore
-keep if _merge==3
+keep if native_current_usable
 drop _merge
 generate str80 implementation_status="Stata estimate produced; independent reconciliation still required"
 generate byte target_future_at_issue=monthly(target_month,"YM")>monthly(issue_month,"YM") if !missing(issue_month)
 generate int origin_age_months=monthly(issue_month,"YM")-monthly(origin_month,"YM") if !missing(issue_month)
-export delimited using "$FINAL_RESULTS/current_forecasts.csv", replace
+export delimited using "$FINAL_RESULTS/current_forecasts.csv", replace datafmt
+if "$FINAL_CONTRACT"=="tuned_bvar_v1" do "$FINAL_ROOT/stata/05_publish_tuned_policies.do"
 capture confirm file "$FINAL_INPUT/operational_selected_models.csv"
 if _rc==0 {
     import delimited using "$FINAL_INPUT/operational_selected_models.csv", clear stringcols(_all) varnames(1)

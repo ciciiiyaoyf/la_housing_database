@@ -86,6 +86,14 @@ grid is in [forecasting_tuning.json](config/forecasting_tuning.json), and all
 derived inputs and evidence fields are in the
 [tuning dictionary](metadata/tuned_forecast_dictionary.csv).
 
+The matching [Stata implementation and macOS/Windows guide](stata/README.md)
+live together under `stata/`. After the completed tuning run is bound to the
+live DuckDB, `python stata/export_tuned.py` prepares its raw-level handoff.
+Stata independently refits the frozen validation-selected specifications,
+including 48-month windows, mortgage-rate changes/priors and month indicators;
+Python remains the grid-search and selection authority. Native execution and
+point reconciliation remain unverified until a licensed Stata run completes.
+
 ```powershell
 .\.venv\Scripts\python.exe run_tuned_forecasting.py --stage inputs
 .\.venv\Scripts\python.exe run_tuned_forecasting.py --stage county --workers 4
