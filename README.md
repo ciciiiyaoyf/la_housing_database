@@ -499,6 +499,12 @@ separate ZIP. The runner is still not an empty-clone database installer.
 all database sessions and run each command separately in the project folder.
 Stop if the file is missing or validation fails.
 
+If the working DuckDB exists but generated Parquets are missing, use the project
+interpreter to run `scripts/repair_workspace.py --apply --validate`. It checks
+the missing products together, restores those available from stored tables, and
+lists remaining issues in `output/qa/workspace_recovery_issues.csv`. Existing
+files and raw archives are preserved. See the [recovery commands](scripts/README.md).
+
 **Windows PowerShell:**
 
 ```powershell

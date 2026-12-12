@@ -1,5 +1,9 @@
 # Verification tests
 
+`test_workspace_recovery.py` covers complete missing-file inventory, verified
+DuckDB-to-Parquet recovery, no-overwrite and concurrent-writer protection,
+pending checkpoints, raw-path protection, and incomplete-versus-complete QA.
+
 `test_version_a_freeze.py` verifies all 18 accepted Version A checksums.
 `test_version_a_clone.py` checks that Git includes the benchmark while other
 generated data remain ignored, and that staging and fresh checkouts preserve
