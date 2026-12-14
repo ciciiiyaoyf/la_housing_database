@@ -372,6 +372,26 @@ and the candidate passes structural QA. Checkpoint failures, interrupts and
 unsafe preflight conditions stop immediately. Explicit source selections
 still require every selected source to pass before publication.
 
+### Recheck retained data after a refresh
+
+Run `.venv/bin/python scripts/repair_workspace.py --validate` on macOS or
+`.\.venv\Scripts\python.exe scripts\repair_workspace.py --validate` on Windows
+before starting another download if a collaborator sees
+`raw_repository_completeness` after publication. The check uses the current
+source report and the matching DuckDB publication. The report must remain
+in place. It verifies the original source identity, dates, geography, values
+and missingness across clean tables, facts and working files. Before a new
+publication it also compares the candidate to the previously accepted data.
+
+`retained_observation_sources` in `config/pipeline.yaml` lists the ACS, AHS,
+CDC WONDER and HUD–USPS series with this direct clean-to-fact correspondence.
+HUD–USPS also requires its original inventory, 73 quarters of observations
+and reconciliation of any stored detail tables. Verified retention produces
+a `retained_observations_without_local_archives` warning. Unverified evidence
+continues to block analytical validation. The raw inventory remains strictly
+file-based and still shows `FAIL` for absent originals. A full rebuild from
+raw data requires separate provisioning of those files.
+
 To diagnose database access, the frozen benchmark, and known source actions without
 starting downloads or rebuilding, use:
 

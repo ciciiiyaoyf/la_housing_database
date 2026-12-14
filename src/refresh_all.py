@@ -111,7 +111,10 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
             # history in the combined database rebuild.
             build_analytical_outputs(config)
             shutil.copy2(live, candidate)
-            candidate_config = replace(config, pipeline={**config.pipeline, "database_path": str(candidate)})
+            candidate_config = replace(config, pipeline={
+                **config.pipeline, "database_path": str(candidate),
+                "_accepted_database_path": str(live),
+            })
             build_database(candidate_config)
             if zillow_history_policy(config, "zillow_county_zhvi") == "append_only":
                 publication["retained_finance_rows"] = retain_accepted_finance(live, candidate)

@@ -4819,23 +4819,33 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
     raw_completeness_path = (
         config.root / "output" / "qa" / "raw_repository_completeness.csv"
     )
-    if raw_completeness_path.exists():
-        raw_completeness = pd.read_csv(
-            raw_completeness_path, dtype=str
-        )
+    if raw_completeness_path.exists() or (config.root / "metadata/raw_file_manifest.csv").is_file():
+        # The previous catalog can predate this candidate. Check the current
+        # inventory before publication and again during workspace validation.
+        from src.reporting.catalog import _raw_repository_completeness
+        from src.validation.retained_sources import check_raw_inventory
+        raw_completeness = _raw_repository_completeness(config)
         active_rows = (
             raw_completeness["active_status"].eq("Active")
             if "active_status" in raw_completeness
             else pd.Series(True, index=raw_completeness.index)
         )
+        blockers, retained = check_raw_inventory(
+            config, raw_completeness.loc[active_rows & raw_completeness.completeness_status.ne("PASS")]
+        )
+        for record in blockers.to_dict("records"):
+            reason = record.get("retention_check")
+            if not isinstance(reason, str) or not reason:
+                reason = record.get("issue", "No matching retained-source evidence")
+            logger.error("Raw archive check failed for %s: %s", record["source_id"], reason)
         check(
-            "raw_repository_completeness",
-            "error",
-            raw_completeness.loc[
-                active_rows
-                & ~raw_completeness["completeness_status"].eq("PASS")
-            ],
-            "Every active implemented source must pass raw completeness.",
+            "raw_repository_completeness", "error", blockers,
+            "Missing or invalid archives without verified retained observations block publication.",
+        )
+        check(
+            "retained_observations_without_local_archives", "warning", retained,
+            "Accepted observations and provenance verified. Original source archives are absent locally. "
+            "These sources were not refreshed and cannot be rebuilt locally from raw files.",
         )
     redfin_zip_path = (
         config.root

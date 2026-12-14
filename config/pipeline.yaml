@@ -8,6 +8,28 @@ download_chunk_bytes: 1048576
 default_start_date: "2000-01-01"
 stale_after_days: 120
 source_refresh_failure_policy: retain_accepted_continue
+# Sources with a one-to-one clean and fact contract. No raw archive is
+# reconstructed. The retained observations and their provenance must agree.
+retained_observation_sources:
+  - census_ahs_2023_ca_table14a
+  - cdc_wonder_natality_county
+  - cdc_wonder_ucd_1999_2020_la_county
+  - cdc_wonder_ucd_2018_2024_county
+  - census_acs_5year_b05002
+  - census_acs_5year_b07001
+  - census_acs_5year_b11001
+  - census_acs_5year_b19013
+  - census_acs_5year_b25001
+  - census_acs_5year_b25002
+  - census_acs_5year_b25003
+  - census_acs_5year_b25004
+  - census_acs_5year_b25064
+  - census_acs_5year_b25077
+  - census_acs_5year_b25081
+  - census_acs_5year_b25032
+  - census_acs_5year_b25127
+  - census_acs_5year_b25106
+  - hud_usps_ncwm_quarterly
 transformation_audit:
   schema_version: 1
   history_policy: preserve_recorded_events

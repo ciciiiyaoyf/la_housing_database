@@ -42,6 +42,13 @@ coverage failure. It keeps the previous verified data for that source when
 available. If a required input has no usable copy, the remaining providers
 are still checked, but the incomplete database cannot be published.
 
+If the post-refresh check flags missing raw archives, use
+`.venv/bin/python scripts/repair_workspace.py --validate` to recheck the
+published data without downloading it again. For supported ACS, AHS, CDC and
+HUD–USPS sources, matching accepted data and provenance may qualify for a
+warning. The raw inventory continues to show which originals are absent.
+Retained observations do not count as new downloads.
+
 After successful validation, compare the local inputs to the December 11
 review, then run the same tuning grid using the current date as the cutoff.
 
