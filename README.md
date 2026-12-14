@@ -684,7 +684,10 @@ as `raw.ca_hdis_system_performance`,
 `metadata.ca_hdis_system_performance_dictionary`, and
 `clean.ca_hdis_system_performance`. Its service measures remain provider-native,
 and its PIT rows are for reconciliation because the reporting year can differ
-from the count year. See the [homelessness methods](docs/source_definitions_and_methods.md#homelessness-supplemental-sources)
+from the count year. The October 2026 release adds an overlapping April 2025
+through March 2026 column. It stays in the native table and dictionary. The
+annual comparison still covers calendar years 2020–2025.
+See the [homelessness methods](docs/source_definitions_and_methods.md#homelessness-supplemental-sources)
 for exact tables, stock-versus-program-flow distinctions, geography limits, and
 the source selection rule. These tables are produced by the normal source
 acquisition and database build; a source-reference document alone does not update

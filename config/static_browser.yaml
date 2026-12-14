@@ -1401,6 +1401,7 @@ datasets:
   - Jan 2023 - Dec 2023
   - Jan 2024 - Dec 2024
   - Jan 2025 - Dec 2025
+  - April 2025 - March 2026
   - native_geography_level
   - native_geo_id
   - source_id
@@ -1417,9 +1418,9 @@ datasets:
   - 'Provider/source supplement: field names and values retain their original meanings;
     this record view does not invent analytical variable IDs, count dates or geographical
     coverage.'
-  - HDIS reporting-column years are not verified PIT count years. M1b may report an
-    earlier CoC unsheltered count. Source N/A strings and reconciliation missing values
-    are preserved; these data do not fill or replace canonical HUD PIT observations.
+  - HDIS reporting years may differ from PIT count years. M1b may report an earlier
+    CoC unsheltered count. The April 2025 - March 2026 column, when present, overlaps
+    calendar 2025 and stays in the native table. Blanks and N/A remain as reported.
 - id: hdis-pit-reconciliation
   kind: records
   geography_type: mixed

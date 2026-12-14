@@ -33,7 +33,7 @@ from src.cleaning.hud_pit import (
     LA_FOUR_COC_IDS,
     clean_hud_pit,
 )
-from src.cleaning.hdis import clean_hdis
+from src.cleaning.hdis import ROLLING_PERIOD, clean_hdis
 from src.cleaning.lahsa import clean_lahsa
 from src.cleaning.hsh_reports import clean_hsh_reports
 from src.cleaning.hsh_selected_flows import (
@@ -848,18 +848,27 @@ def clean_sources(
             logger.info("Cleaned %s: %s observations", source.source_id, len(frame))
             if source.source_id == "ca_hdis_system_performance":
                 native_path = config.root / "data/interim/ca_hdis_system_performance_native.parquet"
+                native = pd.read_parquet(native_path)
+                has_rolling = ROLLING_PERIOD in native
                 transformations.append(
                     {
-                        "transformation_id": "ca_hdis_provider_native_v1",
+                        "transformation_id": "ca_hdis_provider_native_v2" if has_rolling else "ca_hdis_provider_native_v1",
                         "source_id": source.source_id,
                         "input_file": record["source_filename"],
                         "output_file": (
                             "data/interim/ca_hdis_system_performance_native.parquet|"
                             "data/interim/ca_hdis_system_performance_dictionary.parquet"
                         ),
-                        "input_rows_or_shape": "complete DataStore records and provider dictionary",
-                        "output_rows": len(pd.read_parquet(native_path)),
+                        "input_rows_or_shape": (
+                            "provider data and dictionary CSVs matched to CKAN DataStore IDs"
+                            if has_rolling else "complete DataStore records and provider dictionary"
+                        ),
+                        "output_rows": len(native),
                         "description": (
+                            f"Preserve CSV text including blanks and N/A. Keep {ROLLING_PERIOD} "
+                            "in the native table and dictionary only. Restrict PIT reconciliation "
+                            "to 2020-2025 calendar years, retaining missing values as nulls."
+                            if has_rolling else
                             "Preserve all provider location/metric/period fields and N/A text, "
                             "including statewide and explicitly published county rows, with "
                             "source provenance. Retain the provider dictionary verbatim, including "

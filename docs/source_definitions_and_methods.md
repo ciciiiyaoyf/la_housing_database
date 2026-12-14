@@ -680,13 +680,15 @@ The adapter uses official CKAN
 [package metadata](https://data.ca.gov/api/3/action/package_show?id=ca-system-performance-measures-statewide-and-by-coc),
 [data records](https://data.ca.gov/api/3/action/datastore_search?resource_id=e02178d9-1d34-4798-9979-f50af9f1742e&limit=10000),
 and [dictionary records](https://data.ca.gov/api/3/action/datastore_search?resource_id=fd4ff7c8-a54a-4af2-9a13-03a8fdcc9b22&limit=10000).
-It requires successful responses, a complete exact record count, expected
-fields and periods, and matching dictionary coverage. It stores the exact JSON
-response bytes in an immutable ZIP with request URLs, retrieval timestamps,
-checksums, provider filenames, modification timestamps, and geographic labels.
-No API key or private system access is used.
+The v2 archive stores the three JSON responses and both original provider CSVs
+in an immutable ZIP with request URLs, retrieval timestamps, checksums and
+provider metadata. The adapter verifies the files against the package metadata,
+matches data by location and metric and dictionary entries by column name, and
+retains each matching DataStore `_id`. CSV text preserves empty fields and
+literal `N/A` separately. The two sources must agree on keys and values. This
+public download requires no API key. Earlier v1 JSON archives remain readable.
 
-The inspected data resource was modified August 4, 2026; its package metadata
+The August 4, 2026 release used the v1 archive format. Its package metadata
 was updated August 5. The actual columns span January–December of each year
 2020–2025. Quarterly publication is separate from these annual reporting
 windows. There are 44 native CoCs plus California and an explicit Los Angeles
@@ -694,25 +696,33 @@ County aggregate, each with eight metrics. The 368 wide rows contain 2,116
 numeric cells and 92 literal `N/A` values: M1b and PIT Count in 2021 for every
 location. These missing values remain null in normalized output and remain
 exact text in the provider-native table. No other nonnumeric suppression token
-was observed in this release; a new token or changed structure requires review.
+was observed in this release.
+
+The October 30, 2026 release adds `April 2025 - March 2026` and its dictionary
+entry. This twelve-month window overlaps calendar 2025. Retain it only in the
+native table and its dictionary. It supplies no additional calendar-year PIT
+observations or quarterly values. The CSV also contains empty fields in some
+calendar years. Keep blanks and `N/A` as native strings and map both to null in
+the two annual CoC reconciliation measures. Other tokens, missing dictionary
+entries or changed reporting windows require review.
 
 The database build materializes the following relations from the archived source
 and regenerated Parquet products:
 
 | Relation | Meaning |
 |---|---|
-| `raw.ca_hdis_system_performance` | All 368 original wide location/metric rows, annual text fields, native geographic labels, and provenance. California and Los Angeles County are retained at their actual levels. |
-| `metadata.ca_hdis_system_performance_dictionary` | Eight provider column definitions with source provenance. |
+| `raw.ca_hdis_system_performance` | All 368 original wide location/metric rows, reporting windows as text, native geographic labels, and provenance. California and Los Angeles County are retained at their actual levels. |
+| `metadata.ca_hdis_system_performance_dictionary` | Eight provider column definitions in August and nine in October, each with source provenance. |
 | `metadata.homelessness_source_metric_mapping` | Eight provider metrics, their existing-variable correspondence where applicable, and explicit reconciliation-only or provider-native-only status. |
-| `clean.ca_hdis_system_performance` | 528 annual CoC/period/variable rows for PIT Count → existing overall PIT ID and M1b → existing unsheltered PIT ID, including 88 nulls. No sheltered count is derived. |
+| `clean.ca_hdis_system_performance` | 528 annual CoC/period/variable rows for 2020–2025. PIT Count maps to the existing overall PIT ID and M1b to the unsheltered PIT ID. The August release contained 88 nulls. No sheltered count is derived. |
 | `clean.lahsa_pit_coc_2026` | Three verified January 2026 CA-600 All Persons measures under the existing PIT IDs. |
 | `analytics.fact_housing_observation`, `analytics.coc_annual_controls` | Canonical annual PIT observations selected from HUD, then LAHSA only where the HUD key is absent. |
 
 HDIS's dictionary defines M1b using the most recent calendar year in which the
 CoC conducted an unsheltered count. A reporting-column year therefore does not
 certify the underlying count year. The cleaner preserves that caveat and leaves
-the exact count date unknown. A comparison of the inspected release against the
-current HUD clean table found all 528 HDIS keys already present, 118 nonnull HDIS
+the exact count date unknown. A comparison of the August HDIS release against the
+HUD clean table found all 528 HDIS keys already present, 118 nonnull HDIS
 values at keys where HUD deliberately excludes incomplete counts, eight nonnull
 HUD values where HDIS omits 2021, and no disagreement where both have values.
 Filling those HUD nulls would conceal the incomplete-count rule and could assign
@@ -725,9 +735,9 @@ Selected HUD nulls stay null. The existing `hud_pit_...` IDs describe the measur
 the row's provider/source fields identify whether HUD or LAHSA supplied it.
 HDIS's remaining service measures retain their provider metric codes in the
 native table without adding analytical IDs. M5's fractional text values are
-preserved although the dictionary calls the measure a percentage. The 2025
-dictionary label mistakenly mentions 2024 while its column and description say
-2025; the original metadata is retained rather than silently corrected.
+preserved although the dictionary calls the measure a percentage. The August
+dictionary's 2025 label mistakenly mentions 2024 while its column and description
+say 2025. The original metadata is retained.
 
 ### Remaining access limits and provenance
 

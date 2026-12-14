@@ -1736,14 +1736,18 @@ sources:
   enabled: true
   auto_download: true
   methodology_notes: >-
-    Archive complete CKAN package, DataStore records, and dictionary responses.
+    Archive CKAN package and DataStore responses alongside both official CSVs.
+    Check the CSV files against provider checksums and match their rows to
+    DataStore IDs. Continue to support earlier JSON-only archives.
     Retain every native location/metric/period field as text in
     raw.ca_hdis_system_performance, including explicit California and Los Angeles
-    County rows. Map only PIT Count and M1b at native CoC geography to the existing
-    total and unsheltered PIT IDs in a separate clean reconciliation table.
-    HDIS rows are not promoted into canonical facts: M1b can refer to the most
-    recent count year rather than the reporting-column year. Preserve N/A,
-    including 2021; never derive sheltered counts or quarterly observations.
+    County rows. Keep the overlapping April 2025 - March 2026 period native only.
+    The selected dates cover only calendar-year 2020-2025 PIT reconciliation.
+    Map PIT Count and M1b at native CoC geography to the existing total and
+    unsheltered PIT IDs in a separate clean table. M1b can refer to an earlier
+    count year, so these comparisons never enter canonical facts. Preserve both
+    empty CSV fields and N/A, including the 2021 PIT exclusions, as native text.
+    Treat either as missing in mapped fields. Never derive sheltered counts.
     Quarterly publication does not change annual observation frequency.
   license_or_use_notes: Official public California Open Data API; no credential required.
   revision_notes: Retain each immutable API snapshot and complete pagination evidence; preserve provider dictionary inconsistencies without silently correcting source text.

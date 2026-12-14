@@ -13,8 +13,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import requests
 
 from src.cleaning.hdis import (
-    ARCHIVE_FORMAT, DATA_RESOURCE_ID, DICTIONARY_RESOURCE_ID, PERIODS, SOURCE_ID,
-    read_snapshot, validate_payloads,
+    ARCHIVE_FORMAT, CSV_ARCHIVE_FORMAT, DATA_RESOURCE_ID, DICTIONARY_RESOURCE_ID,
+    PERIODS, ROLLING_PERIOD, SOURCE_ID, read_snapshot, validate_csv_snapshot, validate_payloads,
 )
 from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import append_csv, latest_raw_path, sha256_file
@@ -42,6 +42,25 @@ def _fetch(url: str, member: str) -> tuple[bytes, dict, dict]:
         "byte_size": len(content), "http_status": response.status_code,
         "content_type": response.headers.get("Content-Type"),
         "api_help_url": payload.get("help"),
+    }
+
+
+def _fetch_csv(resource: dict, member: str) -> tuple[bytes, dict]:
+    url = resource["url"]
+    parsed = urlparse(url)
+    if (parsed.scheme != "https" or parsed.hostname not in {"publish.data.ca.gov", "data.ca.gov"}
+            or resource.get("format") != "CSV" or f"/resource/{resource['id']}/download/" not in parsed.path):
+        raise ValueError("Unexpected HDIS provider CSV resource")
+    response = requests.get(url, timeout=(8, 30))
+    response.raise_for_status()
+    content = response.content
+    return content, {
+        "archive_member": member, "request_url": url, "resource_id": resource["id"],
+        # The storage redirect can include a time-limited signature.
+        "response_url": response.url.split("?", 1)[0],
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "checksum_sha256": hashlib.sha256(content).hexdigest(), "byte_size": len(content),
+        "http_status": response.status_code, "content_type": response.headers.get("Content-Type"),
     }
 
 
@@ -77,12 +96,32 @@ def download_hdis(config: ProjectConfig, source: SourceConfig, force: bool = Fal
         raise ValueError("HDIS package lacks the published data/dictionary resources")
     for resource_id in (DATA_RESOURCE_ID, DICTIONARY_RESOURCE_ID):
         resource = resources[resource_id]
-        if not resource.get("datastore_active") or not resource.get("datastore_contains_all_records_of_source_file"):
+        if (resource.get("datastore_active") is not True or
+                resource.get("datastore_contains_all_records_of_source_file", True) is not True):
             raise ValueError("HDIS DataStore is unavailable or does not contain the complete source")
     data_bytes, data_payload, data_meta = _fetch(DATA_URL, "data.json")
     dictionary_bytes, dictionary_payload, dictionary_meta = _fetch(DICTIONARY_URL, "dictionary.json")
-    frame, _ = validate_payloads(data_payload, dictionary_payload)
     responses = [package_meta, data_meta, dictionary_meta]
+    members = {"package.json": package_bytes, "data.json": data_bytes, "dictionary.json": dictionary_bytes}
+    periods = list(PERIODS)
+    requests_used = {"data": DATA_URL, "dictionary": DICTIONARY_URL}
+    version = ARCHIVE_FORMAT
+    if any(field["id"] == ROLLING_PERIOD for field in data_payload["result"]["fields"]):
+        # The 2026 CKAN migration removed the old completeness flags and
+        # changed numeric types. Verify the complete published CSVs instead.
+        for resource_id, name in ((DATA_RESOURCE_ID, "data.csv"), (DICTIONARY_RESOURCE_ID, "dictionary.csv")):
+            members[name], metadata = _fetch_csv(resources[resource_id], name)
+            responses.append(metadata)
+            requests_used[name] = metadata["request_url"]
+        frame, _ = validate_csv_snapshot(
+            package, data_payload, dictionary_payload, members["data.csv"], members["dictionary.csv"])
+        periods.append(ROLLING_PERIOD)
+        version = CSV_ARCHIVE_FORMAT
+    else:
+        if not all(resources[r].get("datastore_contains_all_records_of_source_file") is True
+                   for r in (DATA_RESOURCE_ID, DICTIONARY_RESOURCE_ID)):
+            raise ValueError("HDIS legacy DataStore completeness is not established")
+        frame, _ = validate_payloads(data_payload, dictionary_payload)
     for resource_id, metadata in ((DATA_RESOURCE_ID, data_meta), (DICTIONARY_RESOURCE_ID, dictionary_meta)):
         resource = resources[resource_id]
         metadata.update({
@@ -96,17 +135,20 @@ def download_hdis(config: ProjectConfig, source: SourceConfig, force: bool = Fal
     if not provider_updated:
         raise ValueError("HDIS resource has no published source modification timestamp")
     provenance = {
-        "source_id": SOURCE_ID, "archive_format_version": ARCHIVE_FORMAT,
+        "source_id": SOURCE_ID, "archive_format_version": version,
         "package_id": PACKAGE_ID, "package_metadata_modified": package.get("metadata_modified"),
-        "provider_last_updated": provider_updated, "period_labels": list(PERIODS),
+        "provider_last_updated": provider_updated, "period_labels": periods,
         "geography_labels": sorted(frame["Location"].unique().tolist()),
         "record_count": len(frame), "responses": responses,
-        "source_frequency": "annual periods, quarterly publication cadence",
+        "source_frequency": ("annual periods and separate trailing twelve months" if version == CSV_ARCHIVE_FORMAT
+                             else "annual periods, quarterly publication cadence"),
         "missing_value_token": "N/A",
     }
+    if version == CSV_ARCHIVE_FORMAT:
+        provenance["missing_value_tokens"] = ["N/A", ""]
     buffer = io.BytesIO()
     with ZipFile(buffer, mode="w", compression=ZIP_DEFLATED) as archive:
-        for member, content in (("package.json", package_bytes), ("data.json", data_bytes), ("dictionary.json", dictionary_bytes)):
+        for member, content in members.items():
             archive.writestr(member, content)
         archive.writestr("provenance.json", json.dumps(provenance, indent=2).encode("utf-8"))
     content = buffer.getvalue()
@@ -129,11 +171,12 @@ def download_hdis(config: ProjectConfig, source: SourceConfig, force: bool = Fal
         "stored_filename": filename, "relative_path": destination.relative_to(config.root).as_posix(),
         "byte_size": len(content), "checksum_sha256": sha256_file(destination),
         "retrieval_method": "official_ckan_api", "source_last_updated": provider_updated,
-        "provider_last_updated": provider_updated, "archive_format_version": ARCHIVE_FORMAT,
-        "response_first_observation": "2020-01-01", "response_latest_observation": "2025-12-31",
-        "response_observation_count": len(frame) * len(PERIODS),
+        "provider_last_updated": provider_updated, "archive_format_version": version,
+        "response_first_observation": "2020-01-01",
+        "response_latest_observation": "2026-03-31" if version == CSV_ARCHIVE_FORMAT else "2025-12-31",
+        "response_observation_count": len(frame) * len(periods),
         "source_metadata_url": PACKAGE_URL,
-        "request_details": json.dumps({"data": DATA_URL, "dictionary": DICTIONARY_URL}),
+        "request_details": json.dumps(requests_used),
         "license_or_use_notes": source.license_or_use_notes,
         "revision_notes": source.revision_notes, "revision_policy": source.revision_notes,
         "ingestion_status": "downloaded",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from src.cleaning.hdis import PERIODS, ROLLING_PERIOD, validate_native_frames
 from src.common.config import ProjectConfig
 
 
@@ -19,7 +20,6 @@ HDIS_METRICS = {
     "PIT Count": "hud_pit_overall_homeless_annual",
     "M1b": "hud_pit_unsheltered_homeless_annual",
 }
-PERIODS = tuple(f"Jan {year} - Dec {year}" for year in range(2020, 2026))
 KEY = ["observation_date", "geo_id", "variable_id"]
 PROVENANCE = [
     "source_id", "source_vintage", "retrieved_at", "source_filename", "checksum_sha256",
@@ -102,6 +102,9 @@ def homelessness_supplement_failures(
         native = read(config.root / "data/interim/ca_hdis_system_performance_native.parquet", HDIS_SOURCE)
         dictionary = read(config.root / "data/interim/ca_hdis_system_performance_dictionary.parquet", HDIS_SOURCE)
         native_required = {"_id", "Location", "Metric", "native_geography_level", "native_geo_id", *PERIODS, *PROVENANCE}
+        has_rolling = native is not None and ROLLING_PERIOD in native
+        native_periods = (*PERIODS, ROLLING_PERIOD) if has_rolling else PERIODS
+        missing_tokens = {"N/A", ""} if has_rolling else {"N/A"}
         if native is not None:
             if missing := native_required - set(native.columns):
                 fail("hdis_native_schema", HDIS_SOURCE, sorted(missing))
@@ -124,7 +127,7 @@ def homelessness_supplement_failures(
                         for year, period in zip(range(2020, 2026), PERIODS, strict=True):
                             raw = row[period]
                             try:
-                                value = float("nan") if raw == "N/A" else float(raw)
+                                value = float("nan") if raw in missing_tokens else float(raw)
                             except (TypeError, ValueError):
                                 fail("hdis_native_unsupported_value", HDIS_SOURCE, f"{row['Location']}/{period}")
                                 value = float("nan")
@@ -145,8 +148,14 @@ def homelessness_supplement_failures(
         if dictionary is not None:
             if not {"column", "type", "label", "description"}.issubset(dictionary.columns):
                 fail("hdis_dictionary_schema", HDIS_SOURCE)
-            elif dictionary["column"].duplicated().any() or set(dictionary["column"]) != {"Location", "Metric", *PERIODS}:
+            elif dictionary["column"].duplicated().any() or set(dictionary["column"]) != {"Location", "Metric", *native_periods}:
                 fail("hdis_dictionary_missing_or_duplicate_fields", HDIS_SOURCE)
+            elif native is not None and native_required.issubset(native.columns):
+                # Check all native text fields, including periods outside PIT reconciliation.
+                try:
+                    validate_native_frames(native, dictionary, native_periods)
+                except ValueError as exc:
+                    fail("hdis_native_invalid_fields", HDIS_SOURCE, exc)
 
     if not set(KEY + ["source_id", "value", "reported_value"]).issubset(fact.columns):
         fail("homelessness_fact_schema", "multiple")

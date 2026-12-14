@@ -6,9 +6,11 @@ import duckdb
 import pandas as pd
 import pytest
 
-from src.common.config import ProjectConfig, SourceConfig
+from src.cleaning.hdis import DATA_RESOURCE_ID, ROLLING_PERIOD
+from src.common.config import ROOT, ProjectConfig, SourceConfig
 from src.database.build import _register_homelessness_supplement_tables
 from src.harmonization.build import _select_homelessness_sources
+from src.reporting.static_browser import _load_export_config, _selected_query
 from src.validation.homelessness import (
     HDIS_SOURCE, HUD_SOURCE, LAHSA_SOURCE, PERIODS, PIT_IDS,
     homelessness_supplement_failures,
@@ -47,7 +49,7 @@ def _config(root: Path, source_ids=(HUD_SOURCE, LAHSA_SOURCE, HDIS_SOURCE)):
     )
 
 
-def _fixture_files(root: Path):
+def _fixture_files(root: Path, *, rolling=False):
     interim = root / "data/interim"
     clean = root / "data/clean"
     interim.mkdir(parents=True)
@@ -64,23 +66,30 @@ def _fixture_files(root: Path):
             row = {
                 "_id": len(native_rows) + 1, "Location": location, "Metric": metric,
                 "native_geography_level": geo_level, "native_geo_id": geo_id,
+                "source_resource_id": DATA_RESOURCE_ID, "provider_last_updated": "2026-08-04",
                 **{field: _row(HDIS_SOURCE)[field] for field in (
                     "source_id", "source_vintage", "retrieved_at", "source_filename", "checksum_sha256",
                 )},
             }
             for year, period in zip(range(2020, 2026), PERIODS, strict=True):
-                row[period] = "N/A" if year == 2021 and metric in {"M1b", "PIT Count"} else "10"
+                row[period] = "0.5" if metric == "M5" else "10"
+                if year == 2021 and metric in {"M1b", "PIT Count"}:
+                    row[period] = "N/A"
+                if rolling and metric == "M6" and year == 2025:
+                    row[period] = ""
                 if geo_level == "coc" and metric in {"M1b", "PIT Count"}:
                     clean_rows.append(_row(
                         HDIS_SOURCE, year=year, variable_id=TOTAL if metric == "PIT Count" else UNSHELTERED,
                         value=None if row[period] == "N/A" else 10,
                     ))
+            if rolling:
+                row[ROLLING_PERIOD] = {"M5": "0.4", "M6": "", "PIT Count": "N/A"}.get(metric, "11")
             native_rows.append(row)
     native = pd.DataFrame(native_rows)
     native.to_parquet(interim / "ca_hdis_system_performance_native.parquet", index=False)
     pd.DataFrame([{
         "column": column, "type": "text", "label": column, "description": "Fixture provider description",
-    } for column in ("Location", "Metric", *PERIODS)]).to_parquet(
+    } for column in ("Location", "Metric", *PERIODS, *([ROLLING_PERIOD] if rolling else []))]).to_parquet(
         interim / "ca_hdis_system_performance_dictionary.parquet", index=False,
     )
     pd.DataFrame(clean_rows).to_parquet(clean / f"{HDIS_SOURCE}.parquet", index=False)
@@ -171,9 +180,26 @@ def test_homelessness_qa_accepts_fact_reported_text_but_rejects_invalid_counts(t
     assert "homelessness_canonical_selection_changed" in set(failures["failure_reason"])
 
 
-def test_hdis_native_tables_survive_database_schema_recreation(tmp_path):
-    _, native = _fixture_files(tmp_path)
+def test_hdis_native_rolling_period_requires_paired_dictionary_and_valid_tokens(tmp_path):
+    fact, native = _fixture_files(tmp_path, rolling=True)
     config = _config(tmp_path)
+    assert homelessness_supplement_failures(config, fact).empty
+    path = tmp_path / f"data/interim/{HDIS_SOURCE}_native.parquet"
+    native.drop(columns=ROLLING_PERIOD).to_parquet(path, index=False)
+    failures = homelessness_supplement_failures(config, fact)
+    assert "hdis_dictionary_missing_or_duplicate_fields" in set(failures["failure_reason"])
+    native.loc[0, ROLLING_PERIOD] = "unexpected"
+    native.to_parquet(path, index=False)
+    failures = homelessness_supplement_failures(config, fact)
+    assert "hdis_native_invalid_fields" in set(failures["failure_reason"])
+
+
+@pytest.mark.parametrize("rolling", [False, True])
+def test_hdis_native_tables_survive_database_schema_recreation(tmp_path, rolling):
+    _, native = _fixture_files(tmp_path, rolling=rolling)
+    config = _config(tmp_path)
+    datasets = _load_export_config(ROOT / "config/static_browser.yaml")["datasets"]
+    entry = next(item for item in datasets if item["id"] == "hdis-native")
     with duckdb.connect() as connection:
         for _ in range(2):
             for schema in ("raw", "metadata"):
@@ -181,7 +207,12 @@ def test_hdis_native_tables_survive_database_schema_recreation(tmp_path):
                 connection.execute(f"CREATE SCHEMA {schema}")
             counts = _register_homelessness_supplement_tables(connection, config)
             assert counts["raw.ca_hdis_system_performance"] == len(native)
-            assert counts["metadata.ca_hdis_system_performance_dictionary"] == 8
+            assert counts["metadata.ca_hdis_system_performance_dictionary"] == (9 if rolling else 8)
+            sql, parameters, _ = _selected_query(connection, entry)
+            exported = connection.execute(sql, parameters).df()
+            assert (ROLLING_PERIOD in exported) == rolling
+            if rolling:
+                assert exported.loc[exported["Metric"].eq("M6"), ROLLING_PERIOD].eq("").all()
             mappings = connection.execute("SELECT * FROM metadata.homelessness_source_metric_mapping").df()
             assert len(mappings) == 8
             assert set(mappings["existing_variable_id"].dropna()) == {TOTAL, UNSHELTERED}

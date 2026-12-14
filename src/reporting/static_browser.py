@@ -24,6 +24,7 @@ import duckdb
 import pandas as pd
 import yaml
 
+from src.cleaning.hdis import ROLLING_PERIOD
 from src.common.config import ROOT, load_config
 from src.reporting.browser_categories import variable_category
 from src.reporting.data_browser import DATASET_LABELS
@@ -220,6 +221,9 @@ def _selected_query(connection, entry: dict) -> tuple[str, list, Any]:
         table = definition["table"]
         actual = [row[0] for row in connection.execute(f"DESCRIBE {table}").fetchall()]
         expected = entry["columns"]
+        if dataset == "hdis-native" and ROLLING_PERIOD not in actual:
+            # Earlier HDIS releases contain only the six calendar years.
+            expected = [name for name in expected if name != ROLLING_PERIOD]
         omitted = entry.get("excluded_columns", [])
         if set(actual) != set(expected) | set(omitted):
             raise ValueError(f"Record dataset {dataset} field allowlist changed; review before publishing.")
@@ -234,6 +238,8 @@ def _selected_query(connection, entry: dict) -> tuple[str, list, Any]:
             metadata = metadata.loc[metadata["table_name"].isin([table, table.split(".")[-1]])].copy()
         if metadata.empty:
             raise ValueError(f"Record dataset {dataset} has no field dictionary.")
+        if dataset == "hdis-native" and (ROLLING_PERIOD in actual) != metadata["column"].eq(ROLLING_PERIOD).any():
+            raise ValueError("HDIS reporting periods disagree with the provider dictionary.")
         if dataset == "hdis-pit-reconciliation":
             descriptions = {
                 "observation_date": "December 31 of the provider reporting-column year; not a verified PIT count date.",

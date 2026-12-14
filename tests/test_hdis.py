@@ -14,7 +14,8 @@ import pytest
 from src.cleaning.common import OBSERVATION_COLUMNS
 from src.cleaning.hdis import (
     ARCHIVE_FORMAT, DATA_RESOURCE_ID, DICTIONARY_RESOURCE_ID, METRICS, PERIODS,
-    SOURCE_ID, VARIABLES, clean_hdis, validate_payloads,
+    COC_IDS, CSV_ARCHIVE_FORMAT, ROLLING_PERIOD, SOURCE_ID, VARIABLES, clean_hdis,
+    read_snapshot, validate_payloads,
 )
 from src.common.config import SourceConfig
 from src.common.io import sha256_file
@@ -250,3 +251,91 @@ def test_hdis_data_error_cannot_create_successful_manifest(tmp_path, monkeypatch
     with pytest.raises(ValueError, match="action failed"):
         download_hdis(SimpleNamespace(root=tmp_path), SimpleNamespace(source_id=SOURCE_ID))
     assert not (tmp_path / "metadata" / "raw_file_manifest.csv").exists()
+
+
+def _current_release(monkeypatch, mutation=None):
+    package = _package()
+    data, dictionary = _payloads()
+    result = data["result"]
+    templates = result["records"][:len(METRICS)]
+    locations = ["California", "Los Angeles County", *(f"{code} Test CoC" for code in sorted(COC_IDS))]
+    if mutation == "missing_location":
+        locations.pop()
+    rows = [{**row, "Location": label, ROLLING_PERIOD: "" if row["Metric"] == "M6" else "N/A"}
+            for label in locations for row in templates]
+    for i, row in enumerate(rows, 1):
+        row["_id"] = i
+    result.update(records=rows, total=len(rows))
+    result["fields"].append({"id": ROLLING_PERIOD, "type": "text"})
+    definitions = dictionary["result"]
+    definitions["records"].append({"_id": 9, "column": ROLLING_PERIOD, "type": "text",
+                                   "label": ROLLING_PERIOD, "description": "Trailing period"})
+    definitions["total"] = 9
+    bodies = {}
+    for resource, payload in zip(package["result"]["resources"], (result, definitions), strict=True):
+        resource.pop("datastore_contains_all_records_of_source_file")
+        payload.pop("total_was_estimated")
+        content = pd.DataFrame(payload["records"]).drop(columns="_id").to_csv(index=False).encode("utf-8-sig")
+        resource.update(format="CSV", size=len(content), hash=hashlib.md5(content, usedforsecurity=False).hexdigest())
+        bodies[resource["url"]] = content
+    result["fields"][3]["type"] = "numeric"
+    for row in rows:
+        row[PERIODS[0]] = float(row[PERIODS[0]])
+        if row[ROLLING_PERIOD] == "":
+            row[ROLLING_PERIOD] = None
+    rows.reverse()  # reconciliation must use native keys
+    resource = package["result"]["resources"][0]
+    if mutation == "checksum":
+        resource["hash"] = "0" * 32
+    elif mutation == "mismatch":
+        rows[0][PERIODS[0]] = 45
+    elif mutation == "incomplete":
+        resource["datastore_contains_all_records_of_source_file"] = False
+    elif mutation == "estimated":
+        result["total_was_estimated"] = True
+    elif mutation == "period":
+        result["fields"].append({"id": "Unknown period", "type": "text"})
+        for row in rows:
+            row["Unknown period"] = "1"
+    bodies.update({PACKAGE_URL: json.dumps(package).encode(), DATA_URL: json.dumps(data).encode(),
+                   DICTIONARY_URL: json.dumps(dictionary).encode()})
+
+    def fake_get(url, timeout):
+        final_url = url + "?signature=test" if url.endswith(".csv") else url
+        return SimpleNamespace(content=bodies[url], url=final_url, status_code=200,
+                               headers={}, raise_for_status=lambda: None)
+
+    monkeypatch.setattr(hdis_ingestion.requests, "get", fake_get)
+    return SourceConfig(source_id=SOURCE_ID, provider="Test", dataset_name="SPMs",
+                        source_page_url="https://data.ca.gov/dataset/test", download_url=DATA_URL,
+                        native_frequency="annual", geography_levels=("coc",), file_format="zip")
+
+
+def test_hdis_current_release_checks_both_files_and_keeps_rolling_period_separate(tmp_path, monkeypatch):
+    source = _current_release(monkeypatch)
+    record = download_hdis(SimpleNamespace(root=tmp_path), source)
+    path = tmp_path / record["relative_path"]
+    assert record["archive_format_version"] == CSV_ARCHIVE_FORMAT
+    assert record["response_latest_observation"] == "2026-03-31"
+    with ZipFile(path) as archive:
+        assert len(archive.namelist()) == 6
+        assert b"signature=test" not in archive.read("provenance.json")
+    native, definitions = read_snapshot(path, record)
+    assert (len(native), len(definitions)) == (368, 9)
+    assert native["_id"].tolist() == list(range(1, 369))
+    assert native.iloc[0][PERIODS[0]] == "100"
+    assert native.loc[native.Metric.eq("M6"), ROLLING_PERIOD].eq("").all()
+    clean = clean_hdis(path, record, tmp_path / "data/clean/hdis.parquet")
+    assert len(clean) == 528
+    assert clean["observation_date"].max() == pd.Timestamp("2025-12-31")
+
+
+@pytest.mark.parametrize("mutation,match", [
+    ("checksum", "provider checksum"), ("mismatch", "disagree"), ("incomplete", "complete source"),
+    ("estimated", "estimated"), ("missing_location", "location coverage"), ("period", "schema"),
+])
+def test_hdis_current_release_rejects_inconsistent_inputs(tmp_path, monkeypatch, mutation, match):
+    source = _current_release(monkeypatch, mutation)
+    with pytest.raises(ValueError, match=match):
+        download_hdis(SimpleNamespace(root=tmp_path), source)
+    assert not (tmp_path / "metadata/raw_file_manifest.csv").exists()
