@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 
 from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import sha256_file
@@ -195,9 +196,63 @@ def test_monthly_bps_partial_acquisition_never_reports_refresh_success(tmp_path,
         }
     monkeypatch.setattr(bps_archive, "_download_one", download)
     (tmp_path / "output/coverage").mkdir(parents=True)
-    with pytest.raises(RuntimeError, match="Required published BPS periods"):
+    with pytest.raises(RuntimeError, match=r"Required published BPS periods.*2026-02"):
         bps_archive.download_bps_archive(
             config(tmp_path, item), item, force=False, start_date=None, end_date=None, refresh_latest=True,
         )
     report = pd.read_csv(tmp_path / "output/coverage/bps_archive_download.csv")
     assert set(report.download_status) == {"downloaded", failed_status}
+
+
+def _monthly_response(status=200, retry_after=None):
+    response = requests.Response()
+    response.status_code = status
+    response._content = b"Survey,State\nDate,FIPS\n202601,06\n"
+    response._content_consumed = True
+    if retry_after:
+        response.headers["Retry-After"] = retry_after
+    return response
+
+
+def _fetch_month(tmp_path, monkeypatch, responses):
+    item = source("census_bps_county")
+    settings = config(tmp_path, item)
+    settings.pipeline["download_chunk_bytes"] = 8
+    target, = bps_archive._targets(item, "2026-01-01", "2026-01-31")
+    waits = []
+    monkeypatch.setattr(bps_archive.time, "sleep", waits.append)
+    monkeypatch.setattr(bps_archive._session(), "get", lambda *_a, **_kw: responses.pop(0))
+    record, result = bps_archive._download_one(settings, item, target, tmp_path)
+    assert not responses
+    return record, result, waits
+
+
+def test_monthly_bps_stream_restarts_cleanly_after_partial_body(tmp_path, monkeypatch):
+    def interrupted(chunk_size):
+        yield b"incomplete"
+        raise requests.exceptions.ChunkedEncodingError("transfer interrupted")
+
+    partial = _monthly_response()
+    partial.iter_content = interrupted
+    good = _monthly_response()
+    record, result, waits = _fetch_month(tmp_path, monkeypatch, [partial, _monthly_response(503), good])
+    assert waits == [1, 3]
+    assert result["download_status"] == "downloaded"
+    path = tmp_path / record["relative_path"]
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == good.content
+    assert record["checksum_sha256"] == sha256_file(path)
+
+
+@pytest.mark.parametrize("code,header,attempts,waits", [
+    (403, None, 1, []), (404, None, 1, []), (429, "120", 1, []),
+    (429, "6", 3, [6, 6]), (502, None, 3, [1, 3]),
+])
+def test_monthly_bps_reports_unresolved_period(tmp_path, monkeypatch, code, header, attempts, waits):
+    record, result, delays = _fetch_month(
+        tmp_path, monkeypatch, [_monthly_response(code, header) for _ in range(attempts)],
+    )
+    assert waits == delays
+    assert record is None and not list(tmp_path.iterdir())
+    assert result["download_status"] == ("not_published" if code == 404 else "failed")
+    assert bps_archive._failed_months([result]) == f"2026-01 (HTTP {code})"

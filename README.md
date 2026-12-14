@@ -37,6 +37,19 @@ the exit code. It reads the latest source report without repeating the refresh.
 .venv/bin/python run_system_refresh.py --report
 ```
 
+The report counts verified sources, failed updates with retained data and
+skipped sources with retained data. It shows the last available dates and
+groups matching Census ACS key errors. A successful workspace validation
+can coexist with these pending updates. See `metadata/source_refresh_status.csv`
+for each source and `metadata/system_refresh_run_log.csv` for the overall result.
+
+Monthly Census building permit downloads reuse verified history and retry
+interrupted transfers or temporary server failures up to three attempts per
+file. Every required month must pass before the series can advance. If a
+month fails, check `output/coverage/bps_archive_download.csv` for the full
+list. For older reports, the terminal shows month details only when the
+local coverage records can be matched to that attempt.
+
 The refresh continues to the next provider after a download, cleaning or
 coverage failure. It keeps the previous verified data for that source when
 available. If a required input has no usable copy, the remaining providers

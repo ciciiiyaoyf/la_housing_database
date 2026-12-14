@@ -141,6 +141,7 @@ census_bps:
   archive_start_date: "2000-01-01"
   methodology_change_date: "2022-01-01"
   download_workers: 4
+  download_attempts: 3
 construction_proxies:
   completion_methodology_id: bps_5_plus_distributed_completion_lag_v1
   under_construction_methodology_id: bps_5_plus_stock_flow_pipeline_v1

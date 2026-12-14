@@ -8,6 +8,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -122,6 +123,24 @@ def _existing_archive_files(config: ProjectConfig, source_id: str) -> pd.DataFra
     return latest.loc[valid]
 
 
+def _retry_delay(response: requests.Response | None, attempt: int) -> float | None:
+    """Honor short provider waits. Defer long or invalid waits to a later refresh."""
+    delay = 1 + 2 * attempt
+    if response is None:
+        return delay
+    if response.status_code not in {408, 429, 500, 502, 503, 504}:
+        return None
+    header = response.headers.get("Retry-After", "").strip()
+    if header:
+        try:
+            seconds = (int(header) if header.isdecimal() else
+                       (parsedate_to_datetime(header) - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return max(delay, seconds) if seconds <= 30 else None
+    return delay
+
+
 def _download_one(
     config: ProjectConfig,
     source: SourceConfig,
@@ -143,37 +162,42 @@ def _download_one(
         "detail": None,
     }
     try:
-        response = None
-        max_attempts = 1 if target["geography"] == "state" else 3
+        max_attempts = int(config.pipeline["census_bps"].get("download_attempts", 3))
+        if not 1 <= max_attempts <= 5:
+            raise ValueError("BPS download_attempts must be between 1 and 5")
+        stream = target["geography"] == "county"
         for attempt in range(max_attempts):
+            coverage["http_status"] = None
             try:
-                stream_response = target["geography"] == "county"
-                response = _session().get(
+                with _session().get(
                     target["download_url"],
-                    stream=stream_response,
-                    timeout=(10, 30 if stream_response else 5),
-                )
+                    stream=stream,
+                    timeout=(10, 30 if stream else 5),
+                ) as response:
+                    coverage["http_status"] = response.status_code
+                    if response.status_code == 404:
+                        coverage["download_status"] = "not_published"
+                        coverage["detail"] = "Official archive URL returned HTTP 404."
+                        return None, coverage
+                    response.raise_for_status()
+                    # A connection can fail after the headers arrived. Start each
+                    # attempt from byte zero and archive only a completed transfer.
+                    with temp.open("wb") as handle:
+                        if stream:
+                            for chunk in response.iter_content(
+                                chunk_size=int(config.pipeline["download_chunk_bytes"])
+                            ):
+                                if chunk:
+                                    handle.write(chunk)
+                        else:
+                            handle.write(response.content)
                 break
-            except (requests.Timeout, requests.ConnectionError):
-                if attempt == max_attempts - 1:
+            except (requests.Timeout, requests.ConnectionError, requests.HTTPError,
+                    requests.exceptions.ChunkedEncodingError) as exc:
+                delay = _retry_delay(exc.response, attempt)
+                if delay is None or attempt == max_attempts - 1:
                     raise
-                time.sleep(1 + attempt * 2)
-        assert response is not None
-        coverage["http_status"] = response.status_code
-        if response.status_code == 404:
-            coverage["download_status"] = "not_published"
-            coverage["detail"] = "Official archive URL returned HTTP 404."
-            return None, coverage
-        response.raise_for_status()
-        with temp.open("wb") as handle:
-            if target["geography"] == "state":
-                handle.write(response.content)
-            else:
-                for chunk in response.iter_content(
-                    chunk_size=int(config.pipeline["download_chunk_bytes"])
-                ):
-                    if chunk:
-                        handle.write(chunk)
+                time.sleep(delay)
         checksum = sha256_file(temp)
         filename = (
             f"{source.source_id}_{period_token}_{retrieved_at:%Y%m%dT%H%M%SZ}_"
@@ -301,6 +325,53 @@ def _recover_unmanifested_files(
     return len(records)
 
 
+def _failed_months(rows: list[dict]) -> str:
+    """Keep the first few causes visible even in a shortened terminal message."""
+    errors = []
+    for row in sorted(rows, key=lambda item: item["archive_period"])[:3]:
+        status = row.get("http_status")
+        if re.fullmatch(r"[45]\d{2}(?:\.0)?", str(status)):
+            reason = f"HTTP {str(status)[:3]}"
+        elif row["download_status"] == "rejected_response":
+            reason = "invalid BPS header"
+        else:
+            error = str(row.get("detail") or "").partition(":")[0]
+            reason = error if re.fullmatch(r"[A-Za-z]+", error) else row["download_status"]
+        errors.append(f"{row['archive_period']} ({reason})")
+    if len(rows) > len(errors):
+        errors.append(f"{len(rows) - len(errors)} more")
+    return ", ".join(errors)
+
+
+def previous_bps_failures(root: Path, row: dict) -> str:
+    """Recover month details for old reports only within a matching download batch."""
+    path = root / "output/coverage/bps_archive_download.csv"
+    if (row.get("source_id") not in {"census_bps_county", "census_bps_state"}
+            or "Required published BPS periods could not be acquired" not in str(row.get("detail"))
+            or not row.get("latest_raw_path") or not row.get("latest_checksum_sha256")):
+        return ""
+    try:
+        coverage = pd.read_csv(path, dtype=str, keep_default_na=False)
+        batch = coverage.loc[coverage["source_id"].eq(row["source_id"])]
+        times = pd.to_datetime(batch["retrieved_at"], utc=True, errors="coerce", format="mixed")
+        start = pd.to_datetime(row["attempted_at"], utc=True)
+        end = pd.to_datetime(row["latest_retrieved_at"], utc=True)
+        # This file also contains other attempts. Require the same last file,
+        # timestamp and checksum before associating any failures with this run.
+        anchor = (batch["relative_path"].eq(row["latest_raw_path"])
+                  & batch["checksum_sha256"].eq(row["latest_checksum_sha256"])
+                  & times.eq(end))
+        if anchor.sum() != 1:
+            return ""
+        missing = batch.loc[times.between(start, end)
+                            & batch["archive_period"].str.fullmatch(r"\d{4}-\d{2}")
+                            & batch["download_status"].isin({"failed", "rejected_response", "not_published"})]
+        return _failed_months(missing.to_dict("records"))
+    except (OSError, KeyError, TypeError, ValueError):
+        # Optional diagnostic only. Keep the original error when not provable.
+        return ""
+
+
 def download_bps_archive(
     config: ProjectConfig,
     source: SourceConfig,
@@ -416,8 +487,8 @@ def download_bps_archive(
         ]
         if incomplete:
             raise RuntimeError(
-                f"Required published BPS periods could not be acquired for {source.source_id}; "
-                f"see {coverage_path}"
+                f"Required published BPS periods missing for {source.source_id}: "
+                f"{_failed_months(incomplete)}. See output/coverage/bps_archive_download.csv"
             )
     successful = coverage_frame.loc[
         coverage_frame["source_id"].eq(source.source_id)

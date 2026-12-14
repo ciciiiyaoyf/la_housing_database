@@ -75,13 +75,47 @@ def _reason(row: dict, status: str, clean: str) -> str:
     return shorten(reason or fallback, width=215, placeholder="...")
 
 
-def source_issue_lines(report: pd.DataFrame | None) -> list[str]:
-    """Return one line per failure or skipped source, in report order."""
+def _retained_through(row: dict) -> str:
+    if row.get("clean_refresh_status") not in {"failed_retained_previous", "retained_previous_not_refreshed"}:
+        return ""
+    value = _safe_text(row.get("refreshed_clean_latest_observation"))
+    date = pd.to_datetime(value, errors="coerce")
+    return "" if pd.isna(date) else f" | Retained through {date.date().isoformat()}"
+
+
+def _group_acs_key_failures(rows: list[dict]) -> list[dict]:
+    """Combine identical key errors only for display of a previous attempt."""
+    groups = {}
+    result = []
+    for row in rows:
+        status = row.get("refresh_status")
+        clean = row.get("clean_refresh_status")
+        if (status == "automatic_refresh_failed" and clean == "failed_retained_previous"
+                and re.fullmatch(r"census_acs_5year_b[0-9]{5}", _safe_text(row.get("source_id")))):
+            reason = _safe_text(row.get("detail")) or _safe_text(row.get("action_required"))
+            if "CENSUS_API_KEY" in reason:
+                group = groups.setdefault((reason, _retained_through(row)), [])
+                group.append(row)
+                if len(group) > 1:
+                    continue
+        result.append(row)
+    for group in groups.values():
+        if len(group) > 1:
+            tables = ", ".join(row["source_id"].removeprefix("census_acs_5year_") for row in group)
+            group[0].update(source_id=f"{len(group)} ACS tables - census_acs_5year_{{{tables}}}", dataset_name="")
+    return result
+
+
+def source_issue_lines(report: pd.DataFrame | None, *, report_only: bool = False) -> list[str]:
+    """Keep one line per source in refresh logs, even when --report groups them."""
     if report is None or report.empty:
         return []
     lines = []
     unreached = 0
-    for row in report.to_dict("records"):
+    rows = report.to_dict("records")
+    if report_only:
+        rows = _group_acs_key_failures(rows)
+    for row in rows:
         status = _safe_text(row.get("refresh_status"))
         clean = _safe_text(row.get("clean_refresh_status"))
         if status == "not_started" and clean in {"", "not_started"}:
@@ -102,7 +136,8 @@ def source_issue_lines(report: pd.DataFrame | None) -> list[str]:
         source = _safe_text(row.get("source_id")) or "Unknown source"
         name = _safe_text(row.get("dataset_name"))
         label = f"{source} ({name})" if name and name != source else source
-        lines.append(f"{outcome} - {label} - {_reason(row, status, clean)}")
+        retained = _retained_through(row) if report_only else ""
+        lines.append(f"{outcome} - {label} - {_reason(row, status, clean)}{retained}")
     if unreached:
         lines.append(f"Refresh stopped before reaching {unreached} more source{'s' if unreached != 1 else ''}.")
     return lines

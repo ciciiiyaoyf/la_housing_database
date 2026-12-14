@@ -25,6 +25,7 @@ from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.common.io import append_csv, ensure_directories
 from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database
+from src.ingestion.bps_archive import previous_bps_failures
 from src.housing_finance_monthly.pipeline import (
     main as monthly_finance_main,
     verify_version_a_freeze,
@@ -191,10 +192,18 @@ def _show_source_report(root: Path) -> int:
     if report is None or "clean_refresh_status" not in report:
         print("No usable source report at metadata/source_refresh_status.csv.", file=sys.stderr)
         return 1
-    verified = report.clean_refresh_status.isin(["verified_no_endpoint_regression", "new_clean_output_verified"])
+    statuses = report.clean_refresh_status
+    verified = statuses.isin(["verified_no_endpoint_regression", "new_clean_output_verified"]).sum()
+    failed = statuses.eq("failed_retained_previous").sum()
+    skipped = statuses.eq("retained_previous_not_refreshed").sum()
     attempted = report.iloc[0].get("attempted_at", "")
-    print(f"Source report {attempted} | {verified.sum()} of {len(report)} verified.")
-    for line in source_issue_lines(report):
+    print(f"Previous refresh attempt {attempted}".rstrip() + " | No downloads performed by --report.")
+    print(f"{verified} of {len(report)} verified | {failed} retained after failure | {skipped} skipped and retained.")
+    for index, row in report.iterrows():
+        months = previous_bps_failures(root, row.to_dict())
+        if months:
+            report.at[index, "detail"] = f"Missing published months include {months}. See output/coverage/bps_archive_download.csv"
+    for line in source_issue_lines(report, report_only=True):
         print(line)
     print("Source checks only. See metadata/system_refresh_run_log.csv for the database refresh result.")
     return 0

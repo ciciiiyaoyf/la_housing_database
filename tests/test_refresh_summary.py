@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from src.common.refresh_summary import source_issue_lines
+from src.system_refresh import _show_source_report
 
 
 def test_quiet_for_successes_and_missing_report():
@@ -86,3 +87,88 @@ def test_clean_failure_after_successful_download_and_legacy_generic_message():
     redfin, archive = source_issue_lines(report)
     assert "Missing geography.parquet" in redfin and "Check the source" not in redfin
     assert "Failed" in archive and "Checksum mismatch" in archive
+
+
+def _acs_failure(table, through="2024-12-31T00:00:00"):
+    return dict(
+        source_id=f"census_acs_5year_{table}", dataset_name=f"ACS table {table}",
+        refresh_status="automatic_refresh_failed", clean_refresh_status="failed_retained_previous",
+        detail=f"Set CENSUS_API_KEY and retry. Request URL: https://example.test/{table}?key=private",
+        refreshed_clean_latest_observation=through,
+    )
+
+
+def test_report_counts_sources_before_grouping_and_shows_retained_dates(tmp_path, capsys):
+    report = pd.DataFrame([
+        dict(source_id="one", clean_refresh_status="verified_no_endpoint_regression"),
+        dict(source_id="two", clean_refresh_status="new_clean_output_verified"),
+        _acs_failure("b05002"), _acs_failure("b25032"),
+        dict(source_id="bps", dataset_name="County permits", refresh_status="automatic_refresh_failed",
+             clean_refresh_status="failed_retained_previous", detail="Missing published period.",
+             prior_clean_latest_observation="2026-10-31", refreshed_clean_latest_observation="2026-06-30"),
+        dict(source_id="cdc", refresh_status="manual_release_check_required",
+             clean_refresh_status="retained_previous_not_refreshed", action_required="Manual release check.",
+             refreshed_clean_latest_observation="2017-12-31"),
+    ]).assign(attempted_at="2026-12-14T21:20:13+00:00")
+    path = tmp_path / "metadata/source_refresh_status.csv"
+    path.parent.mkdir()
+    report.to_csv(path, index=False)
+    before = path.read_bytes()
+    assert _show_source_report(tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "Previous refresh attempt 2026-12-14" in out and "No downloads" in out
+    assert "2 of 6 verified | 3 retained after failure | 1 skipped and retained" in out
+    assert "census_acs_5year_{b05002, b25032}" in out
+    assert out.count("CENSUS_API_KEY") == out.count("Retained through 2024-12-31") == 1
+    assert "Failed - bps (County permits) - Missing published period. | Retained through 2026-06-30" in out
+    assert "Skipped - cdc - Manual release check. | Retained through 2017-12-31" in out
+    assert "2026-10-31" not in out and "private" not in out and path.read_bytes() == before
+    actions = source_issue_lines(report)
+    assert len(actions) == 4 and "census_acs_5year_b05002" in actions[0] and "census_acs_5year_b25032" in actions[1]
+    assert all("Retained through" not in action for action in actions)
+
+
+def test_report_keeps_distinct_acs_dates_errors_and_outcomes_separate():
+    rows = [
+        _acs_failure("b05002"), _acs_failure("b07001", "2023-12-31"), _acs_failure("b25081", ""),
+        {**_acs_failure("b25127"), "detail": "Missing table."},
+        {**_acs_failure("b25077"), "clean_refresh_status": "accepted_data_unavailable"},
+    ]
+    lines = source_issue_lines(pd.DataFrame(rows), report_only=True)
+    assert len(lines) == len(rows)
+    assert all(row["source_id"] in line for row, line in zip(rows, lines, strict=True))
+    assert "Retained through" not in lines[2] and "Retained through" not in lines[4]
+    assert "Missing table." in lines[3] and "No readable accepted copy." in lines[4]
+
+
+def test_old_bps_report_only_shows_errors_within_the_matching_attempt(tmp_path, capsys):
+    from src.system_refresh import _show_source_report
+
+    sid = "census_bps_county"
+    path = tmp_path / "metadata/source_refresh_status.csv"
+    path.parent.mkdir()
+    pd.DataFrame([dict(
+        source_id=sid, attempted_at="2026-12-14T21:20:13+00:00",
+        refresh_status="automatic_refresh_failed", clean_refresh_status="failed_retained_previous",
+        detail="Required published BPS periods could not be acquired for census_bps_county",
+        latest_raw_path="raw/oct.txt", latest_checksum_sha256="a"*64,
+        latest_retrieved_at="2026-12-14T21:29:18+00:00",
+    )]).to_csv(path, index=False)
+    coverage = tmp_path / "output/coverage/bps_archive_download.csv"
+    coverage.parent.mkdir(parents=True)
+    batch = pd.DataFrame([
+        dict(archive_period="2026-05", retrieved_at="2026-12-13T21:25:00Z", download_status="failed"),
+        dict(archive_period="2026-06", retrieved_at="2026-12-14T21:26:00Z", download_status="failed", http_status=503),
+        dict(archive_period="2026-07", retrieved_at="2026-12-14T21:27:00Z", download_status="failed", detail="ReadTimeout: private"),
+        dict(archive_period="2026-08", retrieved_at="2026-12-14T21:30:00Z", download_status="failed"),
+        dict(archive_period="2026-10", retrieved_at="2026-12-14T21:29:18Z", download_status="downloaded",
+             relative_path="raw/oct.txt", checksum_sha256="a"*64),
+    ]).assign(source_id=sid)
+    batch.to_csv(coverage, index=False)
+    assert _show_source_report(tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "2026-06 (HTTP 503), 2026-07 (ReadTimeout)" in out
+    assert "2026-05" not in out and "2026-08" not in out and "private" not in out
+    batch.assign(checksum_sha256="b"*64).to_csv(coverage, index=False)
+    assert _show_source_report(tmp_path) == 0
+    assert "Required published BPS periods could not be acquired" in capsys.readouterr().out
