@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+from functools import partial
 import json
 import os
 import shutil
@@ -22,15 +23,19 @@ from src.common.transformation_log import transformation_run
 from src.common.finance_checkpoint import assert_no_pending_finance_checkpoints, finance_generated_checkpoint
 from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.common.io import append_csv, ensure_directories
+from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database
 from src.housing_finance_monthly.pipeline import (
     main as monthly_finance_main,
     verify_version_a_freeze,
 )
-from src.pipeline import main as general_pipeline_main
+from src.pipeline import main as pipeline_main
 from src.reporting import build_catalog_outputs, export_outputs
 from src.reporting.variable_metadata import refresh_variable_metadata
 from src.validation import run_qa
+
+# Print the source summary once, alongside any finance actions.
+general_pipeline_main = partial(pipeline_main, show_source_issues=False)
 
 
 def _publish_finance_candidate(config, run_dir, run_id, paths, *, on_commit=None):
@@ -89,9 +94,14 @@ def parser() -> argparse.ArgumentParser:
     )
     command.add_argument("--skip-version-b", action="store_true")
     command.add_argument("--skip-version-c", action="store_true")
-    command.add_argument(
+    inspection = command.add_mutually_exclusive_group()
+    inspection.add_argument(
         "--check", action="store_true",
         help="Check database access and frozen inputs, and list known source actions; no downloads or rebuilds.",
+    )
+    inspection.add_argument(
+        "--report", action="store_true",
+        help="Show the latest recorded source results and reasons without opening DuckDB or downloading data.",
     )
     command.add_argument(
         "--log-level",
@@ -156,22 +166,38 @@ def _existing_c_cutoff(root: Path, cutoff: str) -> bool:
 
 
 def _source_actions(config: ProjectConfig, source_filter: str | None) -> list[str]:
-    """Surface manual release checks left unresolved by the general pipeline."""
-    path = config.root / "metadata" / "source_refresh_status.csv"
+    """Surface failures and manual release checks left by the general pipeline."""
     selected = {source.source_id for source in config.selected_sources(source_filter)}
     if not selected:
         return []
-    if not path.is_file():
+    frame = read_source_report(config.root)
+    if frame is None:
         return ["Source refresh report is missing; current releases are not verified."]
-    frame = pd.read_csv(path, dtype=str).fillna("")
     actions = [
         f"{source_id}: missing from source refresh report"
         for source_id in sorted(selected - set(frame["source_id"]))
     ]
-    for row in frame.loc[frame.source_id.isin(selected)].to_dict("records"):
-        if row.get("action_required", "").strip():
-            actions.append(f"{row['source_id']}: {row['action_required']}")
+    actions.extend(source_issue_lines(frame.loc[frame.source_id.isin(selected)]))
     return actions
+
+
+def _show_source_report(root: Path) -> int:
+    """Read a prior refresh report, including those from older installations."""
+    try:
+        report = read_source_report(root)
+    except (OSError, ValueError) as exc:
+        print(f"Cannot read the source report: {exc}", file=sys.stderr)
+        return 1
+    if report is None or "clean_refresh_status" not in report:
+        print("No usable source report at metadata/source_refresh_status.csv.", file=sys.stderr)
+        return 1
+    verified = report.clean_refresh_status.isin(["verified_no_endpoint_regression", "new_clean_output_verified"])
+    attempted = report.iloc[0].get("attempted_at", "")
+    print(f"Source report {attempted} | {verified.sum()} of {len(report)} verified.")
+    for line in source_issue_lines(report):
+        print(line)
+    print("Source checks only. See metadata/system_refresh_run_log.csv for the database refresh result.")
+    return 0
 
 
 def _finance_history_policy_actions(
@@ -221,6 +247,10 @@ def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str
 def main(argv: list[str] | None = None) -> int:
     command = parser()
     arguments = command.parse_args(argv)
+    if arguments.report:
+        if arguments.source or arguments.local_file or arguments.start_date or arguments.end_date:
+            command.error("--report reads the last recorded source report and takes no source filters.")
+        return _show_source_report(load_config().root)
     try:
         cutoff = _date_only(arguments.information_cutoff)
     except ValueError as exc:
@@ -256,6 +286,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Refreshing configured datasets; Version C information cutoff: {cutoff}.", flush=True)
         general_exit_code = general_pipeline_main(_general_arguments(arguments))
         if general_exit_code not in {0, 2}:
+            try:
+                actions = source_issue_lines(read_source_report(config.root, started))
+            except (OSError, ValueError) as exc:
+                print(f"Could not read the source report: {exc}", file=sys.stderr)
             raise RuntimeError(
                 "General source refresh or analytical rebuild failed; see "
                 "metadata/source_refresh_status.csv and metadata/pipeline_run_log.csv"
@@ -310,8 +344,6 @@ def main(argv: list[str] | None = None) -> int:
         integrated_completed = True
         if actions:
             status = "completed_with_action_required"
-            for action in actions:
-                print(f"Action required: {action}", file=sys.stderr)
         print(
             f"Refresh {status}. Frozen Version A is preserved; "
             f"general sources: {'completed_with_action_required' if general_exit_code == 2 else 'succeeded'}; "
@@ -331,6 +363,10 @@ def main(argv: list[str] | None = None) -> int:
         error = f"{type(exc).__name__}: {exc}"
         print(error, file=sys.stderr)
     finally:
+        if actions:
+            print("Sources and products requiring attention", file=sys.stderr)
+            for action in actions:
+                print(f"  {action}", file=sys.stderr)
         append_csv(
             config.root / "metadata" / "system_refresh_run_log.csv",
             [

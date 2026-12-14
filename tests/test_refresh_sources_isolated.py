@@ -279,6 +279,71 @@ def test_failed_initial_clean_removes_new_output_and_stops_without_claiming_rete
     assert pd.read_csv(tmp_path / "metadata/source_refresh_status.csv").clean_refresh_status.iloc[0] == "accepted_data_unavailable"
 
 
+def test_missing_fallback_does_not_skip_later_sources_or_hide_causes(tmp_path, monkeypatch):
+    config = _config(tmp_path, _source("offline"), _source("works"), _source("manual", automatic=False),
+                     _source("fails_cleaning"), _source("last"))
+    calls = []
+    _successful_apis(monkeypatch, calls)
+
+    def acquire(config, *, source_filter, **options):
+        if source_filter == "offline":
+            _report(config, source_filter, "automatic_refresh_failed", True, "Provider unavailable")
+            raise SourceRefreshBlocked("Inspect the source report")
+        _report(config, source_filter)
+
+    def clean(config, *, source_filter, strict):
+        _write_product(_clean_path(config.root, source_filter))
+        if source_filter == "fails_cleaning":
+            raise ValueError("bad schema")
+
+    monkeypatch.setattr("src.refresh_sources.refresh_latest_sources", acquire)
+    monkeypatch.setattr("src.refresh_sources.clean_sources", clean)
+    with pytest.raises(AcceptedSourceUnavailable, match="offline, manual, fails_cleaning"):
+        refresh_sources_independently(config)
+    report = pd.read_csv(tmp_path / "metadata/source_refresh_status.csv").set_index("source_id")
+    assert report.clean_refresh_status.tolist() == [
+        "accepted_data_unavailable", "verified_no_endpoint_regression", "accepted_data_unavailable",
+        "accepted_data_unavailable", "verified_no_endpoint_regression",
+    ]
+    assert "Provider unavailable" in report.loc["offline", "action_required"]
+    assert "offline.parquet" in report.loc["offline", "action_required"]
+    assert "bad schema" in report.loc["fails_cleaning", "detail"]
+    assert "Official provider export required" in report.loc["manual", "detail"]
+    assert not _clean_path(tmp_path, "fails_cleaning").exists()
+    assert calls == [("verify", "works"), ("verify", "last")]
+    saved = tmp_path / "output/refresh" / report.refresh_run_id.iloc[0] / "source_refresh_status.csv"
+    assert saved.read_bytes() == (tmp_path / "metadata/source_refresh_status.csv").read_bytes()
+
+
+def test_failed_hsh_download_restores_active_inventory_and_continues(tmp_path, monkeypatch):
+    sid = "hsh_county_quarterly_reports"
+    config = _config(tmp_path, _source(sid), _source("other"))
+    _write_product(_clean_path(tmp_path, sid))
+    _write_product(_clean_path(tmp_path, sid).with_name("reports.parquet"))
+    folder = tmp_path / "output/qa/hsh_quarterly_reports"
+    folder.mkdir(parents=True)
+    active = [folder / name for name in ("inventory.json", "inventory.csv")]
+    for path in active:
+        path.write_text("previous inventory")
+    calls = []
+    _successful_apis(monkeypatch, calls)
+
+    def acquire(config, *, source_filter, **kwargs):
+        if source_filter == sid:
+            for path in active:
+                path.write_text("incomplete inventory")
+            (folder / "inventory_attempt.json").write_text("download evidence")
+            raise ValueError("missing PDF")
+        _report(config, source_filter)
+
+    monkeypatch.setattr("src.refresh_sources.refresh_latest_sources", acquire)
+    result = refresh_sources_independently(config)
+    assert result.accepted_ids == ("other",)
+    assert result.failed_ids == (sid,)
+    assert all(path.read_text() == "previous inventory" for path in active)
+    assert (folder / "inventory_attempt.json").read_text() == "download evidence"
+
+
 def test_hdis_empty_canonical_table_requires_both_nonempty_native_products(tmp_path):
     config = _config(tmp_path, _source("ca_hdis_system_performance"))
     path = _clean_path(tmp_path, "ca_hdis_system_performance")

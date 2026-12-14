@@ -349,6 +349,7 @@ def refresh_blockers(config, report):
         expected.update(path for path in supporting_inputs(config)
                         if path.startswith(("data/interim/hsh_quarterly_reports/", "output/qa/hsh_quarterly_reports/")))
     if "redfin_zip_monthly" in eligible:
+        expected.add("data/clean/redfin_zip_monthly_la_county.parquet")
         expected.add("data/interim/redfin_zip_monthly_observations.parquet")
     return [r for r in report["issues"] if r["severity"] == "error" and not (
         r["status"] in {"missing_not_recoverable", "missing_supporting_input"} and r["path"] in expected

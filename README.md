@@ -30,6 +30,18 @@ An existing licensed HUD–USPS series can stay at its accepted vintage without
 an API token. The project does not grant new rights to that data. Version B/C
 finance inputs stay fixed while the Zillow history policy requires it.
 
+To see which sources were skipped or failed and why, run this after checking
+the exit code. It reads the latest source report without repeating the refresh.
+
+```bash
+.venv/bin/python run_system_refresh.py --report
+```
+
+The refresh continues to the next provider after a download, cleaning or
+coverage failure. It keeps the previous verified data for that source when
+available. If a required input has no usable copy, the remaining providers
+are still checked, but the incomplete database cannot be published.
+
 After successful validation, compare the local inputs to the December 11
 review, then run the same tuning grid using the current date as the cutoff.
 

@@ -21,6 +21,7 @@ def test_public_repairs_defer_only_known_missing_inputs():
         *(p for p in recovery.supporting_inputs(config) if "hsh_quarterly_reports" in p),
     ]
     assert len(public) == 11
+    public.append("data/clean/redfin_zip_monthly_la_county.parquet")
     missing = [dict(severity="error", path=p, status="missing_supporting_input") for p in public]
     blocked = [
         dict(severity="error", path=public[0], status="existing_differs_from_database"),

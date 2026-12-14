@@ -356,6 +356,22 @@ latest clean observation, and required action. Read the newest
 These fields record completed work, including whether C was newly built or reused.
 The QA and coverage reports are under `output/qa/` and `output/coverage/`.
 
+Use `.venv/bin/python run_system_refresh.py --report` on macOS or
+`.\.venv\Scripts\python.exe run_system_refresh.py --report` on Windows to
+list the latest source failures and holds by name and reason. This reads
+the source report only. A filtered refresh covers only its selected sources.
+For each completed set of source attempts, the full report is also saved in
+`output/refresh/<run_id>/source_refresh_status.csv`.
+
+An unavailable provider, failed cleaner or coverage regression leaves its
+previous accepted data in place when possible. Other sources continue through
+their independent downloads and checks. If a required fallback is missing,
+the report records both causes and the remaining providers still run. The
+database stays at its earlier version until all required inputs are available
+and the candidate passes structural QA. Checkpoint failures, interrupts and
+unsafe preflight conditions stop immediately. Explicit source selections
+still require every selected source to pass before publication.
+
 To diagnose database access, the frozen benchmark, and known source actions without
 starting downloads or rebuilding, use:
 

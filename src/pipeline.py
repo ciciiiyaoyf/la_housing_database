@@ -12,6 +12,7 @@ from src.cleaning.zillow_history import validate_zillow_refresh_dates
 from src.common.config import load_config
 from src.common.io import append_csv, ensure_directories
 from src.common.logging import configure_logging
+from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database, sync_source_metadata
 from src.database.nine_constructions import publish_nine_constructions
 from src.harmonization import build_analytical_outputs
@@ -124,7 +125,7 @@ def _run_stage(
         raise ValueError(stage)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, show_source_issues: bool = True) -> int:
     command = parser()
     arguments = command.parse_args(argv)
     if arguments.stage == "refresh" and arguments.offline:
@@ -183,6 +184,12 @@ def main(argv: list[str] | None = None) -> int:
         error = f"{type(exc).__name__}: {exc}"
         logger.exception("Pipeline failed")
     finally:
+        if refresh_latest and show_source_issues and status != "succeeded":
+            try:
+                for issue in source_issue_lines(read_source_report(config.root, run_started)):
+                    print(issue, file=sys.stderr)
+            except (OSError, ValueError) as exc:
+                logger.warning("Could not read the source refresh report: %s", exc)
         append_csv(
             config.root / "metadata" / "pipeline_run_log.csv",
             [

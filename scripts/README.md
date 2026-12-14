@@ -41,6 +41,10 @@ official vintages, rebuilds analytical outputs and validates a candidate before
 publication. It then rechecks the published workspace. A failure can leave
 source checkpoints for review. Check the printed error and
 `metadata/source_refresh_status.csv` before retrying. Do not delete archives.
+Run `.venv/bin/python run_system_refresh.py --report` to display the last
+source failures and skipped updates without starting another refresh.
+Ordinary provider failures allow later sources to run. Publication still
+requires a usable version of each required input and passing structural QA.
 
 If the three separate restricted HUD–USPS products are absent, a complete
 set of stored tables verified against the accepted clean observations and

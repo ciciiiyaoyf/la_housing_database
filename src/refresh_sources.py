@@ -6,6 +6,7 @@ download manifests and acquisition evidence are never rolled back.
 """
 from __future__ import annotations
 
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import os
@@ -55,7 +56,13 @@ def _generated_paths(root: Path, source_id: str) -> list[Path]:
     elif source_id == "ca_hdis_system_performance":
         paths.extend(root / "data/interim" / f"{source_id}_{part}.parquet" for part in ("native", "dictionary"))
     elif source_id == "hsh_county_quarterly_reports":
-        paths = [root / "data/interim/hsh_quarterly_reports"]
+        # Acquisition replaces the active inventory before the cleaner starts.
+        # Dated evidence, original PDFs and raw manifests are never rolled back.
+        paths = [
+            root / "data/interim/hsh_quarterly_reports",
+            root / "output/qa/hsh_quarterly_reports/inventory.json",
+            root / "output/qa/hsh_quarterly_reports/inventory.csv",
+        ]
     elif source_id == "hud_usps_ncwm_quarterly":
         paths.extend([
             root / "data/restricted/hud_usps/active",
@@ -172,10 +179,9 @@ def refresh_sources_independently(
 ) -> SourceRefreshSummary:
     """Strictly clean eligible sources and retain accepted data for other sources.
 
-    A retained-source failure is recorded, not hidden. A missing retained product,
-    invalid configuration, checkpoint failure or interruption is fatal. The caller
-    chooses exit code 2 for completed publication with ``action_ids`` and must keep
-    explicitly selected source/group refresh semantics strict if desired.
+    Finish independent attempts even if a required fallback is unavailable.
+    In that case block publication after the loop. Checkpoint failures and
+    interruptions stop immediately, since further writes would be unsafe.
     """
     database = config.root / config.pipeline.get("database_path", "database/housing.duckdb")
     assert_no_pending_source_checkpoints(config.root, database)
@@ -185,7 +191,7 @@ def refresh_sources_independently(
     # requests still require the provider's authenticated freshness check.
     if source_filter is None and not os.getenv("HUDUSER_API_TOKEN", "").strip():
         holds.setdefault("hud_usps_ncwm_quarterly",
-                         "HUD-USPS retained locally. No token configured to check a newer release.")
+                         "No token configured to check a newer HUD-USPS release.")
     if "source_history_update_policies" in config.pipeline:
         # Validate the whole method mapping before classifying provider errors.
         zillow_history_policy(config, "zillow_county_zhvi")
@@ -203,6 +209,7 @@ def refresh_sources_independently(
     accepted: list[str] = []
     actions: list[str] = []
     failed: list[str] = []
+    unavailable: list[str] = []
     report_path = config.root / "metadata/source_refresh_status.csv"
 
     def publish_report():
@@ -217,13 +224,16 @@ def refresh_sources_independently(
         try:
             _require_retained_source(config, source_id)
         except AcceptedSourceUnavailable as exc:
+            reason = row["action_required"]
             row.update(
                 is_blocking=True, clean_refresh_status="accepted_data_unavailable",
                 clean_refresh_detail=str(exc),
-                action_required=str(exc),
-                detail="No readable accepted source product is available; publication must stop.",
+                action_required=f"{reason} {exc}",
+                detail=f"{reason} No readable accepted source product is available; publication must stop.",
             )
-            raise
+            unavailable.append(source_id)
+            return
+        row.update(_signature_fields("refreshed", _clean_signature(config.root, source_id)))
 
     publish_report()
     for source in selected:
@@ -240,17 +250,20 @@ def refresh_sources_independently(
                 )
                 actions.append(sid)
                 require_retained(sid, row)
-                row.update(_signature_fields("refreshed", _clean_signature(config.root, sid)))
                 continue
             phase = "acquisition"
             try:
-                refresh_latest_sources(
-                    config, source_filter=sid, start_date=start_date,
-                    end_date=end_date, local_file=local_file,
-                )
-                row.update(_source_report(config, sid, row))
-                phase = "cleaning"
-                with _Checkpoint(config.root, sid, run_id=run_id):
+                with ExitStack() as checkpoints:
+                    if sid == "hsh_county_quarterly_reports":
+                        checkpoints.enter_context(_Checkpoint(config.root, sid, run_id=run_id))
+                    refresh_latest_sources(
+                        config, source_filter=sid, start_date=start_date,
+                        end_date=end_date, local_file=local_file,
+                    )
+                    row.update(_source_report(config, sid, row))
+                    phase = "cleaning"
+                    if sid != "hsh_county_quarterly_reports":
+                        checkpoints.enter_context(_Checkpoint(config.root, sid, run_id=run_id))
                     clean_sources(config, source_filter=sid, strict=True)
                     phase = "clean verification"
                     verify_refreshed_clean_outputs(config, source_filter=sid)
@@ -266,24 +279,40 @@ def refresh_sources_independently(
                 raise
             except Exception as exc:
                 row.update(_source_report(config, sid, row))
-                detail = f"{phase} failed; previous accepted products retained: {type(exc).__name__}: {exc}"
+                reason = f"{phase} failed: {type(exc).__name__}: {exc}"
+                if phase == "acquisition" and row.get("refresh_status") != "not_started":
+                    reason = str(row.get("action_required", "")).strip() or reason
+                elif phase == "clean verification" and row.get("clean_refresh_detail"):
+                    reason = str(row["clean_refresh_detail"])
                 row.update(
                     is_blocking=True, clean_refresh_status="failed_retained_previous",
-                    clean_refresh_detail=detail,
-                    action_required=str(row.get("action_required", "")).strip() or detail,
+                    clean_refresh_detail=reason, action_required=reason,
                 )
                 if row.get("refresh_status") == "not_started":
                     row["refresh_status"] = "automatic_refresh_failed"
-                    row["action_required"] = detail
                 failed.append(sid)
                 actions.append(sid)
                 require_retained(sid, row)
-                row.update(_signature_fields("refreshed", _clean_signature(config.root, sid)))
         finally:
+            row["dataset_name"] = source.dataset_name
+            row["provider"] = source.provider
             row["refresh_run_id"] = run_id
             row["attempted_at"] = attempted_at
             publish_report()
+    report = publish_report()
+    # Preserve the full attempt before the next filtered refresh replaces the
+    # latest report. This includes the reason for each unsuccessful source.
+    run_dir = config.root / "output/refresh" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    report.to_csv(run_dir / "source_refresh_status.csv", index=False)
+    if unavailable:
+        raise AcceptedSourceUnavailable(
+            f"Finished all {len(selected)} source checks. {len(accepted)} sources verified. "
+            "Database publication blocked by missing or unreadable accepted inputs for "
+            + ", ".join(unavailable)
+            + f". Restore/provision those inputs before publication. See {report_path}."
+        )
     return SourceRefreshSummary(
         accepted_ids=tuple(accepted), action_ids=tuple(dict.fromkeys(actions)),
-        failed_ids=tuple(failed), report=publish_report(), run_id=run_id,
+        failed_ids=tuple(failed), report=report, run_id=run_id,
     )

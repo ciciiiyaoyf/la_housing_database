@@ -227,6 +227,44 @@ def test_check_does_not_download_or_rebuild(successful_refresh, monkeypatch):
     assert not (successful_refresh.root / "metadata/system_refresh_run_log.csv").exists()
 
 
+def test_report_shows_only_problem_sources_and_opens_no_database(successful_refresh, monkeypatch, capsys):
+    root = successful_refresh.root
+    monkeypatch.setattr("src.system_refresh._preflight", lambda *a: pytest.fail("No database access"))
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda *a: pytest.fail("No downloads"))
+    path = root / "metadata/source_refresh_status.csv"
+    path.parent.mkdir(exist_ok=True)
+    pd.DataFrame([
+        dict(source_id="works", clean_refresh_status="new_clean_output_verified"),
+        dict(source_id="missing", dataset_name="County estimates", refresh_status="automatic_refresh_failed",
+             clean_refresh_status="failed_retained_previous", action_required="Provider unreachable"),
+    ]).to_csv(path, index=False)
+    assert main(["--report"]) == 0
+    out = capsys.readouterr().out
+    assert "1 of 2 verified" in out and "works" not in out
+    assert "missing (County estimates)" in out and "Provider unreachable" in out
+    assert not (root / "metadata/system_refresh_run_log.csv").exists()
+
+
+@pytest.mark.parametrize("current", [True, False])
+def test_failed_refresh_reports_only_current_source_errors(successful_refresh, monkeypatch, capsys, current):
+    config = successful_refresh
+    def general(argv):
+        stamp = pd.Timestamp.now(tz="UTC") if current else pd.Timestamp("2020-01-01", tz="UTC")
+        path = config.root / "metadata/source_refresh_status.csv"
+        path.parent.mkdir(exist_ok=True)
+        pd.DataFrame([dict(source_id="hdis", dataset_name="HDIS", attempted_at=stamp.isoformat(),
+                           refresh_status="automatic_refresh_failed", clean_refresh_status="accepted_data_unavailable",
+                           detail="Provider changed the schema. No readable accepted source product is available.",
+                           clean_refresh_detail="data/clean/hdis.parquet")]).to_csv(path, index=False)
+        return 1
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", general)
+    assert main([]) == 1
+    err = capsys.readouterr().err
+    assert ("Provider changed the schema" in err) == current
+    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
+    assert log.loc[0, "action_required_count"] == int(current)
+
+
 def test_missing_database_is_not_created_by_preflight(tmp_path):
     config = _config(tmp_path)
     path = tmp_path / "database/housing.duckdb"
