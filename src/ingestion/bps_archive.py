@@ -16,7 +16,7 @@ import pandas as pd
 import requests
 
 from src.common.config import ProjectConfig, SourceConfig
-from src.common.io import append_csv, is_bps_ascii_payload, sha256_file
+from src.common.io import append_csv, exclude_rejected_bps_responses, is_bps_ascii_payload, sha256_file
 
 USER_AGENT = "UCLA housing research data pipeline/0.2"
 _THREAD_LOCAL = threading.local()
@@ -93,7 +93,7 @@ def _existing_archive_files(config: ProjectConfig, source_id: str) -> pd.DataFra
     manifest_path = config.root / "metadata" / "raw_file_manifest.csv"
     if not manifest_path.exists():
         return pd.DataFrame()
-    frame = pd.read_csv(manifest_path, dtype=str)
+    frame = exclude_rejected_bps_responses(pd.read_csv(manifest_path, dtype=str))
     frame = frame.loc[frame["source_id"].eq(source_id)].copy()
     if frame.empty:
         return frame
@@ -208,6 +208,12 @@ def _download_one(
             raise FileExistsError(f"Refusing to replace immutable BPS archive: {destination}")
         temp.replace(destination)
         valid_payload = is_bps_ascii_payload(destination)
+        detail = None
+        if not valid_payload:
+            with destination.open("rb") as handle:
+                rejected = b"<title>request rejected</title>" in handle.read(1024).lower()
+            detail = ("Census returned a Request Rejected HTML page instead of the monthly file."
+                      if rejected else "Response did not contain the documented two-row BPS ASCII header.")
         format_version = (
             "county_ascii_2000_30col"
             if target["geography"] == "county"
@@ -242,11 +248,7 @@ def _download_one(
                 ),
                 "relative_path": record["relative_path"],
                 "checksum_sha256": checksum,
-                "detail": (
-                    None
-                    if valid_payload
-                    else "Response did not contain the documented two-row BPS ASCII header."
-                ),
+                "detail": detail,
             }
         )
         return record, coverage
@@ -290,6 +292,7 @@ def _recover_unmanifested_files(
         retrieved_at = datetime.strptime(
             retrieved_token, "%Y%m%dT%H%M%SZ"
         ).replace(tzinfo=timezone.utc)
+        status = "recovered_after_interrupted_batch" if is_bps_ascii_payload(path) else "rejected_response"
         base_url, _, _ = _archive_coordinates(source)
         records.append(
             {
@@ -317,7 +320,7 @@ def _recover_unmanifested_files(
                 ),
                 "license_or_use_notes": source.license_or_use_notes,
                 "revision_notes": source.revision_notes,
-                "ingestion_status": "recovered_after_interrupted_batch",
+                "ingestion_status": status,
             }
         )
     if records:
@@ -333,7 +336,8 @@ def _failed_months(rows: list[dict]) -> str:
         if re.fullmatch(r"[45]\d{2}(?:\.0)?", str(status)):
             reason = f"HTTP {str(status)[:3]}"
         elif row["download_status"] == "rejected_response":
-            reason = "invalid BPS header"
+            reason = ("Census rejected the request" if "Request Rejected" in str(row.get("detail"))
+                      else "invalid BPS header")
         else:
             error = str(row.get("detail") or "").partition(":")[0]
             reason = error if re.fullmatch(r"[A-Za-z]+", error) else row["download_status"]
@@ -397,25 +401,19 @@ def download_bps_archive(
         if pd.Timestamp(effective_start).to_period("M") > min(requested, latest):
             raise ValueError("No published BPS month is within the requested dates")
     targets = _targets(source, effective_start, effective_end)
-    existing = _existing_archive_files(config, source.source_id)
-    existing_by_period = (
-        {str(row["archive_period"]): row for _, row in existing.iterrows()}
-        if not existing.empty
-        else {}
-    )
     raw_dir = config.root / "data" / "raw" / "census_bps"
     raw_dir.mkdir(parents=True, exist_ok=True)
     recovered = _recover_unmanifested_files(config, source, raw_dir)
     if recovered:
         logger.info(
-            "Recovered %s complete immutable files from an interrupted %s batch",
+            "Registered %s previously unlisted archive files for %s",
             recovered,
             source.source_id,
         )
-        existing = _existing_archive_files(config, source.source_id)
-        existing_by_period = {
-            str(row["archive_period"]): row for _, row in existing.iterrows()
-        }
+    existing = _existing_archive_files(config, source.source_id)
+    existing_by_period = {
+        str(row["archive_period"]): row for _, row in existing.iterrows()
+    }
     records: list[dict] = []
     coverage: list[dict] = []
     pending: list[dict[str, str]] = []
@@ -478,6 +476,7 @@ def download_bps_archive(
             [prior_coverage, coverage_frame], ignore_index=True, sort=False
         )
     coverage_frame.to_csv(coverage_path, index=False)
+    retention = {}
     if refresh_latest:
         # Inspect this run only: the cumulative coverage file also retains older
         # requests that may have targeted an as-yet unpublished future month.
@@ -485,7 +484,20 @@ def download_bps_archive(
             row for row in coverage
             if row["download_status"] not in {"downloaded", "reused"}
         ]
-        if incomplete:
+        if (incomplete and config.pipeline.get("_allow_county_month_retention")
+                and source.source_id == "census_bps_county" and not force
+                and all(row["download_status"] == "rejected_response"
+                        and row["archive_period"] in archive_config.get("retained_county_months", {})
+                        and row["archive_period"] < targets[-1]["archive_period"]
+                        for row in incomplete)):
+            # The cleaner must independently verify the accepted observations.
+            # Keep the actual failure in the raw coverage report and manifest.
+            retention = {
+                "retained_periods": sorted(row["archive_period"] for row in incomplete),
+                "required_periods": [target["archive_period"] for target in targets],
+                "archive_issue": _failed_months(incomplete),
+            }
+        elif incomplete:
             raise RuntimeError(
                 f"Required published BPS periods missing for {source.source_id}: "
                 f"{_failed_months(incomplete)}. See output/coverage/bps_archive_download.csv"
@@ -519,6 +531,7 @@ def download_bps_archive(
         "archive_start": successful["archive_period"].min(),
         "archive_end": successful["archive_period"].max(),
         "archive_files": len(successful),
-        "new_files": len(records),
-        "ingestion_status": "downloaded",
+        "new_files": sum(row["download_status"] == "downloaded" for row in coverage),
+        "ingestion_status": "partial_archive_pending_verification" if retention else "downloaded",
+        **retention,
     }

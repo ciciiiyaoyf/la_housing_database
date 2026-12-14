@@ -105,8 +105,9 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
                     "Selected-source refresh requires action; the live database was not replaced: "
                     + ", ".join(summary.action_ids)
                 )
-            logger.info("Rebuilding from %s verified sources and %s retained source inputs.",
-                        len(summary.accepted_ids), len(summary.action_ids))
+            verified = len(set(summary.accepted_ids) - set(summary.action_ids))
+            logger.info("Rebuilding from %s verified sources and %s sources with retained inputs.",
+                        verified, len(summary.action_ids))
             # Source request bounds must never truncate unrelated accepted
             # history in the combined database rebuild.
             build_analytical_outputs(config)
@@ -116,6 +117,12 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
                 "_accepted_database_path": str(live),
             })
             build_database(candidate_config)
+            for period in getattr(summary, "retained_county_months", ()):
+                from src.cleaning.bps_history import load_accepted_county_month
+                original = load_accepted_county_month(config, period)
+                rebuilt = load_accepted_county_month(candidate_config, period)
+                if not rebuilt.equals(original):
+                    raise RuntimeError(f"Retained county permits changed during rebuild for {period}")
             if zillow_history_policy(config, "zillow_county_zhvi") == "append_only":
                 publication["retained_finance_rows"] = retain_accepted_finance(live, candidate)
             qa = run_qa(candidate_config)
@@ -142,7 +149,7 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
             )
             logger.info("Database refresh %s: %s sources verified; %s retained pending action. "
                         "See metadata/source_refresh_status.csv.", publication["status"],
-                        len(summary.accepted_ids), len(summary.action_ids))
+                        verified, len(summary.action_ids))
     except BaseException as exc:
         publication["status"] = "published_audit_mirror_recovery_required" if publication["published"] else "failed"
         publication["error"] = f"{type(exc).__name__}: {exc}"

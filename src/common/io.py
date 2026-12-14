@@ -97,6 +97,15 @@ def append_csv(path: Path, rows: Iterable[dict]) -> None:
     temp.replace(path)
 
 
+def exclude_rejected_bps_responses(frame: pd.DataFrame) -> pd.DataFrame:
+    """A rejected response is audit evidence, never a monthly Census vintage."""
+    if "ingestion_status" not in frame or "source_id" not in frame:
+        return frame
+    rejected = (frame["source_id"].isin(["census_bps_county", "census_bps_state"])
+                & frame["ingestion_status"].fillna("").eq("rejected_response"))
+    return frame.loc[~rejected]
+
+
 def source_archive_paths(
     root: Path, source_id: str, vintage: str | None = None
 ) -> list[tuple[Path, dict[str, str]]]:
@@ -106,6 +115,7 @@ def source_archive_paths(
         return []
     frame = pd.read_csv(manifest_path, dtype=str)
     frame = frame.loc[frame["source_id"].eq(source_id)].copy()
+    frame = exclude_rejected_bps_responses(frame).copy()
     if frame.empty:
         return []
     frame["archive_period"] = frame.get(
@@ -170,7 +180,7 @@ def latest_manifest_rows(root: Path) -> pd.DataFrame:
     path = root / "metadata" / "raw_file_manifest.csv"
     if not path.exists():
         return pd.DataFrame()
-    frame = pd.read_csv(path, dtype=str).drop_duplicates(
+    frame = exclude_rejected_bps_responses(pd.read_csv(path, dtype=str)).drop_duplicates(
         ["source_id", "checksum_sha256"], keep="last"
     )
     frame["retrieved_at_sort"] = pd.to_datetime(
@@ -203,7 +213,7 @@ def raw_path_for_vintage(
     path = root / "metadata" / "raw_file_manifest.csv"
     if not path.exists():
         return None
-    frame = pd.read_csv(path, dtype=str)
+    frame = exclude_rejected_bps_responses(pd.read_csv(path, dtype=str))
     match = frame.loc[
         frame["source_id"].eq(source_id) & frame["data_vintage"].eq(vintage)
     ]

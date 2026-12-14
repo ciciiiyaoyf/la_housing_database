@@ -207,6 +207,9 @@ def clean_bps_archive(
     source_id: str,
     output_path: Path,
     coverage_path: Path,
+    *,
+    retained: dict[str, pd.DataFrame] | None = None,
+    required_periods: list[str] | None = None,
 ) -> pd.DataFrame:
     """Clean all selected archive months and report every parse outcome."""
     cleaned: list[pd.DataFrame] = []
@@ -215,6 +218,8 @@ def clean_bps_archive(
         archive_period = record.get("archive_period")
         try:
             frame, format_version = _transform_file(path, record, source_id)
+            if retained and (len(frame) != 4 or not frame.observation_date.dt.strftime("%Y-%m").eq(archive_period).all()):
+                raise BPSFormatError(f"County file does not represent exactly one month for {archive_period}")
             cleaned.append(frame)
             parse_results.append(
                 {
@@ -245,6 +250,22 @@ def clean_bps_archive(
                     "detail": f"{type(exc).__name__}: {exc}",
                 }
             )
+    if retained:
+        months = [r["archive_period"] for r in parse_results]
+        if (source_id != "census_bps_county" or not required_periods
+                or sorted(months + list(retained)) != sorted(required_periods)
+                or any(r["parse_status"] != "loaded" for r in parse_results)):
+            raise BPSFormatError("Incomplete, overlapping or unparseable county BPS history")
+        for period, historical in retained.items():
+            origin = historical.iloc[0]
+            cleaned.append(historical)
+            parse_results.append({
+                "source_id": source_id, "archive_period": period,
+                "source_filename": origin.source_filename, "checksum_sha256": origin.checksum_sha256,
+                "retrieved_at": origin.retrieved_at, "parse_status": "retained_from_accepted_database",
+                "observation_rows": len(historical),
+                "detail": "Verified against the accepted clean, fact and manifest tables. No local archive ingested.",
+            })
     report = pd.DataFrame(parse_results)
     if coverage_path.exists():
         prior = pd.read_csv(coverage_path, dtype=str)

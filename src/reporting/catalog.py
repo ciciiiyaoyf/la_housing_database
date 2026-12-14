@@ -20,6 +20,7 @@ import yaml
 from src.cleaning.ahs_table_creator import SOURCE_ID as AHS_TABLE_CREATOR_SOURCE_ID
 from src.cleaning.sipp import SOURCE_IDS as SIPP_SOURCE_IDS
 from src.common.config import ProjectConfig, SourceConfig
+from src.common.io import exclude_rejected_bps_responses
 from src.housing_finance_monthly.metadata import (
     PRODUCT_SOURCE_IDS,
     register_monthly_finance_contracts,
@@ -913,7 +914,7 @@ def _hud_usps_catalog_manifest_row(
 
 
 def _latest_manifest_rows(config: ProjectConfig) -> pd.DataFrame:
-    manifest = _raw_manifest(config)
+    manifest = exclude_rejected_bps_responses(_raw_manifest(config))
     if manifest.empty:
         return pd.DataFrame()
     return (

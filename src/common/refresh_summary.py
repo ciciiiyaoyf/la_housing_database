@@ -124,6 +124,8 @@ def source_issue_lines(report: pd.DataFrame | None, *, report_only: bool = False
         if ("failed" in status or "failed" in clean or clean == "accepted_data_unavailable"
                 or status == "clean_endpoint_regression_or_truncation"):
             outcome = "Failed"
+        elif clean == "partial_update_retained_history":
+            outcome = "Partial update"
         elif (status.startswith(("manual", "provider_release", "not_attempted", "skipped", "historical"))
               or clean == "retained_previous_not_refreshed"):
             outcome = "Skipped"

@@ -1345,7 +1345,8 @@ variables:
   smoothing: none
   transformation: sum structure-type units
   missing_value_policy: preserve null
-  revision_policy: archive every monthly file
+  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+    refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; pre-2022 county values are sampled-jurisdiction tallies
     and 2022 onward uses the full current universe with imputation.
 - variable_id: permits_1_unit
@@ -1361,7 +1362,8 @@ variables:
   smoothing: none
   transformation: none
   missing_value_policy: preserve null
-  revision_policy: archive every monthly file
+  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+    refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Reported units and total estimates are retained separately; methodology regime is flagged at January
     2022.
 - variable_id: permits_1_unit_annual_final
@@ -1403,7 +1405,8 @@ variables:
   smoothing: none
   transformation: sum two structure categories
   missing_value_policy: preserve null
-  revision_policy: archive every monthly file
+  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+    refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; reported units and total estimates are retained separately.
 - variable_id: permits_5_plus_units
   display_name: Five-or-more-unit housing permits
@@ -1418,7 +1421,8 @@ variables:
   smoothing: none
   transformation: none
   missing_value_policy: preserve null
-  revision_policy: archive every monthly file
+  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+    refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; reported units and total estimates are retained separately.
 - variable_id: fhfa_hpi_ca_purchase_only_nsa
   display_name: FHFA CA purchase-only HPI NSA

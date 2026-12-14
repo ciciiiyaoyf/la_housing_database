@@ -137,6 +137,22 @@ def test_failed_combined_build_keeps_live_database(candidate_refresh, monkeypatc
     assert publication["status"] == "failed"
 
 
+def test_changed_retained_month_stops_publication(candidate_refresh, monkeypatch):
+    config, live, summary, calls = candidate_refresh
+    summary.retained_county_months = ("2015-04",)
+
+    def checked_rows(settings, period):
+        assert period == "2015-04"
+        return pd.DataFrame({"original": [settings.root / settings.pipeline["database_path"] == live]})
+
+    monkeypatch.setattr("src.cleaning.bps_history.load_accepted_county_month", checked_rows)
+    with pytest.raises(RuntimeError, match="Retained county permits changed"):
+        refresh_all.refresh_all_sources(config)
+    assert "qa" not in calls
+    with duckdb.connect(str(live), read_only=True) as connection:
+        assert connection.execute("SELECT value FROM marker").fetchone()[0] == 1
+
+
 def test_nonraising_error_summary_still_prevents_publication(candidate_refresh, monkeypatch):
     config, live, _, _ = candidate_refresh
     monkeypatch.setattr(refresh_all, "run_qa", lambda actual: pd.DataFrame(

@@ -306,10 +306,18 @@ def clean_sources(
     vintage: str | None = None,
     *,
     strict: bool = False,
+    bps_history: dict | None = None,
 ) -> tuple[list[pd.DataFrame], list[dict]]:
     logger = logging.getLogger("la_housing.clean")
     cleaned: list[pd.DataFrame] = []
     transformations: list[dict] = []
+    retained = {}
+    if bps_history:
+        from src.cleaning.bps_history import load_accepted_county_month
+        if (source_filter != "census_bps_county" or vintage or not strict
+                or bps_history["source_id"] != source_filter or not bps_history["retained_periods"]):
+            raise ValueError("BPS history retention requires an explicit county refresh plan")
+        retained = {p: load_accepted_county_month(config, p) for p in bps_history["retained_periods"]}
     for source in config.selected_sources(source_filter):
         if source.source_id == "hsh_county_quarterly_reports":
             archive_files = _hsh_archive_files(config, vintage)
@@ -399,6 +407,8 @@ def clean_sources(
                     / "output"
                     / "coverage"
                     / "bps_archive_coverage.csv",
+                    retained=retained,
+                    required_periods=bps_history["required_periods"] if bps_history else None,
                 )
                 record = archive_files[-1][1]
             except Exception as exc:
@@ -685,6 +695,22 @@ def clean_sources(
             lineage = hud_lineage or bps_annual_lineage
             append_diagnostics = frame.attrs.get("append_diagnostics")
             log_frame = frame
+            if retained:
+                for period, original in retained.items():
+                    origin = original.iloc[0]
+                    transformations.append({
+                        "transformation_id": "bps_county_retain_verified_history_v1",
+                        "source_id": source.source_id,
+                        "input_file": "clean.census_bps_county",
+                        "output_file": output_path.relative_to(config.root).as_posix(),
+                        "input_rows_or_shape": len(original), "output_rows": len(original),
+                        "description": f"Preserve verified {period} LA County permit rows with original lineage after Census rejection.",
+                        "code_module": "src.cleaning.bps_history",
+                        "source_vintage": origin.source_vintage, "source_filename": origin.source_filename,
+                        "checksum_sha256": origin.checksum_sha256, "retrieved_at": origin.retrieved_at,
+                        "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                    })
+                log_frame = frame.loc[~frame.observation_date.dt.strftime("%Y-%m").isin(retained)]
             if append_diagnostics is not None:
                 coverage_path = config.root / "output" / "coverage" / f"{source.source_id}_append_only.json"
                 coverage_path.parent.mkdir(parents=True, exist_ok=True)

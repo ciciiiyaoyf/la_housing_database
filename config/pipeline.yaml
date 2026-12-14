@@ -142,6 +142,12 @@ census_bps:
   methodology_change_date: "2022-01-01"
   download_workers: 4
   download_attempts: 3
+  # A rejected historical download can retain only this exact reviewed
+  # LA County observation set already present in the accepted database.
+  retained_county_months:
+    "2015-04":
+      checksum_sha256: "48403a02576f4bdf27a8401e683d22bccd3c02a90e8bb8f577be06a22f90cdeb"
+      observations_sha256: "4bac9bbb82c5647d31a0058aea5b30a90c4e05cd7814ae415904ef2065e6a03c"
 construction_proxies:
   completion_methodology_id: bps_5_plus_distributed_completion_lag_v1
   under_construction_methodology_id: bps_5_plus_stock_flow_pipeline_v1

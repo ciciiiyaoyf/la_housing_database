@@ -196,9 +196,11 @@ def _show_source_report(root: Path) -> int:
     verified = statuses.isin(["verified_no_endpoint_regression", "new_clean_output_verified"]).sum()
     failed = statuses.eq("failed_retained_previous").sum()
     skipped = statuses.eq("retained_previous_not_refreshed").sum()
+    partial = statuses.eq("partial_update_retained_history").sum()
     attempted = report.iloc[0].get("attempted_at", "")
     print(f"Previous refresh attempt {attempted}".rstrip() + " | No downloads performed by --report.")
-    print(f"{verified} of {len(report)} verified | {failed} retained after failure | {skipped} skipped and retained.")
+    suffix = f" | {partial} updated with retained history" if partial else ""
+    print(f"{verified} of {len(report)} verified | {failed} retained after failure | {skipped} skipped and retained{suffix}.")
     for index, row in report.iterrows():
         months = previous_bps_failures(root, row.to_dict())
         if months:

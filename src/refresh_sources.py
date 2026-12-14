@@ -7,7 +7,7 @@ download manifests and acquisition evidence are never rolled back.
 from __future__ import annotations
 
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -36,6 +36,7 @@ class SourceRefreshSummary:
     failed_ids: tuple[str, ...]
     report: pd.DataFrame
     run_id: str
+    retained_county_months: tuple[str, ...] = ()
 
 
 class AcceptedSourceUnavailable(RuntimeError):
@@ -210,6 +211,7 @@ def refresh_sources_independently(
     actions: list[str] = []
     failed: list[str] = []
     unavailable: list[str] = []
+    retained_county_months = ()
     report_path = config.root / "metadata/source_refresh_status.csv"
 
     def publish_report():
@@ -256,19 +258,28 @@ def refresh_sources_independently(
                 with ExitStack() as checkpoints:
                     if sid == "hsh_county_quarterly_reports":
                         checkpoints.enter_context(_Checkpoint(config.root, sid, run_id=run_id))
-                    refresh_latest_sources(
-                        config, source_filter=sid, start_date=start_date,
+                    request = config
+                    if sid == "census_bps_county" and source_filter is None and not start_date and not end_date:
+                        request = replace(config, pipeline={**config.pipeline, "_allow_county_month_retention": True})
+                    acquisition = refresh_latest_sources(
+                        request, source_filter=sid, start_date=start_date,
                         end_date=end_date, local_file=local_file,
                     )
                     row.update(_source_report(config, sid, row))
                     phase = "cleaning"
                     if sid != "hsh_county_quarterly_reports":
                         checkpoints.enter_context(_Checkpoint(config.root, sid, run_id=run_id))
-                    clean_sources(config, source_filter=sid, strict=True)
+                    options = {}
+                    if row.get("refresh_status") == "partial_archive_pending_verification":
+                        completed, = acquisition[0]
+                        options["bps_history"] = completed
+                    clean_sources(config, source_filter=sid, strict=True, **options)
                     phase = "clean verification"
-                    verify_refreshed_clean_outputs(config, source_filter=sid)
+                    verify_refreshed_clean_outputs(config, source_filter=sid, **options)
                     row.update(_source_report(config, sid, row))
                 accepted.append(sid)
+                if row.get("clean_refresh_status") == "partial_update_retained_history":
+                    retained_county_months = tuple(options["bps_history"]["retained_periods"])
                 if str(row.get("action_required", "")).strip():
                     actions.append(sid)
             except SourceCheckpointError as exc:
@@ -315,4 +326,5 @@ def refresh_sources_independently(
     return SourceRefreshSummary(
         accepted_ids=tuple(accepted), action_ids=tuple(dict.fromkeys(actions)),
         failed_ids=tuple(failed), report=report, run_id=run_id,
+        retained_county_months=retained_county_months,
     )

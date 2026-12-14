@@ -372,6 +372,10 @@ def refresh_latest_sources(
             is_blocking = True
             action_required = "Restore or reacquire a valid immutable raw archive."
             detail = "No checksum-valid latest raw archive is available."
+        elif source.source_id == "census_bps_county" and (completed_row or {}).get("retained_periods"):
+            status = "partial_archive_pending_verification"
+            detail = f"County archive missing {completed_row['archive_issue']}."
+            action_required = "Verify the corresponding accepted county rows before publication."
         elif latest_retrieved and latest_retrieved != prior_retrieved:
             status = "new_archive_acquired"
         else:
@@ -455,6 +459,7 @@ def verify_refreshed_clean_outputs(
     config: ProjectConfig,
     *,
     source_filter: str | None = None,
+    bps_history: dict | None = None,
 ) -> pd.DataFrame:
     """Block publication when a refreshed clean endpoint regresses or truncates.
 
@@ -589,6 +594,25 @@ def verify_refreshed_clean_outputs(
                 else "new_clean_output_verified"
             )
             report.at[index, "clean_refresh_detail"] = ""
+            if acquisition_status == "partial_archive_pending_verification":
+                if source_id != "census_bps_county" or not bps_history:
+                    raise SourceRefreshBlocked("County archive retention requires a verified clean result.")
+                from src.cleaning.bps_history import load_accepted_county_month
+                result = pd.read_parquet(_clean_path(config.root, source_id))
+                for period in bps_history["retained_periods"]:
+                    baseline = load_accepted_county_month(config, period)
+                    kept = result.loc[result.observation_date.dt.strftime("%Y-%m").eq(period)]
+                    pd.testing.assert_frame_equal(
+                        kept.sort_values("variable_id").reset_index(drop=True), baseline.reset_index(drop=True),
+                        check_dtype=False, check_exact=True,
+                    )
+                report.at[index, "refresh_status"] = "partial_archive_retained"
+                report.at[index, "clean_refresh_status"] = "partial_update_retained_history"
+                message = (f"County permits through {current_latest.date()}. "
+                           f"Retained verified DuckDB observations for {bps_history['archive_issue']}. "
+                           "Original monthly file unavailable locally.")
+                report.at[index, "action_required"] = message
+                report.at[index, "clean_refresh_detail"] = message
             accepted_signatures[source_id] = current
 
     report = report.reindex(columns=REFRESH_STATUS_COLUMNS)

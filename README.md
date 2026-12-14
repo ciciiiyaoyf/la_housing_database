@@ -45,10 +45,16 @@ for each source and `metadata/system_refresh_run_log.csv` for the overall result
 
 Monthly Census building permit downloads reuse verified history and retry
 interrupted transfers or temporary server failures up to three attempts per
-file. Every required month must pass before the series can advance. If a
-month fails, check `output/coverage/bps_archive_download.csv` for the full
-list. For older reports, the terminal shows month details only when the
-local coverage records can be matched to that attempt.
+file. Every required month must be accounted for before the series can
+advance. If Census rejects the April 2015 county file, the normal unfiltered
+refresh can keep that month's four original LA County observations from
+the accepted DuckDB. The clean table, facts, file identity and reviewed
+checksums must agree. No manual file transfer is needed. A mismatch keeps
+the previous series in place. A partial update lists the retained month and
+the new endpoint in `--report`. The rejected request stays visible in
+`output/coverage/bps_archive_download.csv` and the period decision appears
+in `output/coverage/bps_archive_period_report.csv`. Explicit source filters
+and date ranges still require the original monthly archives.
 
 The refresh continues to the next provider after a download, cleaning or
 coverage failure. It keeps the previous verified data for that source when
