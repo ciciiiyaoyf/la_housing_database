@@ -46,7 +46,7 @@
     #variable-options { max-height:330px; overflow:auto; margin-top:10px; }
     #variable-options fieldset { min-width:0; margin:0 0 12px; padding:4px 8px; border:1px solid var(--line); border-radius:5px; }
     #variable-options legend { font-size:13px; font-weight:650; padding:0 4px; }
-    #construction-explanation { margin:9px 0; }
+    #construction-explanation, #restricted-explanation { margin:9px 0; }
     .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:25px; }
     button { border:1px solid #b4c6c9; background:white; padding:10px 16px; min-height:42px; border-radius:6px; cursor:pointer; font-size:14px; font-weight:650; color:var(--ink); }
     button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -107,6 +107,7 @@
     <div class="field dataset">
       <span class="date-title" id="variables-label">Variables</span>
       <p id="construction-explanation" class="hint" hidden>The nine constructions are nine indicator families. Each can include several measures, such as year-over-year and three-month momentum, plus supporting diagnostics. The choices below are grouped by family.</p>
+      <p id="restricted-explanation" class="hint" hidden></p>
       <details id="variable-picker" class="variable-picker">
         <summary aria-describedby="variables-label"><span id="variable-summary">All variables</span></summary>
         <div class="variable-picker-body">
@@ -305,6 +306,12 @@
     clearError(); invalidatePreview(); setBusy(true, "Loading available filters…");
     allVariables = true; selectedVariables.clear(); byId("variable-search").value = ""; fillVariableOptions([]);
     byId("construction-explanation").hidden = selectedDataset().dataset !== "nine-constructions";
+    const restriction = byId("restricted-explanation");
+    restriction.textContent = {
+      "main": "Previews and downloads exclude restricted HUD–USPS vacancy data and Moody’s BAA10Y measures.",
+      "macro-monthly": "Previews and downloads exclude restricted Moody’s BAA10Y measures."
+    }[selectedDataset().dataset] || "";
+    restriction.hidden = !restriction.textContent;
     filterSelects.forEach(select => fillOptions(select, []));
     byId("start_date").value = ""; byId("end_date").value = "";
     try {

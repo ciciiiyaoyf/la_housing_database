@@ -11,6 +11,46 @@ import pytest
 from scripts import repair_workspace as recovery
 
 
+def test_public_repairs_defer_only_known_missing_inputs():
+    config = recovery.load_config()
+    public = [
+        "data/clean/ca_hdis_system_performance.parquet", "data/clean/lahsa_pit_coc_2026.parquet",
+        "data/interim/ca_hdis_system_performance_native.parquet",
+        "data/interim/ca_hdis_system_performance_dictionary.parquet",
+        "data/interim/redfin_zip_monthly_observations.parquet",
+        *(p for p in recovery.supporting_inputs(config) if "hsh_quarterly_reports" in p),
+    ]
+    assert len(public) == 11
+    missing = [dict(severity="error", path=p, status="missing_supporting_input") for p in public]
+    blocked = [
+        dict(severity="error", path=public[0], status="existing_differs_from_database"),
+        dict(severity="error", path="data/clean/geography.parquet", status="missing_not_recoverable"),
+        dict(severity="error", path="output/refresh", status="pending_or_invalid_checkpoint"),
+        dict(severity="error", path="data/restricted/hud_usps/active/a.parquet", status="missing_supporting_input"),
+    ]
+    assert recovery.refresh_blockers(config, {"issues": missing + blocked}) == blocked
+
+
+@pytest.mark.parametrize("status,post_error,expected", [(0, 0, 0), (2, 0, 2), (2, 1, 1), (1, 0, 1)])
+def test_refresh_always_rechecks_published_workspace(monkeypatch, status, post_error, expected):
+    calls = []
+
+    def inventory(config, **options):
+        calls.append(options)
+        return dict(issues=[], validation={"complete": True}, error_count=post_error if options.get("validate") else 0)
+
+    monkeypatch.setattr(recovery, "run", inventory)
+    monkeypatch.setattr("src.system_refresh.main", lambda args: status)
+    assert recovery.update_workspace(recovery.load_config()) == expected
+    assert calls == [{"apply": True}] + ([] if status == 1 else [{"validate": True}])
+
+
+def test_online_repair_requires_explicit_apply():
+    with pytest.raises(SystemExit) as exc:
+        recovery.main(["--refresh-available"])
+    assert exc.value.code == 2
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     mapping = {

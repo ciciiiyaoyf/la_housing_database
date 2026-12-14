@@ -271,6 +271,16 @@ validate a candidate database before publication. See [Redfin downloads](#redfin
 
 ## Refresh everything before modeling
 
+For an existing Mac installation with missing working products, see the
+[repair and update command](../scripts/README.md#repair-and-update-the-working-project).
+It runs the integrated refresh below after local recovery. A general refresh
+can retain verified HUD–USPS tables without separately exporting restricted
+files. The accepted finance B/C tables and their lineage are carried forward
+together while the history policy holds those versions fixed. The candidate
+also keeps exact [historical archive identities](../metadata/README.md) for
+retained observations if the local download history started later. The
+maintenance logs distinguish these retained inputs from fresh acquisitions.
+
 For a provisioned research workspace, this is the normal command for updating the
 configured sources and rebuilding the validated database using per-source policies.
 The [dataset schedule below](#dataset-update-schedule) lists every source, its release

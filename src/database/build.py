@@ -11,6 +11,7 @@ import duckdb
 import pandas as pd
 
 from src.benchmark.acquisition import MANIFEST_COLUMNS
+from src.cleaning.hud_usps import VARIABLE_SPECS as HUD_USPS_VARIABLE_SPECS
 from src.common.config import ProjectConfig
 from src.common.variable_metadata import enrich_variable_metadata
 from src.database.variable_metadata import register_variable_metadata_views
@@ -177,6 +178,46 @@ def _source_registry(config: ProjectConfig) -> pd.DataFrame:
         result["revision_notes"]
     )
     return result
+
+
+def _retain_fact_lineage(connection, registry: pd.DataFrame, facts: Path) -> pd.DataFrame:
+    """Keep exact accepted file identities used by retained observations.
+
+    A collaborator's download manifest can start later than the local DuckDB.
+    A recorded archive path is provenance, not evidence that a file is on disk.
+    Never reconstruct a missing record from a provider URL or a filename.
+    """
+    if not connection.execute(
+        "SELECT 1 FROM information_schema.tables WHERE table_catalog=current_database() "
+        "AND table_schema='raw' AND table_name='file_manifest' AND table_type='BASE TABLE'"
+    ).fetchone():
+        return registry
+    keys = ["source_id", "data_vintage", "retrieved_at", "source_filename", "checksum_sha256"]
+    old = connection.execute("SELECT * FROM raw.file_manifest").df()
+    if old.empty:
+        return registry
+    if not set(keys).issubset(old):
+        raise ValueError("Stored source manifest lacks the five required provenance fields")
+    old = old.dropna(subset=keys)
+    missing = old[~old.set_index(keys).index.isin(registry.set_index(keys).index)]
+    if missing.empty:
+        return registry
+    referenced = connection.execute(
+        "SELECT DISTINCT source_id, source_vintage AS data_vintage, retrieved_at, "
+        "source_filename, checksum_sha256 FROM read_parquet(?)", [str(facts)]
+    ).df()
+    keep = missing[missing.set_index(keys).index.isin(referenced.set_index(keys).index)].copy()
+    if keep.empty:
+        return registry
+    if keep.duplicated(keys).any():
+        raise ValueError("Ambiguous stored manifest for a retained observation")
+    keep["ingestion_status"] = "retained_from_accepted_database"
+    # Replace placeholder rows for sources with no downloads on this machine.
+    placeholders = registry.source_filename.isna() & registry.source_id.isin(keep.source_id)
+    logging.getLogger("la_housing.database").info(
+        "Keeping %d original file identities for retained facts from the accepted database.", len(keep)
+    )
+    return pd.concat([registry.loc[~placeholders], keep.reindex(columns=registry.columns)], ignore_index=True)
 
 
 def _select_existing_columns(
@@ -352,6 +393,77 @@ def _hud_usps_restricted_clean_tables(
     return tables
 
 
+def retained_hud_usps_tables(
+    connection: duckdb.DuckDBPyConnection, config: ProjectConfig,
+    *, restricted_files: list[tuple[str, Path]] | None = None,
+) -> tuple[str, ...]:
+    """Allow a complete, matching set of stored HUD details to stay inside DuckDB.
+
+    The incoming long-form clean Parquet must match the accepted table, and
+    the stored wide tables must reconcile to its observations, including
+    nulls and source lineage. No restricted files are created.
+    """
+    if not any(s.enabled and s.source_id == HUD_USPS_SOURCE_ID for s in config.sources):
+        return ()
+    if restricted_files is None:
+        restricted_files = _hud_usps_restricted_clean_tables(config)
+    stored = dict(connection.execute(
+        "SELECT table_name, table_type FROM information_schema.tables "
+        "WHERE table_catalog = current_database() AND table_schema = 'clean'"
+    ).fetchall())
+    clean_path = config.root / "data" / "clean" / f"{HUD_USPS_SOURCE_ID}.parquet"
+    if (restricted_files or HUD_USPS_SOURCE_ID in stored) and not clean_path.is_file():
+        raise FileNotFoundError("Missing HUD-USPS clean observations. Rebuild would discard stored data.")
+    if restricted_files:
+        return ()  # The normal file-backed build takes precedence.
+    names = tuple(HUD_USPS_RESTRICTED_CLEAN_TABLES)
+    if not any(name in stored for name in names):
+        return ()
+    if any(stored.get(name) != "BASE TABLE" for name in (*names, HUD_USPS_SOURCE_ID)):
+        raise ValueError("HUD-USPS retention requires all three stored detail tables and the clean table.")
+    if any(not connection.execute(f'SELECT 1 FROM clean."{name}" LIMIT 1').fetchone() for name in names):
+        raise ValueError("Cannot retain an empty HUD-USPS detail table.")
+
+    # Match the order-independent schema and row fingerprints used by workspace recovery.
+    def signature(relation: str, params=()):
+        columns = connection.execute(f"DESCRIBE SELECT * FROM {relation}", params).fetchall()
+        rows = connection.execute(
+            f"SELECT count(*), bit_xor(hash(t)), sum(hash(t)::HUGEINT) FROM {relation} t", params,
+        ).fetchone()
+        return [row[:2] for row in columns], rows
+
+    clean = f"clean.{HUD_USPS_SOURCE_ID}"
+    if signature(clean) != signature("read_parquet(?)", [str(clean_path)]):
+        raise ValueError("HUD-USPS clean Parquet differs from the stored clean table. Cannot retain details.")
+
+    # Compare all eight measures without writing a restricted file or logging a value.
+    columns = ", ".join(f'"{col}"::DOUBLE AS "{var}"' for col, (var, _) in HUD_USPS_VARIABLE_SPECS.items())
+    variables = ", ".join(f'"{var}"' for var, _ in HUD_USPS_VARIABLE_SPECS.values())
+    keys = {
+        "hud_usps_ca_county_quarterly": "'COUNTY_' || county_fips",
+        "hud_usps_la_tract_2020_quarterly": "'TRACT_' || tract_geoid",
+        "hud_usps_la_postal_zip_county_part_quarterly": "'ZIPCOUNTYPART_06037_' || zip_code",
+    }
+    wide = " UNION ALL ".join(
+        f"SELECT {keys[name]} AS geo_id, quarter_end AS observation_date, "
+        f"'{HUD_USPS_SOURCE_ID}' AS source_id, source_vintage, "
+        f"source_filename, source_checksum_sha256 AS checksum_sha256, source_retrieved_at AS retrieved_at, "
+        f"{columns} FROM clean.{name}" for name in names
+    )
+    unpivoted = f"({wide}) UNPIVOT INCLUDE NULLS (value FOR variable_id IN ({variables}))"
+
+    def observation_signature(relation: str):
+        return connection.execute(
+            "SELECT count(*), bit_xor(h), sum(h::HUGEINT) FROM ("
+            "SELECT hash(geo_id, observation_date, source_id, source_vintage, source_filename, "
+            f"checksum_sha256, retrieved_at, variable_id, value) AS h FROM {relation})"
+        ).fetchone()
+
+    if observation_signature(clean) != observation_signature(unpivoted):
+        raise ValueError("Stored HUD-USPS detail tables do not match the clean observations and provenance.")
+    return names
+
+
 def _register_clean_parquet_tables(
     connection: duckdb.DuckDBPyConnection,
     tables: list[tuple[str, Path]],
@@ -458,6 +570,7 @@ def sync_source_metadata(config: ProjectConfig) -> dict[str, int]:
 
 def _reset_schemas_preserving_transformation_audit(
     connection: duckdb.DuckDBPyConnection, schema_sql: str,
+    *, retained_clean_tables: tuple[str, ...] = (),
 ) -> None:
     """Reset derived schemas without deleting accepted historical audit evidence.
 
@@ -467,6 +580,8 @@ def _reset_schemas_preserving_transformation_audit(
     call validates against this retained history and publishes a new pointer.
     The reset itself is transactional, including retained-table restoration.
     """
+    if retained_clean_tables and retained_clean_tables != tuple(HUD_USPS_RESTRICTED_CLEAN_TABLES):
+        raise ValueError("Only the complete set of verified HUD-USPS detail tables can be retained.")
     preserved = {}
     connection.execute("BEGIN TRANSACTION")
     try:
@@ -478,14 +593,18 @@ def _reset_schemas_preserving_transformation_audit(
             if exists:
                 temporary = "retained_audit_" + uuid4().hex
                 connection.execute(f'CREATE TEMP TABLE "{temporary}" AS SELECT * FROM metadata."{table}"')
-                preserved[table] = temporary
+                preserved[f'metadata."{table}"'] = temporary
+        for table in retained_clean_tables:
+            temporary = "retained_hud_" + uuid4().hex
+            connection.execute(f'CREATE TEMP TABLE "{temporary}" AS SELECT * FROM clean."{table}"')
+            preserved[f'clean."{table}"'] = temporary
         for schema in ("metadata", "raw", "clean", "analytics", "quality"):
             connection.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
         connection.execute(schema_sql)
         if preserved:
             connection.execute("CREATE SCHEMA IF NOT EXISTS metadata")
         for table, temporary in preserved.items():
-            connection.execute(f'CREATE TABLE metadata."{table}" AS SELECT * FROM "{temporary}"')
+            connection.execute(f'CREATE TABLE {table} AS SELECT * FROM "{temporary}"')
             connection.execute(f'DROP TABLE "{temporary}"')
         connection.execute("COMMIT")
     except BaseException:
@@ -505,11 +624,19 @@ def build_database(
     if not database_path.is_absolute():
         database_path = config.root / database_path
     database_path.parent.mkdir(parents=True, exist_ok=True)
+    hud_files = _hud_usps_restricted_clean_tables(config)
     connection = duckdb.connect(str(database_path))
+    retained_hud = retained_hud_usps_tables(connection, config, restricted_files=hud_files)
+    if retained_hud:
+        logger.info("Retaining three verified HUD-USPS detail tables in DuckDB without refreshing HUD-USPS.")
+    source_registry = _retain_fact_lineage(
+        connection, _source_registry(config), config.root / "data/final/fact_housing_observation.parquet"
+    )
     if (config.root / "config" / "nine_constructions.yaml").is_file():
         build_nine_constructions(config)
     _reset_schemas_preserving_transformation_audit(
         connection, (config.root / "sql" / "create_schema.sql").read_text(),
+        retained_clean_tables=retained_hud,
     )
     global_dictionary_path = config.root / "metadata" / "data_dictionary.csv"
     variable_dictionary_frame = (
@@ -520,7 +647,7 @@ def build_database(
     if (config.root / "config" / "variable_metadata.csv").exists():
         variable_dictionary_frame = enrich_variable_metadata(variable_dictionary_frame, config.root)
     frames = {
-        "source_registry_frame": _source_registry(config),
+        "source_registry_frame": source_registry,
         "version_a_manifest_frame": _version_a_manifest(config),
         "variable_dictionary_frame": variable_dictionary_frame,
         "geography_frame": pd.read_parquet(
@@ -616,22 +743,10 @@ def build_database(
         connection.execute(
             f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_parquet('{path}')"
         )
-    stale_clean_tables = connection.execute(
-        """
-        SELECT table_name
-        FROM information_schema.tables
-        WHERE table_schema = 'clean'
-        """
-    ).fetchall()
-    for (table_name,) in stale_clean_tables:
-        safe_name = str(table_name).replace('"', '""')
-        connection.execute(f'DROP TABLE IF EXISTS clean."{safe_name}"')
+    # The schema reset already removed all clean tables except verified retained detail.
     _register_clean_parquet_tables(
         connection,
-        [
-            *_active_clean_tables(config),
-            *_hud_usps_restricted_clean_tables(config),
-        ],
+        [*_active_clean_tables(config), *hud_files],
     )
     homelessness_table_counts = _register_homelessness_supplement_tables(connection, config)
     hsh_table_counts = register_hsh_report_tables(connection, config)

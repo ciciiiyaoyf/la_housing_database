@@ -13,6 +13,63 @@ from src.common.audit_publication import AuditMirrorPublicationError, restore_au
 from src import pipeline, refresh_all
 
 
+def test_refresh_preserves_only_exact_accepted_manifest_matches(tmp_path):
+    from src.database.build import _retain_fact_lineage
+
+    facts = tmp_path / "fact.parquet"
+    keys = dict(source_id="zillow_county_zhvi", data_vintage="v1", retrieved_at="ts",
+                source_filename="source.csv", checksum_sha256="a" * 64)
+    original = dict(**keys, relative_path="data/raw/sample.csv", ingestion_status="downloaded")
+    prior = pd.DataFrame([original, dict(original, retrieved_at="earlier")])
+    latest = pd.DataFrame([dict(original, data_vintage="v2", relative_path="data/raw/new.csv")])
+    pd.DataFrame([keys, keys]).rename(columns={"data_vintage": "source_vintage"}).to_parquet(facts)
+    with duckdb.connect() as con:
+        con.execute("CREATE SCHEMA raw; CREATE TABLE raw.file_manifest AS SELECT * FROM prior")
+        merged = _retain_fact_lineage(con, latest, facts)
+        assert merged.data_vintage.tolist() == ["v2", "v1"]
+        assert merged.relative_path.tolist() == ["data/raw/new.csv", "data/raw/sample.csv"]
+        assert merged.ingestion_status.tolist() == ["downloaded", "retained_from_accepted_database"]
+        pd.testing.assert_frame_equal(_retain_fact_lineage(con, merged, facts), merged)
+        con.execute("INSERT INTO raw.file_manifest SELECT * FROM prior")
+        with pytest.raises(ValueError, match="Ambiguous stored manifest"):
+            _retain_fact_lineage(con, latest, facts)
+    assert not (tmp_path / "data/raw").exists()
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_append_only_rebuild_retains_finance_from_live_not_partial_local_files(tmp_path, partial):
+    from src.database.housing_finance import (
+        VERSION_B_OBSERVATIONS, VERSION_B_LINEAGE, VERSION_B_LA_VIEW,
+        VERSION_C_OBSERVATIONS, VERSION_C_LINEAGE, VERSION_C_LATEST_LA_VIEW,
+    )
+
+    live, candidate = tmp_path / "live.duckdb", tmp_path / "candidate.duckdb"
+    for path in (live, candidate):
+        with duckdb.connect(str(path)) as con:
+            con.execute("CREATE SCHEMA analytics; CREATE SCHEMA metadata")
+            if path == candidate:
+                con.execute(f"CREATE TABLE {VERSION_C_OBSERVATIONS} AS SELECT 99 AS incomplete")
+                continue
+            for table in (VERSION_B_OBSERVATIONS, VERSION_C_OBSERVATIONS):
+                con.execute(f"CREATE TABLE {table} AS SELECT '06037' county_fips, "
+                            "DATE '2025-01-01' + i::INT information_cutoff_date, i AS value FROM range(2) t(i)")
+            con.execute(f"CREATE TABLE {VERSION_B_LINEAGE} AS SELECT 'b' AS reference_id")
+            if not partial:
+                con.execute(f"CREATE TABLE {VERSION_C_LINEAGE} AS SELECT 'c' AS reference_id")
+
+    if partial:
+        with pytest.raises(ValueError, match="Incomplete accepted finance"):
+            refresh_all.retain_accepted_finance(live, candidate)
+        return
+    counts = refresh_all.retain_accepted_finance(live, candidate)
+    assert counts == {VERSION_B_OBSERVATIONS: 2, VERSION_B_LINEAGE: 1,
+                      VERSION_C_OBSERVATIONS: 2, VERSION_C_LINEAGE: 1}
+    with duckdb.connect(str(candidate), read_only=True) as con:
+        assert con.execute(f"SELECT value FROM {VERSION_C_LATEST_LA_VIEW}").fetchall() == [(1,)]
+        assert con.execute(f"SELECT count(*) FROM {VERSION_B_LA_VIEW}").fetchone() == (2,)
+        assert con.execute(f"SELECT * FROM {VERSION_C_LINEAGE}").fetchone() == ("c",)
+
+
 @pytest.fixture
 def candidate_refresh(tmp_path, monkeypatch):
     config = replace(load_config(), root=tmp_path)

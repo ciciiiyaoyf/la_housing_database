@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -180,6 +181,11 @@ def refresh_sources_independently(
     assert_no_pending_source_checkpoints(config.root, database)
     selected = config.selected_sources(source_filter)
     holds = _provider_review_holds(config)
+    # Only an unfiltered refresh can retain accepted inputs. Explicit HUD
+    # requests still require the provider's authenticated freshness check.
+    if source_filter is None and not os.getenv("HUDUSER_API_TOKEN", "").strip():
+        holds.setdefault("hud_usps_ncwm_quarterly",
+                         "HUD-USPS retained locally. No token configured to check a newer release.")
     if "source_history_update_policies" in config.pipeline:
         # Validate the whole method mapping before classifying provider errors.
         zillow_history_policy(config, "zillow_county_zhvi")

@@ -387,10 +387,28 @@ def _column_geographies_for_ids(
     return sorted(matched) if matched else list(geographies)
 
 
+def _observation_relation(
+    connection: duckdb.DuckDBPyConnection, dataset: str, *, browser_public_only: bool,
+) -> str:
+    """Keep browser options, previews and exports on the same unrestricted rows."""
+    table = DATASETS[dataset].table
+    if not browser_public_only or dataset != "main":
+        return table
+    columns = {row[0].lower() for row in connection.execute(f"DESCRIBE {table}").fetchall()}
+    # Identify registered series as well as rows carrying a restricted source
+    # under another ID. Older databases may lack the source_id column.
+    public = "NOT regexp_matches(coalesce(variable_id, ''), 'usps_|baa_?10y', 'i')"
+    if "source_id" in columns:
+        # Compound source IDs also carry the restrictions of their inputs.
+        public += " AND NOT regexp_matches(coalesce(source_id, ''), 'hud_usps_ncwm_quarterly|fred_baa10y', 'i')"
+    return f"(SELECT * FROM {table} WHERE {public})"
+
+
 def _observation_query(
     connection: duckdb.DuckDBPyConnection,
     *,
     dataset: str = "main",
+    _browser_public_only: bool = False,
     variable_ids: Sequence[str] = (),
     units: Sequence[str] = (),
     temporal_types: Sequence[str] = (),
@@ -413,8 +431,9 @@ def _observation_query(
         raise ValueError("start_date must be on or before end_date.")
     _validate_dictionary(connection)
     try:
+        table = _observation_relation(connection, dataset, browser_public_only=_browser_public_only)
         columns = {
-            item[0] for item in connection.execute(f"DESCRIBE {definition.table}").fetchall()
+            item[0] for item in connection.execute(f"DESCRIBE {table}").fetchall()
         }
     except duckdb.Error as exc:
         raise ValueError(f"Dataset {dataset!r} has not been built in this database.") from exc
@@ -422,7 +441,7 @@ def _observation_query(
     if required - columns:
         raise ValueError(f"Dataset {dataset!r} lacks columns {sorted(required - columns)}.")
     unmapped = connection.execute(
-        f"SELECT f.variable_id FROM {definition.table} f "
+        f"SELECT f.variable_id FROM {table} f "
         f"LEFT JOIN {DICTIONARY} d ON f.variable_id = d.variable_id "
         "WHERE d.variable_id IS NULL LIMIT 1"
     ).fetchone()
@@ -431,7 +450,7 @@ def _observation_query(
     if variable_ids:
         present = {
             row[0] for row in connection.execute(
-                f"SELECT DISTINCT variable_id FROM {definition.table} "
+                f"SELECT DISTINCT variable_id FROM {table} "
                 f"WHERE variable_id IN ({', '.join('?' for _ in variable_ids)})", list(variable_ids)
             ).fetchall()
         }
@@ -489,7 +508,7 @@ def _observation_query(
     exclusion = f" EXCLUDE ({', '.join(existing_labels)})" if existing_labels else ""
     labels = ", ".join(f"d.{column}" for column in LABEL_COLUMNS)
     sql = (
-        f"SELECT f.*{exclusion}, {labels} FROM {definition.table} f "
+        f"SELECT f.*{exclusion}, {labels} FROM {table} f "
         f"JOIN {DICTIONARY} d ON f.variable_id = d.variable_id{where} "
         f"ORDER BY f.variable_id, f.geo_id, f.{definition.date_column}"
     )
@@ -549,6 +568,7 @@ OPTION_FIELDS = ("domain", "layer", "frequency", "native-frequency", "geography"
 def list_options(
     connection: duckdb.DuckDBPyConnection, field: str, *, kind: str = "catalog",
     dataset: str | None = None, geographies: Sequence[str] = (),
+    _browser_public_only: bool = False,
 ) -> pd.DataFrame:
     """Return exact filter values as a single string-valued ``value`` column."""
     if field not in OPTION_FIELDS:
@@ -561,7 +581,7 @@ def list_options(
         dataset = dataset or "main"
         if dataset not in DATASETS:
             raise ValueError(f"Unknown observations dataset {dataset!r}.")
-        relation = DATASETS[dataset].table
+        relation = _observation_relation(connection, dataset, browser_public_only=_browser_public_only)
     elif kind == "table":
         if dataset not in TABLE_DATASETS:
             raise ValueError("Table options require a supported --dataset; use datasets to list choices.")
@@ -619,7 +639,10 @@ def list_options(
             ids = {row[0] for row in connection.execute(f"SELECT DISTINCT variable_id FROM {relation} q{where}", parameters).fetchall()}
             frame = frame.loc[frame["variable_id"].isin(ids)]
         else:
-            _, _, frame = _table_query(connection, dataset=dataset, geographies=geographies)
+            _, _, frame = _table_query(
+                connection, dataset=dataset, geographies=geographies,
+                _browser_public_only=_browser_public_only,
+            )
     elif geographies:
         frame = _metadata_filters(frame, geographies=geographies)
     field_columns = {
@@ -648,6 +671,7 @@ def _table_query(
     connection: duckdb.DuckDBPyConnection,
     *,
     dataset: str,
+    _browser_public_only: bool = False,
     variable_ids: Sequence[str] = (),
     units: Sequence[str] = (),
     temporal_types: Sequence[str] = (),
@@ -684,6 +708,8 @@ def _table_query(
         columns = [row[0] for row in connection.execute(f"DESCRIBE {table}").fetchall()]
     except duckdb.Error as exc:
         raise ValueError(f"Table dataset {dataset!r} has not been built.") from exc
+    if _browser_public_only and dataset == "macro-monthly":
+        columns = [column for column in columns if not column.lower().startswith("us_baa_10y_")]
     column_geographies = _column_geographies_for_ids(connection, table, columns, geo_ids, geographies) if "geography" in dictionary else geographies
     selected = query_catalog(
         connection, variable_ids=variable_ids, units=units, temporal_types=temporal_types,

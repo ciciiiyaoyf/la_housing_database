@@ -18,6 +18,7 @@ from src.common.transformation_log import transformation_run
 from src.common.finance_checkpoint import assert_no_pending_finance_checkpoints
 from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.database import build_database
+from src.database.housing_finance import retain_accepted_finance
 from src.harmonization import build_analytical_outputs
 from src.ingestion.discover import discover_sources
 from src.refresh_sources import refresh_sources_independently
@@ -112,6 +113,8 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
             shutil.copy2(live, candidate)
             candidate_config = replace(config, pipeline={**config.pipeline, "database_path": str(candidate)})
             build_database(candidate_config)
+            if zillow_history_policy(config, "zillow_county_zhvi") == "append_only":
+                publication["retained_finance_rows"] = retain_accepted_finance(live, candidate)
             qa = run_qa(candidate_config)
             publication["qa_error_checks"] = int(((qa.severity == "error") & (qa.failure_count > 0)).sum())
             publication["qa_warning_checks"] = int(((qa.severity == "warning") & (qa.failure_count > 0)).sum())

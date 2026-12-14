@@ -78,6 +78,24 @@ def _successful_apis(monkeypatch, calls):
     monkeypatch.setattr("src.refresh_sources.verify_refreshed_clean_outputs", verify)
 
 
+def test_no_hud_token_retains_baseline_without_attempting_download(tmp_path, monkeypatch):
+    sid = "hud_usps_ncwm_quarterly"
+    config = _config(tmp_path, _source(sid), _source("normal_source"))
+    monkeypatch.delenv("HUDUSER_API_TOKEN", raising=False)
+    _write_product(_clean_path(tmp_path, sid))
+    calls = []
+    _successful_apis(monkeypatch, calls)
+    result = refresh_sources_independently(config)
+    assert result.accepted_ids == ("normal_source",)
+    assert result.action_ids == (sid,) and result.failed_ids == ()
+    assert all(call[1] == "normal_source" for call in calls)
+    assert "No token" in result.report.loc[result.report.source_id == sid, "action_required"].item()
+    empty = tmp_path / "no_baseline"
+    empty.mkdir()
+    with pytest.raises(AcceptedSourceUnavailable):
+        refresh_sources_independently(_config(empty, _source(sid)))
+
+
 def test_all_sources_use_existing_strict_cleaner_and_preserve_each_report(tmp_path, monkeypatch):
     config = _config(tmp_path, _source("normal_source"), _source("zillow_county_zhvi"))
     calls = []

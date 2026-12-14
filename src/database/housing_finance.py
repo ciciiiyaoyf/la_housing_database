@@ -254,6 +254,45 @@ def _register_version_c_views(
     )
 
 
+def retain_accepted_finance(live: Path, candidate: Path) -> dict[str, int]:
+    """Carry accepted B/C pairs across a general rebuild under the Zillow hold.
+
+    The candidate's rebuilt schemas can have no local finance files, or only
+    some of the original cutoff partitions. Keep the complete accepted pairs
+    together, including their original lineage. Never write to the live DB.
+    """
+    from src.database.variable_metadata import register_variable_metadata_views
+
+    retained = {}
+    with duckdb.connect(str(candidate)) as con:
+        source = live.resolve().as_posix().replace("'", "''")
+        con.execute(f"ATTACH '{source}' AS accepted_finance (READ_ONLY)")
+        available = dict(con.execute(
+            "SELECT table_schema || '.' || table_name, table_type "
+            "FROM information_schema.tables WHERE table_catalog='accepted_finance'"
+        ).fetchall())
+        for observations, lineage in (
+            (VERSION_B_OBSERVATIONS, VERSION_B_LINEAGE),
+            (VERSION_C_OBSERVATIONS, VERSION_C_LINEAGE),
+        ):
+            pair = (observations, lineage)
+            if not any(table in available for table in pair):
+                continue
+            if any(available.get(table) != "BASE TABLE" for table in pair):
+                raise ValueError(f"Incomplete accepted finance tables for {observations}. Restore its observation/lineage pair.")
+            for table in pair:
+                con.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM accepted_finance.{table}")
+                retained[table] = con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+        con.execute("DETACH accepted_finance")
+        if VERSION_B_OBSERVATIONS in retained:
+            _register_version_b_views(con)
+        if VERSION_C_OBSERVATIONS in retained:
+            _register_version_c_views(con)
+        if retained:
+            register_variable_metadata_views(con)
+    return retained
+
+
 def register_housing_finance_versions(
     connection: duckdb.DuckDBPyConnection,
     root: str | Path,

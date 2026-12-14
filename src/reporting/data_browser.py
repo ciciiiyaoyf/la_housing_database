@@ -17,7 +17,8 @@ from src.common.config import ROOT, load_config
 from src.harmonization.nine_constructions import CONTEXT_COLUMNS, read_nine_constructions_contract
 from src.reporting.browser_categories import variable_category
 from src.reporting.query import (
-    DATASETS, TABLE_DATASETS, _observation_query, _row_geography_filters, _table_query,
+    DATASETS, TABLE_DATASETS, _observation_query, _observation_relation,
+    _row_geography_filters, _table_query,
     export_catalog, export_observations, export_table,
     list_datasets, list_options, query_catalog,
 )
@@ -86,8 +87,8 @@ def request_filters(params: dict[str, list[str]]) -> tuple[str, str, dict]:
 
 def selected_query(connection, kind: str, dataset: str, filters: dict):
     if kind == "table":
-        return _table_query(connection, dataset=dataset, **filters)
-    sql, parameters = _observation_query(connection, dataset=dataset, **filters)
+        return _table_query(connection, dataset=dataset, _browser_public_only=True, **filters)
+    sql, parameters = _observation_query(connection, dataset=dataset, _browser_public_only=True, **filters)
     ids = connection.execute(
         f"SELECT DISTINCT variable_id FROM ({sql}) selected", parameters
     ).fetchnumpy()["variable_id"].tolist()
@@ -100,7 +101,9 @@ def variable_options(connection, kind: str, dataset: str, geographies=()) -> lis
     if kind == "table":
         if dataset not in TABLE_DATASETS:
             raise ValueError("Choose a supported dataset.")
-        sql, parameters, metadata = _table_query(connection, dataset=dataset, geographies=geographies)
+        sql, parameters, metadata = _table_query(
+            connection, dataset=dataset, geographies=geographies, _browser_public_only=True,
+        )
         if "row_identifier_column" in metadata:
             # Scenario prices and assumptions share value columns, but their
             # variable IDs belong to particular rows and geographies.
@@ -122,7 +125,7 @@ def variable_options(connection, kind: str, dataset: str, geographies=()) -> lis
         ).fetchone() is None:
             metadata = metadata.iloc[:0]
     elif kind == "observations" and dataset in DATASETS:
-        table = DATASETS[dataset].table
+        table = _observation_relation(connection, dataset, browser_public_only=True)
         columns = [row[0] for row in connection.execute(f"DESCRIBE {table}").fetchall()]
         clauses, parameters = _row_geography_filters(
             connection, columns, geographies=geographies, alias="q"
@@ -339,6 +342,7 @@ class BrowserHandler(BaseHTTPRequestHandler):
                     frame = list_options(
                         connection, field, kind=kind,
                         dataset=dataset, geographies=params.get("geography", ()),
+                        _browser_public_only=True,
                     )
                     self._json({"options": [
                         {"value": str(value), "label": str(value)} for value in frame["value"]
@@ -360,9 +364,9 @@ class BrowserHandler(BaseHTTPRequestHandler):
                         output = output.with_name(f"{dataset}.variables.csv")
                         export_catalog(metadata, output)
                     elif kind == "table":
-                        export_table(connection, output, dataset=dataset, **filters)
+                        export_table(connection, output, dataset=dataset, _browser_public_only=True, **filters)
                     else:
-                        export_observations(connection, output, dataset=dataset, **filters)
+                        export_observations(connection, output, dataset=dataset, _browser_public_only=True, **filters)
                     self._headers(200, "text/csv; charset=utf-8", output.stat().st_size, output.name)
                     with output.open("rb") as handle:
                         shutil.copyfileobj(handle, self.wfile)

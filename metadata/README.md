@@ -1,5 +1,13 @@
 # Metadata and audit evidence
 
+In DuckDB, `metadata.source_registry.ingestion_status` and
+`raw.file_manifest.ingestion_status` can record
+`retained_from_accepted_database`. This identifies a historical file record
+carried forward from the existing database because a retained fact still
+references the exact source ID, vintage, retrieval time, filename and checksum.
+The recorded path belongs to the original acquisition. Its presence in DuckDB
+does not establish that an archive exists locally or that the source was updated.
+
 `transformation_history.csv` preserves recorded and recovered execution events;
 `transformation_log.csv` contains stage-owned current pointers. Their authoritative
 accepted versions and publication history are physical tables inside DuckDB.

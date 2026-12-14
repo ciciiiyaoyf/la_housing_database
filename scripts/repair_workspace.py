@@ -1,7 +1,8 @@
 """Inventory missing working products; optionally restore exact stored DuckDB tables.
 
-No downloads, analytical rebuild, imputation, raw-file writes or existing-file
-replacement. --validate runs the ordinary QA after readable final inputs exist.
+Recovery alone never downloads data or replaces existing products. --validate
+runs ordinary QA. --apply --refresh-available additionally runs the integrated
+online refresh and checks the published workspace again.
 """
 from __future__ import annotations
 
@@ -28,6 +29,8 @@ from src.common.audit_publication import publication_lock
 from src.common.config import load_config
 from src.common.finance_checkpoint import _inside, assert_no_pending_finance_checkpoints
 from src.common.source_checkpoint import assert_no_pending_source_checkpoints
+
+HUD_DIRECTORY = "data/restricted/hud_usps/active/"
 # Exact general Parquet-to-DuckDB registrations in src/database/build.py.
 
 FINAL_PRODUCTS = {
@@ -123,7 +126,7 @@ def supporting_inputs(config):
                      ("reports.parquet", "selected_flows.parquet", "pages.parquet", "cells.parquet", "selected_flow_qa.json"))
         paths.add("output/qa/hsh_quarterly_reports/inventory.json")
     if "hud_usps_ncwm_quarterly" in enabled:
-        paths.update("data/restricted/hud_usps/active/" + name for name in
+        paths.update(HUD_DIRECTORY + name for name in
                      ("ca_county_quarterly.parquet", "la_tract_2020_quarterly.parquet", "la_postal_zip_county_part_quarterly.parquet"))
     return sorted(paths)
 
@@ -214,6 +217,25 @@ def run(config, *, apply=False, validate=False):
                 except Exception as exc:
                     row["status"] = "restoration_failed"
                     issue(row["path"], row["status"], exc)
+            retained_detail = set()
+            absent_detail = set()
+            if connection and any(s.source_id == "hud_usps_ncwm_quarterly" for s in config.selected_sources()):
+                from src.database.build import HUD_USPS_RESTRICTED_CLEAN_TABLES, retained_hud_usps_tables
+                try:
+                    retained_detail = {
+                        HUD_DIRECTORY + HUD_USPS_RESTRICTED_CLEAN_TABLES[name]
+                        for name in retained_hud_usps_tables(connection, config)
+                    }
+                    # Older projects can have just the canonical long series.
+                    # No detail tables are added or removed in that case.
+                    paths = {HUD_DIRECTORY + name for name in HUD_USPS_RESTRICTED_CLEAN_TABLES.values()}
+                    if (not retained_detail and not any((root / p).exists() for p in paths)
+                            and any(r["table"] == "clean.hud_usps_ncwm_quarterly"
+                                    and r["status"] in {"restored_verified", "existing_verified"}
+                                    and r["stored_signature"]["rows"] for r in report["products"])):
+                        absent_detail = paths
+                except (ValueError, OSError, duckdb.Error) as exc:
+                    issue(HUD_DIRECTORY, "invalid_hud_baseline", exc)
             if connection:
                 connection.close()
                 connection = None
@@ -221,7 +243,15 @@ def run(config, *, apply=False, validate=False):
             for relative in supporting_inputs(config):
                 try:
                     path = _inside(root, root / relative)
-                    if not path.is_file():
+                    if not path.is_file() and relative in retained_detail:
+                        issue(relative, "retained_in_database",
+                              "Missing separate restricted file. Its accepted table is retained inside DuckDB only.",
+                              severity="warning")
+                    elif not path.is_file() and relative in absent_detail:
+                        issue(relative, "detail_unavailable",
+                              "Verified long observations only. No separate restricted detail file or table is available.",
+                              severity="warning")
+                    elif not path.is_file():
                         issue(relative, "missing_supporting_input", "Provision the matching original input/evidence; it cannot be invented from analytical rows.")
                     elif path.suffix == ".json":
                         json.loads(path.read_text(encoding="utf-8"))
@@ -300,12 +330,70 @@ def run(config, *, apply=False, validate=False):
     return report
 
 
+def refresh_blockers(config, report):
+    """Only defer missing products owned by active public acquisition steps."""
+    from src.ingestion.refresh import _provider_review_holds
+
+    holds = _provider_review_holds(config)
+    eligible = {s.source_id for s in config.selected_sources() if s.auto_download and s.source_id not in holds}
+    expected = set()
+    if "ca_hdis_system_performance" in eligible:
+        expected.update({
+            "data/clean/ca_hdis_system_performance.parquet",
+            "data/interim/ca_hdis_system_performance_native.parquet",
+            "data/interim/ca_hdis_system_performance_dictionary.parquet",
+        })
+    if "lahsa_pit_coc_2026" in eligible:
+        expected.add("data/clean/lahsa_pit_coc_2026.parquet")
+    if "hsh_county_quarterly_reports" in eligible:
+        expected.update(path for path in supporting_inputs(config)
+                        if path.startswith(("data/interim/hsh_quarterly_reports/", "output/qa/hsh_quarterly_reports/")))
+    if "redfin_zip_monthly" in eligible:
+        expected.add("data/interim/redfin_zip_monthly_observations.parquet")
+    return [r for r in report["issues"] if r["severity"] == "error" and not (
+        r["status"] in {"missing_not_recoverable", "missing_supporting_input"} and r["path"] in expected
+    )]
+
+
+def update_workspace(config):
+    """Restore first, release the recovery lock, then use normal publication safeguards."""
+    from src.system_refresh import main as refresh
+
+    before = run(config, apply=True)
+    blockers = refresh_blockers(config, before)
+    if blockers:
+        print("Refresh stopped before downloads. Resolve these files or checkpoints first:")
+        for row in blockers:
+            print(f"  {row['path']}  {row['detail']}")
+        return 1
+    print("Starting the integrated provider refresh. Missing public inputs require successful acquisition.", flush=True)
+    status = refresh([])
+    if status not in (0, 2):
+        print("Refresh failed. Stop before modeling. Inspect metadata/source_refresh_status.csv and output/qa/qa_failures.csv.")
+        return 1
+    after = run(config, validate=True)
+    if after["error_count"] or not after["validation"].get("complete"):
+        print("Post-refresh checks failed. Stop before modeling.")
+        return 1
+    if status == 2:
+        print("Validation passed with source actions. Review metadata/source_refresh_status.csv for retained inputs.")
+    else:
+        print("Refresh and validation passed.")
+    return status
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--apply", action="store_true", help="Restore missing allowed products; never overwrite existing files")
     parser.add_argument("--validate", action="store_true", help="Run full QA after required products are verified; updates normal QA reports/quality tables")
+    parser.add_argument("--refresh-available", action="store_true",
+                        help="With --apply, download available updates, publish through structural QA and recheck the workspace.")
     args = parser.parse_args(argv)
+    if args.refresh_available:
+        if not args.apply or args.root.resolve() != ROOT:
+            parser.error("--refresh-available requires --apply in this project")
+        return update_workspace(load_config(ROOT))
     report = run(load_config(args.root.resolve()), apply=args.apply, validate=args.validate)
     return 1 if report["error_count"] else 0
 

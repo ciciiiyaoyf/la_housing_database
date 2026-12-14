@@ -5,6 +5,57 @@ forecasting across Los Angeles postal ZIP codes and eligible California counties
 GitHub contains the code, configuration, documentation, tests, and selected reviewed
 results. The database and source archives must be provisioned separately.
 
+## Update, rerun models, and browse on a Mac
+
+Use your existing project with a writable DuckDB and the original permitted
+inputs. Stop the data browser with **Control+C** and exit DuckDB with `.quit`
+before updating or fitting. Run each block from the project root.
+
+```bash
+cd ~/Downloads/la_housing_database
+git pull --ff-only origin main
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/repair_workspace.py --apply --refresh-available
+echo $?
+```
+
+The last number matters. **1** means stop and inspect the printed diagnostic
+paths. **2** means validation passed with actions. Review the retained sources
+and dates in `metadata/source_refresh_status.csv` before interpreting results.
+**0** means the checks passed without pending actions. The
+[recovery guide](scripts/README.md) explains missing inputs and checkpoints.
+Git delivers code and reviewed evidence. The refresh contacts configured
+providers for available releases and preserves approved historical coverage.
+An existing licensed HUD–USPS series can stay at its accepted vintage without
+an API token. The project does not grant new rights to that data. Version B/C
+finance inputs stay fixed while the Zillow history policy requires it.
+
+After successful validation, compare the local inputs to the December 11
+review, then run the same tuning grid using the current date as the cutoff.
+
+```bash
+.venv/bin/python scripts/rerun_tuned.py --check
+.venv/bin/python scripts/rerun_tuned.py --as-of "$(date +%F)" --workers 4
+```
+
+Omit `--as-of` to use the reviewed cutoff. A different data vintage can change
+results even at the same cutoff. Compare the new run's `summary/` with the
+[reviewed CSVs](output/forecasting/tuned_review/). Missing finance inputs
+produce a partial run (exit 2) with a list of the gaps. Close the model process
+before opening the database. For writable SQL access use the following.
+
+```bash
+.venv/bin/duckdb -ui database/housing.duckdb
+```
+
+Edits affect this Mac's local database. Refreshes rebuild managed schemas.
+Exit DuckDB before opening the separate browser for previews and CSV downloads.
+The browser excludes licensed HUD–USPS and BAA10Y measures from general exports.
+
+```bash
+.venv/bin/python run_data_browser.py --open-browser
+```
+
 ## Current forecasting framework
 
 Refresh audit history is now preserved separately from current transformation
