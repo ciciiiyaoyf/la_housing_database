@@ -3,6 +3,7 @@ database_path: database/housing.duckdb
 require_variable_metadata: true
 request_timeout_seconds: 120
 redfin_download_timeout_seconds: 900
+redfin_zip_download_timeout_seconds: 3600
 download_chunk_bytes: 1048576
 default_start_date: "2000-01-01"
 stale_after_days: 120

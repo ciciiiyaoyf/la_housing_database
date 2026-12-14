@@ -66,7 +66,7 @@ def _fetch_file(
     """Require a complete unencoded public object, with no redirects or retries."""
     deadline = monotonic() + timeout
     with session.get(
-        url, stream=True, timeout=(30, timeout), allow_redirects=False,
+        url, stream=True, timeout=(30, min(timeout, 900)), allow_redirects=False,
         headers={"Accept-Encoding": "identity"},
     ) as response:
         if response.status_code != 200:
@@ -115,7 +115,7 @@ def _official_download(
     with requests.Session() as session:
         index_buffer = io.BytesIO()
         index_http = _fetch_file(
-            session, PUBLIC_INDEX, index_buffer, timeout_seconds, max_bytes=2_000_000
+            session, PUBLIC_INDEX, index_buffer, min(timeout_seconds, 900), max_bytes=2_000_000
         )
         index_bytes = index_buffer.getvalue()
         url = _published_zip_url(json.loads(index_bytes))
@@ -237,7 +237,8 @@ def download_redfin_zip(
     try:
         details = (downloader or _official_download)(
             partial, start_text, end_date,
-            int(config.pipeline.get("redfin_download_timeout_seconds", 900)),
+            int(config.pipeline.get("redfin_zip_download_timeout_seconds",
+                                    config.pipeline.get("redfin_download_timeout_seconds", 900))),
         )
         index_bytes = details.pop("_index_bytes")
         with index_partial.open("xb") as target:

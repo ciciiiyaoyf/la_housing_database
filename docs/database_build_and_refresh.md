@@ -312,8 +312,8 @@ and press Enter:
 It attempts eligible provider acquisition, checks and cleans each source using
 its configured method, rebuilds general analytical products, and validates the
 candidate database before publication. It registers unit/temporal metadata and
-updates exports. The complete national Redfin ZIP CSV is about 1.3 GB and can take
-several minutes to download. Failed or held sources retain their accepted data
+updates exports. The national Redfin ZIP CSV was about 2 GB in December 2026.
+The transfer can take more than 15 minutes. Failed or held sources retain their accepted data
 and appear in the full source report. Missing accepted baselines, restoration
 failures, and structural database QA errors stop completion.
 
@@ -1158,8 +1158,10 @@ inside the project folder. The refresh commands above already include this work:
 .venv/bin/python run_pipeline.py --stage download --source redfin_zip_monthly --force-download
 ```
 
-The downloader streams the full national CSV (about **1.3 GB** for the September
-2026 publication). Wait for the command to finish. It archives the CSV unchanged,
+The downloader streams the full national CSV. The ZIP file has a one-hour
+transfer limit (`redfin_zip_download_timeout_seconds` in `config/pipeline.yaml`).
+The county transfer limit and the ZIP read timeout remain 15 minutes. A partial
+transfer never qualifies as an archive. The downloader archives the CSV unchanged,
 checks its complete schema, postal ZIP identifiers, overlapping three-month windows,
 duplicate keys, and date coverage, and records its checksum and source metadata.
 The exact provider index is also archived so the URL selection can be reproduced.

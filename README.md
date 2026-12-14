@@ -878,7 +878,8 @@ cadence, and gives each update command or required action. The same guide explai
 refresh logs and actions to resolve before modeling.
 
 Redfin ZIP acquisition uses the provider's public file index and downloads its
-national CSV directly (about 1.3 GB); no browser automation or API key is needed.
+national CSV directly (about 2 GB in December 2026). The ZIP file has a one-hour
+transfer limit. It requires no browser automation or API key.
 The cleaner keeps the newer days-on-market YoY change in days separate from the
 legacy percentage measure. County acquisition now resolves the official public
 monthly housing-market and price-drop CSVs from the same index. Each refresh

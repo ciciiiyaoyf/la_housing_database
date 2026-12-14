@@ -81,7 +81,7 @@ def test_national_payload_and_index_archived_unchanged(project, columns):
     if columns == OFFICIAL_SEASONAL_COLUMNS:
         assert record["source_is_seasonally_adjusted"] == "false"
     assert record["selected_end_date"] == "2026-08-31"
-    assert received == [("2019-01-01", None, 900)]
+    assert received == [("2019-01-01", None, 3600)]
     again = download_redfin_zip(config, source, downloader=download)
     assert again["download_status"] == "reused_today"
     assert len(received) == 1
@@ -204,6 +204,24 @@ def test_direct_download_uses_published_index_and_preserves_http_metadata(monkey
     ]
     assert all(kwargs["allow_redirects"] is False for _, kwargs in calls)
     assert all(kwargs["headers"] == {"Accept-Encoding": "identity"} for _, kwargs in calls)
+
+
+@pytest.mark.parametrize("elapsed", [960, 3601])
+def test_slow_zip_transfer_keeps_a_finite_deadline(project, monkeypatch, elapsed):
+    config, source = project
+    payload = _payload(config.root / "fixture.csv", columns=OFFICIAL_COLUMNS)
+    calls = _session(monkeypatch, [Response(INDEX_BYTES), Response(payload)])
+    clock = iter([0, 1, 1, 1 + elapsed])
+    monkeypatch.setattr("src.ingestion.redfin_download.monotonic", lambda: next(clock))
+    if elapsed > 3600:
+        with pytest.raises(TimeoutError, match="time limit"):
+            download_redfin_zip(config, source)
+        assert not (config.root / "metadata/raw_file_manifest.csv").exists()
+        assert not list((config.root / "data/raw/redfin").iterdir())
+    else:
+        record = download_redfin_zip(config, source)
+        assert (config.root / record["relative_path"]).read_bytes() == payload
+    assert all(options["timeout"] == (30, 900) for _, options in calls)
 
 
 @pytest.mark.parametrize("path", [
