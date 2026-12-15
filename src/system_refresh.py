@@ -25,6 +25,7 @@ from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.common.io import append_csv, ensure_directories
 from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database
+from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
 from src.ingestion.bps_archive import previous_bps_failures
 from src.housing_finance_monthly.pipeline import (
     main as monthly_finance_main,
@@ -193,7 +194,8 @@ def _show_source_report(root: Path) -> int:
         print("No usable source report at metadata/source_refresh_status.csv.", file=sys.stderr)
         return 1
     statuses = report.clean_refresh_status
-    verified = statuses.isin(["verified_no_endpoint_regression", "new_clean_output_verified"]).sum()
+    success = statuses.isin(["verified_no_endpoint_regression", "new_clean_output_verified"])
+    verified = success.sum()
     failed = statuses.eq("failed_retained_previous").sum()
     skipped = statuses.eq("retained_previous_not_refreshed").sum()
     partial = statuses.eq("partial_update_retained_history").sum()
@@ -201,6 +203,12 @@ def _show_source_report(root: Path) -> int:
     print(f"Previous refresh attempt {attempted}".rstrip() + " | No downloads performed by --report.")
     suffix = f" | {partial} updated with retained history" if partial else ""
     print(f"{verified} of {len(report)} verified | {failed} retained after failure | {skipped} skipped and retained{suffix}.")
+    acs = report.source_id.str.fullmatch(r"census_acs_5year_b\d{5}")
+    if acs.any() and "access_method" in report:
+        matched = report.loc[acs & success]
+        downloaded = matched.access_method.eq(ACS_SUMMARY_METHOD).sum()
+        print(f"ACS five-year tables: {len(matched)} of {acs.sum()} verified | "
+              f"{downloaded} via Census Summary Files.")
     for index, row in report.iterrows():
         months = previous_bps_failures(root, row.to_dict())
         if months:

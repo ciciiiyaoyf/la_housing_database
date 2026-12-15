@@ -7,7 +7,7 @@ from src.harmonization.build import (
     _add_acs_zcta_renter_occupied_change,
     _zcta_annual_control_panel,
 )
-from src.validation.qa import _acs_zcta_annual_failures
+from src.validation.qa import _acs_expected_years, _acs_zcta_annual_failures
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,9 +104,39 @@ def test_zcta_annual_qa_catches_identity_formula_and_grid_failures() -> None:
     }.issubset(set(failures["failure_reason"]))
 
 
+def test_acs_year_grids_follow_independent_releases_without_shrinking() -> None:
+    fact = pd.DataFrame(
+        {
+            "source_id": [
+                "census_acs_5year_b19013",
+                "census_acs_5year_b25077",
+                "census_acs_5year_b25003",
+                "census_acs_5year_b25032",
+                "census_bps_county",
+            ],
+            "observation_date": pd.to_datetime(
+                ["2025-12-31", "2026-12-31", "2026-12-31", "2027-12-31", "2028-12-31"]
+            ),
+        }
+    )
+    ratio, renter, zcta = _acs_expected_years(fact)
+    assert ratio == set(range(2010, 2026))
+    assert renter == set(range(2010, 2027))
+    assert zcta == set(range(2011, 2028))
+    fact.loc[:, "observation_date"] = pd.Timestamp("2023-12-31")
+    ratio, renter, zcta = _acs_expected_years(fact.iloc[:1])
+    assert ratio == renter == set(range(2010, 2025))
+    assert zcta == set(range(2011, 2025))
+
+
 def test_repository_fact_builds_complete_2011_2024_zcta_annual_controls() -> None:
     fact = pd.read_parquet(ROOT / "data/final/fact_housing_observation.parquet")
     panel = _zcta_annual_control_panel(fact)
+    _, _, zcta_years = _acs_expected_years(fact)
+    assert len(panel) == 274 * len(zcta_years)
+    assert set(panel["date"].dt.year) == zcta_years
+    # The published non-null counts below describe the historical baseline.
+    panel = panel.loc[panel["date"].dt.year.le(2024)]
 
     assert len(panel) == 274 * 14
     assert panel["geo_id"].nunique() == panel["zcta"].nunique() == 274

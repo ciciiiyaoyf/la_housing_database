@@ -318,17 +318,62 @@ def _numeric_acs(series: pd.Series) -> pd.Series:
     return pd.to_numeric(cleaned, errors="coerce")
 
 
-def _b25127_vintage_regime(year: int) -> dict[str, int | str]:
+def validate_b25127_labels(year: int, variables: dict | None) -> None:
+    """Require unchanged Census group labels before extending the 2024 mapping."""
+    if year <= 2024:
+        return
+    if not isinstance(variables, dict):
+        raise ValueError(f"No ACS B25127 cell regime is confirmed for vintage {year}")
+
+    # Compare all 15 renter cells and their MOEs against the 2024 ACS5 group.
+    # The same cell numbers have described different age bands in earlier years.
+    structures = (
+        "",
+        "1 detached or attached",
+        "2 to 4",
+        "5 to 19",
+        "20 to 49",
+        "50 or more",
+        "mobile home boat rv van etc",
+    )
+    bands = ("built 2020 or later", "built 2000 to 2019")
+    suffixes = [""] + [
+        f"{band} {structure}" for band in bands for structure in structures
+    ]
+    for sequence, suffix in enumerate(suffixes, start=45):
+        for kind, prefix in (("E", "estimate"), ("M", "margin of error")):
+            cell = f"B25127_{sequence:03d}{kind}"
+            metadata = variables.get(cell)
+            label = metadata.get("label") if isinstance(metadata, dict) else None
+            expected = f"{prefix} total renter occupied {suffix}".split()
+            if (
+                not isinstance(label, str)
+                or re.findall(r"\w+", label.casefold()) != expected
+            ):
+                raise ValueError(
+                    f"ACS B25127 schema change for {year}: missing or changed "
+                    f"label for {cell}. Review the renter cell mapping."
+                )
+
+
+def _b25127_vintage_regime(
+    year: int, *, variables: dict | None = None
+) -> dict[str, int | str]:
     for regime in B25127_VINTAGE_REGIMES:
         if int(regime["start_year"]) <= year <= int(regime["end_year"]):
             return regime
+    if year > 2024:
+        validate_b25127_labels(year, variables)
+        return B25127_VINTAGE_REGIMES[-1]
     raise ValueError(f"No ACS B25127 cell regime is configured for vintage {year}")
 
 
-def _b25127_rows(source: pd.DataFrame, year: int) -> list[pd.DataFrame]:
+def _b25127_rows(
+    source: pd.DataFrame, year: int, *, variables: dict | None = None
+) -> list[pd.DataFrame]:
     """Normalize vintage-specific B25127 cells to stable analytical inputs."""
 
-    regime = _b25127_vintage_regime(year)
+    regime = _b25127_vintage_regime(year, variables=variables)
     geography_columns = ["geo_id", "state_fips", "county_fips"]
     rows: list[pd.DataFrame] = []
 
@@ -557,7 +602,7 @@ def _validate_clean_grid(
             )
 
 
-def _clean_acs_api_json(
+def _clean_acs_bundle(
     path: Path,
     record: dict[str, str],
     source_id: str,
@@ -566,11 +611,21 @@ def _clean_acs_api_json(
     output_path: Path,
     expected_start_date: str | None,
     expected_end_date: str | None,
+    database_path: Path | None,
 ) -> pd.DataFrame:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    expected_table_id = source_id.rsplit("_", 1)[-1].lower()
+    summary = path.suffix.lower() == ".zip"
+    if summary:
+        from src.common.io import sha256_file
+        from src.ingestion.acs_summary import read_summary_bundle
+
+        if sha256_file(path) != record["checksum_sha256"]:
+            raise ValueError(f"ACS Summary File archive checksum mismatch for {source_id}")
+        payload = read_summary_bundle(path, expected_table_id, eligible_zips)
+    else:
+        payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"ACS API archive must be a JSON object: {path.name}")
-    expected_table_id = source_id.rsplit("_", 1)[-1].lower()
     if str(payload.get("table_id", "")).lower() != expected_table_id:
         raise ValueError(
             f"ACS API archive table mismatch for {source_id}: "
@@ -583,11 +638,13 @@ def _clean_acs_api_json(
         raise ValueError(
             f"ACS API archive has no valid declared year range: {path.name}"
         ) from exc
+    # A Summary File bundle covers the overlap year and all newer releases.
+    # The full configured range is checked again after merging accepted rows.
     expected_years = _validate_year_range(
         source_id=source_id,
         declared_start_year=declared_start_year,
         declared_end_year=declared_end_year,
-        expected_start_date=expected_start_date,
+        expected_start_date=None if summary else expected_start_date,
         expected_end_date=expected_end_date,
     )
     requests = payload.get("requests") if isinstance(payload, dict) else None
@@ -652,7 +709,8 @@ def _clean_acs_api_json(
         if source.empty:
             raise ValueError(f"No LA County/ZCTA ACS rows found for {year} {geography}")
         if expected_table_id == "b25127":
-            rows = _b25127_rows(source, year)
+            group = payload.get("b25127_groups", {}).get(str(year), {})
+            rows = _b25127_rows(source, year, variables=group.get("variables"))
         else:
             if variable_map is None:
                 raise ValueError(f"No ACS variable map is configured for {source_id}")
@@ -693,11 +751,26 @@ def _clean_acs_api_json(
     long["transformation_id"] = (
         "acs_b25127_vintage_normalization_v1"
         if expected_table_id == "b25127"
-        else "acs_5year_api_summary_v1"
+        else "acs_5year_table_summary_v1" if summary else "acs_5year_api_summary_v1"
     )
     long["is_imputed"] = False
     long["is_interpolated"] = False
     long["is_seasonally_adjusted"] = False
+    overlap_count = 0
+    downloaded_count = len(long)
+    if summary:
+        start = _year_from_config_date(expected_start_date) or declared_start_year
+        if start > declared_start_year:
+            raise ValueError(f"Unexpected earlier ACS Summary File vintage for {source_id}")
+        if start < declared_start_year:
+            from src.cleaning.acs_history import merge_accepted_history
+
+            if database_path is None:
+                raise ValueError("Accepted DuckDB history required for ACS Summary File refresh")
+            long, overlap_count = merge_accepted_history(
+                database_path, source_id, long, start, declared_end_year,
+            )
+            expected_years = tuple(range(start, declared_end_year + 1))
     _validate_clean_grid(
         long,
         source_id=source_id,
@@ -707,7 +780,12 @@ def _clean_acs_api_json(
             B25127_OUTPUT_MAP if expected_table_id == "b25127" else variable_map
         ),
     )
-    return finalize(long, output_path)
+    result = finalize(long, output_path)
+    if summary:
+        result.attrs["acs_summary"] = {
+            "matched": overlap_count, "added": downloaded_count - overlap_count,
+        }
+    return result
 
 
 def clean_acs_table(
@@ -719,14 +797,15 @@ def clean_acs_table(
     *,
     expected_start_date: str | None = None,
     expected_end_date: str | None = None,
+    database_path: Path | None = None,
 ) -> pd.DataFrame:
     table_id = source_id.rsplit("_", 1)[-1].lower()
     variable_map = ACS_TABLE_MAP.get(table_id)
     if variable_map is None and table_id != "b25127":
         raise ValueError(f"No ACS variable map is configured for {source_id}")
     eligible_zips = _eligible_zctas(geography_path)
-    if path.suffix.lower() == ".json":
-        return _clean_acs_api_json(
+    if path.suffix.lower() in {".json", ".zip"}:
+        return _clean_acs_bundle(
             path,
             record,
             source_id,
@@ -735,10 +814,11 @@ def clean_acs_table(
             output_path,
             expected_start_date,
             expected_end_date,
+            database_path,
         )
     if table_id == "b25127":
         raise ValueError(
-            "ACS B25127 requires a historical API JSON archive because its "
+            "ACS B25127 requires an API JSON or Summary File ZIP archive because its "
             "cell meanings vary by vintage"
         )
     if variable_map is None:

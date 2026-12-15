@@ -1821,7 +1821,10 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: acs_5year_api_summary_v1; preserve the published estimate cell
+  transformation: &acs_estimate_cell >-
+    Preserve the published estimate and five-year window using
+    acs_5year_api_summary_v1 for API data or acs_5year_table_summary_v1
+    for Census Summary Files. Keep missing values null.
   missing_value_policy: preserve provider nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and preserve source vintage
   methodological_notes: >-
@@ -1845,7 +1848,10 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: acs_5year_api_summary_v1; preserve the published margin-of-error cell
+  transformation: &acs_moe_cell >-
+    Preserve the published margin of error and five-year window using
+    acs_5year_api_summary_v1 for API data or acs_5year_table_summary_v1
+    for Census Summary Files. Keep missing values null.
   missing_value_policy: preserve provider nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and preserve source vintage
   methodological_notes: >-
@@ -1867,7 +1873,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: acs_5year_api_summary_v1; preserve the published estimate cell
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve provider nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and preserve source vintage
   methodological_notes: >-
@@ -1895,7 +1901,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: acs_5year_api_summary_v1; preserve the published margin-of-error cell
+  transformation: *acs_moe_cell
   missing_value_policy: preserve provider nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and preserve source vintage
   methodological_notes: >-
@@ -1917,7 +1923,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -1933,7 +1939,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -1949,7 +1955,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -1965,7 +1971,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -1981,7 +1987,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -1997,7 +2003,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2013,7 +2019,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2029,7 +2035,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2045,7 +2051,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2061,7 +2067,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2077,7 +2083,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2093,7 +2099,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2109,7 +2115,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: five-year pooled survey estimate
-  transformation: ACS table-based summary normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve published nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and retain the named ACS vintage
   methodological_notes: >-
@@ -2132,7 +2138,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: five-year pooled survey estimate
-  transformation: ACS table-based summary normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve published nulls and ACS missing-value sentinels
   revision_policy: archive every retrieval and retain the named ACS vintage
   methodological_notes: >-
@@ -2182,7 +2188,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2198,7 +2204,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2214,7 +2220,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2230,7 +2236,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2246,7 +2252,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2262,7 +2268,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: see variable name/source notes
   smoothing: none
-  transformation: source-specific normalization; no frequency expansion
+  transformation: *acs_moe_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Added for broad data-collection audit; preserve native geography and frequency.
@@ -2681,7 +2687,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2701,7 +2707,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2721,7 +2727,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2741,7 +2747,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2761,7 +2767,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2781,7 +2787,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2801,7 +2807,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2821,7 +2827,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2841,7 +2847,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2861,7 +2867,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2881,7 +2887,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2901,7 +2907,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2921,7 +2927,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2941,7 +2947,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -2961,7 +2967,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -2981,7 +2987,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -3001,7 +3007,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -3021,7 +3027,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -3041,7 +3047,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -3061,7 +3067,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -3081,7 +3087,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published estimate cell"
+  transformation: *acs_estimate_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Direct B25032 estimate at county or Census ZCTA geography. It is annual, not interpolated or expanded to monthly frequency, and a Census ZCTA is not a USPS postal ZIP."
@@ -3101,7 +3107,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: overlapping five-year survey windows
-  transformation: "acs_5year_api_summary_v1; preserve the published margin-of-error cell"
+  transformation: *acs_moe_cell
   missing_value_policy: "preserve provider nulls and ACS missing-value sentinels"
   revision_policy: "archive every retrieval and preserve source vintage"
   methodological_notes: "Provider-published 90-percent margin of error paired with the same B25032 vintage, category, and geography. It is uncertainty metadata, not another housing-unit estimate."
@@ -3933,7 +3939,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -3948,7 +3954,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -3963,7 +3969,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -3978,7 +3984,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -3993,7 +3999,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4008,7 +4014,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4023,7 +4029,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4038,7 +4044,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4053,7 +4059,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4068,7 +4074,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4083,7 +4089,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4098,7 +4104,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4113,7 +4119,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4128,7 +4134,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4143,7 +4149,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Input bin for the implied mortgage-debt proxy; ACS B25106 does not directly report mortgage balances.
@@ -4158,7 +4164,7 @@ variables:
   geography: county|zcta
   seasonal_adjustment: not applicable
   smoothing: none
-  transformation: ACS table-based summary normalization.
+  transformation: *acs_estimate_cell
   missing_value_policy: preserve null
   revision_policy: archive every retrieval
   methodological_notes: Preserved as an ACS input but excluded from the implied mortgage-debt proxy because payment burden

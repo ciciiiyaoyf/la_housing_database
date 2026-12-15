@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 
 from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import latest_manifest_rows, sha256_file
+from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
 from src.ingestion.download import LOCAL_FILE_SOURCE_IDS, download_sources
 
 
@@ -392,6 +393,12 @@ def refresh_latest_sources(
 
         if is_blocking:
             blocking_ids.append(source.source_id)
+        summary_file = (completed_row or {}).get("retrieval_method") == ACS_SUMMARY_METHOD
+        if summary_file and not is_blocking:
+            detail = (
+                f"Official ACS Summary Files for {completed_row['summary_first_year']}"
+                f" through {completed_row['request_end_year']}. Earlier years use accepted DuckDB history."
+            )
         rows.append(
             {
                 "refresh_run_id": run_id,
@@ -402,9 +409,9 @@ def refresh_latest_sources(
                 "native_frequency": source.native_frequency,
                 "geography_levels": "|".join(source.geography_levels),
                 "auto_download": bool(source.auto_download),
-                "access_method": source.access_method,
+                "access_method": ACS_SUMMARY_METHOD if summary_file else source.access_method,
                 "source_page_url": source.source_page_url,
-                "download_url": source.download_url,
+                "download_url": completed_row["download_url"] if summary_file else source.download_url,
                 "refresh_status": status,
                 "is_blocking": is_blocking,
                 "action_required": action_required,

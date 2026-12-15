@@ -598,6 +598,10 @@ def clean_sources(
                         output_path,
                         expected_start_date=source.selected_start_date or None,
                         expected_end_date=expected_end_date,
+                        database_path=(
+                            config.root / config.pipeline["database_path"]
+                            if path.suffix.lower() == ".zip" else None
+                        ),
                     )
                 elif source.source_id.startswith("census_hvs_"):
                     frame = clean_hvs(
@@ -695,6 +699,37 @@ def clean_sources(
             lineage = hud_lineage or bps_annual_lineage
             append_diagnostics = frame.attrs.get("append_diagnostics")
             log_frame = frame
+            acs_summary = frame.attrs.get("acs_summary")
+            if acs_summary is not None:
+                # Record a successful verification even when there is no newer
+                # release. Never attribute earlier rows to this new download.
+                matched, added = acs_summary["matched"], acs_summary["added"]
+                # Replaying a previously accepted archive can match the current
+                # filename even though none of its observations are new.
+                log_frame = (
+                    frame.loc[frame.source_filename.eq(record["source_filename"])]
+                    if added else frame.iloc[:0]
+                )
+                if len(log_frame) != added:
+                    raise ValueError("ACS Summary File lineage differs from appended observations")
+                logger.info("%s Summary File verified %d matching cells and added %d",
+                            source.source_id, matched, added)
+                transformations.append({
+                    "transformation_id": "acs_5year_summary_verification_v1",
+                    "source_id": source.source_id,
+                    "input_file": record["source_filename"],
+                    "output_file": output_path.relative_to(config.root).as_posix(),
+                    "input_rows_or_shape": matched + added, "output_rows": len(frame),
+                    "description": (
+                        f"Verified {matched} overlapping ACS cells including missing values. "
+                        f"Kept {len(frame) - added} accepted observations with original "
+                        f"provenance and added {added} cells from Census Summary Files."
+                    ),
+                    "code_module": "src.cleaning.acs",
+                    "source_vintage": record["data_vintage"], "source_filename": record["source_filename"],
+                    "checksum_sha256": record["checksum_sha256"], "retrieved_at": record["retrieved_at"],
+                    "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                })
             if retained:
                 for period, original in retained.items():
                     origin = original.iloc[0]
@@ -724,7 +759,19 @@ def clean_sources(
                 macro_details = _macro_transformation_details(
                     source.source_id, group, config.variables, record
                 )
-                if append_diagnostics is not None:
+                if acs_summary is not None:
+                    macro_details = {
+                        "description": (
+                            "Map official ACS Summary File estimates and margins of error to "
+                            "their five-year vintage, LA County and configured Census ZCTAs. "
+                            "Preserve source nulls and use validated vintage-specific B25127 cells."
+                        ),
+                        "code_module": "src.cleaning.acs",
+                        "source_filename": record["source_filename"],
+                        "checksum_sha256": record["checksum_sha256"],
+                        "retrieved_at": record["retrieved_at"],
+                    }
+                elif append_diagnostics is not None:
                     macro_details = {
                         "description": (
                             "Preserve all accepted DuckDB Zillow observations, nulls and provenance unchanged; "

@@ -661,7 +661,36 @@ Retain the historical edition; newer years belong to a separately configured cur
 
 ### ACS demographic and housing tables
 
-Official group-endpoint discovery checks newest published vintage. Census API access rules apply.
+The regular `run_system_refresh.py` command checks Census group metadata for
+the latest published five-year release of each of these 14 tables. With a
+valid `CENSUS_API_KEY` in the environment it uses the Census API. If the key
+is missing or Census rejects it, the command downloads the official
+[ACS Summary Files](https://www.census.gov/programs-surveys/acs/data/summary-file.html)
+automatically. There is no manual file import.
+
+The fallback supports releases ending in 2022 or later. The existing DuckDB
+must supply earlier history, or a valid API key is required to acquire it.
+The refresh checks the latest accepted year against the corresponding file,
+preserves existing observations and their provenance, and adds subsequent
+years only after the checks pass. An exact match with no new year verifies
+the current release. A difference in a value or missing cell blocks the
+affected table. The [ACS methods](source_definitions_and_methods.md#acs-five-year-detailed-tables)
+describe the comparison and archive format.
+
+On macOS, close the browser and DuckDB, then run the following from the
+existing project root. Use the full refresh when other sources rely on
+accepted observations without local archives.
+
+```bash
+.venv/bin/python run_system_refresh.py
+echo $?
+.venv/bin/python run_system_refresh.py --report
+```
+
+Look for `ACS five-year tables: 14 of 14 verified` in the report. For details,
+inspect each ACS row in `metadata/source_refresh_status.csv`. Exit 2 can
+reflect pending actions for other sources. Exit 1 means the refresh failed.
+The report command displays the last attempt without starting a new one.
 
 | Dataset and source ID | Observation frequency | Provider release cadence | Update command or required action | Additional notes |
 |---|---|---|---|---|

@@ -4,7 +4,12 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.cleaning.acs import ACS_TABLE_MAP, clean_acs_table
+from src.cleaning.acs import (
+    ACS_TABLE_MAP,
+    _b25127_rows,
+    _b25127_vintage_regime,
+    clean_acs_table,
+)
 from src.common.config import SourceConfig
 from src.ingestion.download import ACS_HISTORICAL_TABLES, _acs_request_contract
 
@@ -324,3 +329,58 @@ def test_b25127_cleaner_rejects_unconfigured_vintage(tmp_path) -> None:
             expected_start_date="2025-01-01",
             expected_end_date="2025-12-31",
         )
+
+
+def _b25127_group_variables() -> dict:
+    """2024 Census ACS5 group labels for the renter cells."""
+    cells = {45: "Renter occupied:"}
+    for start, years in ((46, "2020 or later"), (53, "2000 to 2019")):
+        cells[start] = f"Renter occupied:!!Built {years}:"
+        structures = (
+            "1, detached or attached",
+            "2 to 4",
+            "5 to 19",
+            "20 to 49",
+            "50 or more",
+            "Mobile home, boat, RV, van, etc.",
+        )
+        for offset, structure in enumerate(structures, 1):
+            cells[start + offset] = f"{cells[start]}!!{structure}"
+    return {
+        f"B25127_{number:03d}{kind}": {"label": f"{prefix}!!Total:!!{label}"}
+        for number, label in cells.items()
+        for kind, prefix in (("E", "Estimate"), ("M", "Margin of Error"))
+    }
+
+
+def test_b25127_allows_future_year_only_with_matching_census_labels() -> None:
+    variables = _b25127_group_variables()
+    variables["B25127_045E"]["label"] = "Estimate: Total!!Renter occupied"
+    source = pd.DataFrame(
+        {
+            "geo_id": ["COUNTY_06037"],
+            "state_fips": ["06"],
+            "county_fips": ["06037"],
+            **{column: [str(i)] for i, column in enumerate(variables)},
+        }
+    )
+    future = pd.concat(_b25127_rows(source, 2025, variables=variables))
+    baseline = pd.concat(_b25127_rows(source, 2024))
+    pd.testing.assert_frame_equal(future, baseline)
+
+
+@pytest.mark.parametrize("cell", _api_columns("B25127", 45, 59))
+def test_b25127_requires_every_future_estimate_and_moe_label(cell) -> None:
+    variables = _b25127_group_variables()
+    del variables[cell]
+    with pytest.raises(ValueError, match=cell):
+        _b25127_vintage_regime(2025, variables=variables)
+
+
+def test_b25127_rejects_future_change_in_reported_age_band() -> None:
+    variables = _b25127_group_variables()
+    variables["B25127_053M"]["label"] = (
+        "Margin of Error!!Total:!!Renter occupied:!!Built 2010 to 2019:"
+    )
+    with pytest.raises(ValueError, match="B25127_053M"):
+        _b25127_vintage_regime(2025, variables=variables)

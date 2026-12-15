@@ -27,6 +27,7 @@ from src.geography.comparable_counties import (
     PRIMARY_LAUS_SERIES_IDS,
 )
 from src.geography.zcta_reference import load_zcta_reference
+from src.ingestion import acs_summary
 from src.ingestion.bps_archive import download_bps_archive
 from src.ingestion.bps_annual import (
     SOURCE_ID as BPS_ANNUAL_SOURCE_ID,
@@ -101,9 +102,7 @@ ACS_API_FALLBACK_LATEST_5YEAR = 2024
 ACS_API_MIN_5YEAR = 2010
 ACS_API_MIN_ZCTA = 2011
 ACS_API_MIN_UCGID_ZCTA = 2020
-ACS_API_GROUP_ENDPOINT = (
-    "https://api.census.gov/data/{year}/acs/acs5/groups/{table_id}.json"
-)
+ACS_API_GROUP_ENDPOINT = acs_summary.GROUP_ENDPOINT
 
 
 def _raw_subdir(source: SourceConfig) -> str:
@@ -622,6 +621,10 @@ def _redact_census_api_key(value: object, api_key: str | None) -> str:
     return text
 
 
+class _CensusKeyRejected(RuntimeError):
+    """Only credential rejection permits switching from a keyed request."""
+
+
 def _download_census_acs_5year_api(
     config: ProjectConfig,
     source: SourceConfig,
@@ -708,6 +711,11 @@ def _download_census_acs_5year_api(
                 else getattr(getattr(response, "request", None), "url", response.url)
             )
             request_url = _redact_census_api_key(attempted_url, api_key)
+            status = getattr(response, "status_code", None)
+            if status in (401, 403) or (
+                status == 400 and "key" in response.text.casefold()
+            ):
+                raise _CensusKeyRejected(f"Census rejected CENSUS_API_KEY (HTTP {status})")
             try:
                 response.raise_for_status()
             except requests.RequestException as exc:
@@ -727,7 +735,7 @@ def _download_census_acs_5year_api(
                 if "missing key" in lower_text or (
                     "valid" in lower_text and "key" in lower_text
                 ):
-                    raise RuntimeError(
+                    raise _CensusKeyRejected(
                         "The Census Data API link pattern is available for this "
                         "historical ACS table, but the API rejected this request "
                         "without a valid key. Set CENSUS_API_KEY and retry. No "
@@ -778,6 +786,7 @@ def _download_census_acs_5year_api(
                 "end_year": end_year,
                 "request_contract": contract,
                 "requests": requests_made,
+                "b25127_groups": acs_summary.b25127_metadata(table_id, start_year, end_year),
             },
             indent=2,
         ),
@@ -1066,6 +1075,11 @@ def download_source(
         latest_available_year, end_year_resolution = (
             _resolve_acs_5year_end_year(source, end_date)
         )
+        if (end_year_resolution == "configured_fallback_after_discovery_failure"
+                and not os.getenv("CENSUS_API_KEY", "").strip()):
+            ceiling = min(pd.Timestamp(end_date).year, date.today().year) if end_date else date.today().year
+            latest_available_year = acs_summary.latest_summary_year(_acs_table_id(source.source_id), ceiling)
+            end_year_resolution = "official_census_summary_file"
         acs_request_contract = _acs_request_contract(
             config,
             source,
@@ -1093,6 +1107,7 @@ def download_source(
         else f"{retrieved_at:%Y%m%dT%H%M%SZ}"
     )
     temp_path = raw_dir / f".{source.source_id}.{retrieval_token}.part"
+    extension = _extension(source)
     resolved_download_url = source.download_url
     request_metadata: dict[str, str | int] = {}
     original_filename = (
@@ -1109,14 +1124,19 @@ def download_source(
         elif source.source_id == "dol_ca_ui_claims":
             request_metadata = download_claims(source, temp_path, start_date, end_date)
         elif source.source_id in ACS_HISTORICAL_TABLES:
-            request_metadata = _download_census_acs_5year_api(
-                config,
-                source,
-                temp_path,
-                start_date,
-                end_date,
-                request_contract=acs_request_contract,
-            )
+            use_summary = not os.getenv("CENSUS_API_KEY", "").strip()
+            if not use_summary:
+                try:
+                    request_metadata = _download_census_acs_5year_api(
+                        config, source, temp_path, start_date, end_date,
+                        request_contract=acs_request_contract,
+                    )
+                except _CensusKeyRejected:
+                    logger.warning("Census rejected the API key for %s. Trying Summary Files.", source.source_id)
+                    use_summary = True
+            if use_summary:
+                request_metadata = acs_summary.download_summary(config, temp_path, acs_request_contract)
+                extension = ".zip"
         else:
             request_headers = (
                 HUD_PIT_DOWNLOAD_HEADERS
@@ -1165,7 +1185,7 @@ def download_source(
         checksum = sha256_file(temp_path)
         filename = (
             f"{source.source_id}_{retrieval_token}_"
-            f"{checksum[:12]}{_extension(source)}"
+            f"{checksum[:12]}{extension}"
         )
         destination = raw_dir / filename
         if destination.exists():

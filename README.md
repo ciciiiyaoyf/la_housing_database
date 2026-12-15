@@ -64,6 +64,15 @@ groups matching Census ACS key errors. A successful workspace validation
 can coexist with these pending updates. See `metadata/source_refresh_status.csv`
 for each source and `metadata/system_refresh_run_log.csv` for the overall result.
 
+**All 14 ACS five-year tables can refresh without a key** when the local
+database already contains accepted history through 2021 or later.
+If `CENSUS_API_KEY` is missing or Census rejects it, the same command fetches
+official [Census Summary Files](docs/database_build_and_refresh.md#acs-demographic-and-housing-tables).
+It checks the latest stored year's values and missing cells before adding
+new releases. The fallback covers releases ending in 2022 or later. Building
+earlier history from scratch requires a valid Census API key. Look for
+`ACS five-year tables: 14 of 14 verified` in the report.
+
 Monthly Census building permit downloads reuse verified history and retry
 interrupted transfers or temporary server failures up to three attempts per
 file. Every required month must be accounted for before the series can

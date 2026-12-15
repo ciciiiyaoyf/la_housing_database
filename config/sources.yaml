@@ -1201,11 +1201,14 @@ sources:
   license_or_use_notes: Official public source listed by the governing methodology;
     cite the U.S. Census Bureau ACS and preserve table, cell, vintage, geography,
     estimate, margin-of-error, retrieval-time, and checksum provenance.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh
-    and is stored outside the repository; personalized API URLs and keys are never
-    written to configuration or provenance files.
+  revision_notes: &acs_five_year_refresh >-
+    Baseline API coverage spans 2010-2024 for Los Angeles County and
+    2011-2024 for configured ZCTAs. Keep overlapping estimates annual.
+    Use the API with CENSUS_API_KEY from the environment. A missing or
+    rejected key triggers official Census Summary Files from 2022 onward.
+    Preserve accepted DuckDB history and provenance. Check overlapping
+    values and nulls exactly before adding new years. Earlier history
+    requires accepted data or API access.
 - source_id: census_acs_5year_b07001
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B07001 Geographical Mobility in the Past Year by Age for Current Residence, 2010-2024 vintages
@@ -1241,11 +1244,7 @@ sources:
   license_or_use_notes: Official public source listed by the governing methodology;
     cite the U.S. Census Bureau ACS and preserve table, cell, vintage, geography,
     estimate, margin-of-error, retrieval-time, and checksum provenance.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh
-    and is stored outside the repository; personalized API URLs and keys are never
-    written to configuration or provenance files.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b11001
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B11001 Household Type, 2010-2024 vintages
@@ -1267,10 +1266,7 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Overlapping five-year estimates are not interpolated;
-    a free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b19013
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B19013 Median Household Income, 2010-2024 vintages
@@ -1301,10 +1297,7 @@ sources:
     ratios are not fact observations and are never expanded to quarters or months.
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Overlapping five-year estimates are not interpolated;
-    a free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25001
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25001 Housing Units, 2010-2024 vintages
@@ -1326,10 +1319,7 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Overlapping five-year estimates are not interpolated;
-    a free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25002
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25002 Occupancy Status, 2010-2024 vintages
@@ -1351,10 +1341,7 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Overlapping five-year estimates are not interpolated;
-    a free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25003
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25003 Tenure, 2010-2024 vintages
@@ -1388,9 +1375,7 @@ sources:
     five-year vintages overlap for four survey years, so the results are not
     observed one-year or quarterly flows and are not interpolated. Census ZCTAs
     are never relabeled as postal ZIPs.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25004
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25004 Vacancy Status, 2010-2024 vintages
@@ -1422,10 +1407,7 @@ sources:
     monthly active rental listings.
   license_or_use_notes: Official public source; cite the U.S. Census Bureau ACS and
     preserve table, vintage, geography, estimate, and margin-of-error provenance.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh;
-    historical values are not fabricated from other vacancy measures.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25064
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25064 Median Gross Rent, 2010-2024 vintages
@@ -1447,10 +1429,7 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Overlapping five-year estimates are not interpolated;
-    a free CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25077
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25077 Median Home Value, 2010-2024 vintages
@@ -1481,11 +1460,7 @@ sources:
     ratios are not fact observations and are never expanded to quarters or months.
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Each observation is a five-year pooled estimate ending
-    in the named vintage year; overlapping vintages are not interpolated. A free
-    CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25081
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25081 Mortgage Status, 2010-2024 vintages
@@ -1507,11 +1482,7 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Each observation is a five-year pooled estimate ending
-    in the named vintage year; overlapping vintages are not interpolated. A free
-    CENSUS_API_KEY is required for a future refresh.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25032
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25032 Tenure by Units in Structure, 2010-2024 vintages
@@ -1565,11 +1536,7 @@ sources:
   license_or_use_notes: Official public source listed by the governing methodology;
     cite the U.S. Census Bureau ACS and preserve table, vintage, geography, estimate,
     margin-of-error, retrieval-time, and checksum provenance.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh
-    and is stored outside the repository; personalized API URLs and keys are never
-    written to configuration or provenance files.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25127
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25127 Tenure by Year Structure Built by Units in Structure, 2010-2024 vintages
@@ -1636,11 +1603,7 @@ sources:
   license_or_use_notes: Official public source listed by the governing methodology;
     cite the U.S. Census Bureau ACS and preserve table, vintage, geography, cell
     label, estimate, margin-of-error, retrieval-time, and checksum provenance.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. A free CENSUS_API_KEY is required for a future refresh
-    and is stored outside the repository; personalized API URLs and keys are never
-    written to configuration or provenance files.
+  revision_notes: *acs_five_year_refresh
 - source_id: census_acs_5year_b25106
   provider: U.S. Census Bureau
   dataset_name: ACS 5-Year Detailed Table B25106 Tenure by Housing Costs as a Percentage of Household Income, 2010-2024 vintages
@@ -1676,13 +1639,9 @@ sources:
   auto_download: true
   license_or_use_notes: Official public source; cite provider and review provider
     terms.
-  revision_notes: Active immutable official API archives cover 2010-2024 at county
-    geography and 2011-2024 at configured ZCTAs. The official 2010 API does not
-    expose ZCTA geography. Each observation is a five-year pooled estimate ending
-    in the named vintage year; overlapping vintages are not interpolated. A free
-    CENSUS_API_KEY is required for a future refresh. Used as an input to an
-    explicitly documented mortgage-debt proxy; ACS does not
-    directly publish outstanding mortgage balances.
+  methodology_notes: These income and housing-cost cells supply the
+    mortgage-debt proxy. ACS does not publish outstanding balances here.
+  revision_notes: *acs_five_year_refresh
 # Supplemental homelessness source contracts and compatibility findings:
 # docs/source_definitions_and_methods.md#homelessness-supplemental-sources
 - source_id: hud_pit_coc_2007_2025

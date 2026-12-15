@@ -101,6 +101,7 @@ def test_normal_download_ignores_static_2024_cap_when_2025_is_published(
     tmp_path,
     monkeypatch,
 ):
+    monkeypatch.setenv("CENSUS_API_KEY", "test-api-route")
     _write_zcta_reference(tmp_path)
     source = _source()
     config = _config(tmp_path)

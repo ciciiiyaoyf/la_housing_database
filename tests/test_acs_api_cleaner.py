@@ -920,6 +920,7 @@ def test_acs_invalid_json_excerpt_and_traceback_do_not_expose_key(
 def test_same_day_acs_reuse_rejects_mismatched_range_then_reuses_exact_contract(
     tmp_path, monkeypatch
 ):
+    monkeypatch.setenv("CENSUS_API_KEY", "test-api-route")
     _write_zcta_reference(tmp_path)
     source = _acs_source()
     config = _project_config(tmp_path)
@@ -991,6 +992,7 @@ def test_same_day_acs_reuse_rejects_mismatched_range_then_reuses_exact_contract(
 def test_same_day_acs_reuse_rejects_semantically_changed_zcta_reference(
     tmp_path, monkeypatch
 ):
+    monkeypatch.setenv("CENSUS_API_KEY", "test-api-route")
     _write_zcta_reference(tmp_path)
     source = _acs_source()
     config = _project_config(tmp_path)

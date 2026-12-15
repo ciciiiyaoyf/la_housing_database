@@ -78,8 +78,12 @@ def _source_inventory(
         if configured is not None:
             manual = not configured.auto_download
         layer = _source_layer(source_id, set(general), version_a)
-        if source_id.startswith("census_acs_5year_"):
-            credential = "CENSUS_API_KEY for future historical API refresh"
+        is_acs = source_id.startswith("census_acs_5year_")
+        if is_acs:
+            credential = (
+                "CENSUS_API_KEY is optional with accepted history. "
+                "Required to acquire pre-2022 releases from scratch."
+            )
         elif source_id == "hud_usps_ncwm_quarterly":
             credential = "Authorized HUD User session/token for a future quarter"
         elif manual:
@@ -90,6 +94,12 @@ def _source_inventory(
             refresh_behavior = (
                 "Not refreshed by the system refresh: Version A is frozen. Use the "
                 "separate approved Version A acquisition/build workflow."
+            )
+        elif is_acs:
+            refresh_behavior = (
+                "Use the Census API or, if the key is missing or rejected, "
+                "official Summary Files from 2022 onward. Verify the overlap "
+                "against accepted DuckDB values and nulls before adding years."
             )
         elif manual:
             refresh_behavior = (

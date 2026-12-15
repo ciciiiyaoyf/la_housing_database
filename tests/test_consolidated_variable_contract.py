@@ -4,6 +4,7 @@ import pandas as pd
 import yaml
 
 from src.common.config import load_config
+from src.reporting.system_inventory import _source_inventory
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,9 +198,9 @@ def test_hud_usps_is_active_proxy_and_not_rental_inventory() -> None:
     assert "rental_listing_inventory_monthly" not in variables
 
 
-def test_historical_acs_sources_use_only_the_official_api_and_require_a_key() -> None:
+def test_acs_sources_document_api_and_automatic_summary_file_access() -> None:
     sources = _by_id(_yaml("config/sources.yaml")["sources"], "source_id")
-    for source_id, table_id in {
+    expected = {
         "census_acs_5year_b05002": "B05002",
         "census_acs_5year_b07001": "B07001",
         "census_acs_5year_b11001": "B11001",
@@ -214,7 +215,9 @@ def test_historical_acs_sources_use_only_the_official_api_and_require_a_key() ->
         "census_acs_5year_b25081": "B25081",
         "census_acs_5year_b25106": "B25106",
         "census_acs_5year_b25127": "B25127",
-    }.items():
+    }
+    assert {sid for sid in sources if sid.startswith("census_acs_5year_")} == set(expected)
+    for source_id, table_id in expected.items():
         source = sources[source_id]
         assert source["provider"] == "U.S. Census Bureau"
         assert source["enabled"] is True
@@ -230,7 +233,31 @@ def test_historical_acs_sources_use_only_the_official_api_and_require_a_key() ->
         assert table_id in source["dataset_name"]
         assert "2010-2024" in source["dataset_name"]
         assert "CENSUS_API_KEY" in source["revision_notes"]
+        assert "Census Summary Files" in source["revision_notes"]
+        assert "2022" in source["revision_notes"]
         assert source["geography_levels"] == ["county", "zcta"]
+
+    inventory = _source_inventory(
+        load_config(ROOT), pd.DataFrame({"source_id": list(expected)})
+    )
+    assert inventory.auto_refreshable.all()
+    assert not inventory.manual_intervention.any()
+    assert inventory.credential_or_access_requirement.str.contains("pre-2022").all()
+    assert inventory.refresh_behavior.str.contains("Summary Files").all()
+
+
+def test_acs_dictionary_covers_both_paths_for_every_observed_cell() -> None:
+    from src.cleaning.acs import ACS_TABLE_MAP, B25127_OUTPUT_MAP
+
+    variables = _by_id(_yaml("config/variables.yaml")["variables"], "variable_id")
+    for table in ACS_TABLE_MAP.values():
+        for variable_id, _ in table.values():
+            transformation = variables[variable_id]["transformation"]
+            assert "acs_5year_api_summary_v1" in transformation
+            assert "acs_5year_table_summary_v1" in transformation
+    for variable_id, _ in B25127_OUTPUT_MAP.values():
+        transformation = variables[variable_id]["transformation"]
+        assert "acs_b25127_vintage_normalization_v1" in transformation
 
 
 def test_acs_migration_supplement_contract_uses_documented_direct_cells() -> None:

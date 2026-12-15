@@ -1753,6 +1753,28 @@ def _acs_rental_availability_failures(
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+def _acs_expected_years(fact: pd.DataFrame) -> tuple[set[int], set[int], set[int]]:
+    """Expected county ratio, county renter, and ZCTA panel grids after a refresh."""
+    # Each table can advance independently. Keep the complete historical baseline
+    # and require every intervening vintage even when a new source has a gap.
+    baseline = 2024
+    prefix = "census_acs_5year_"
+    latest = fact.groupby("source_id", observed=True)["observation_date"].max()
+    ends = {
+        source_id.removeprefix(prefix): max(baseline, pd.Timestamp(date).year)
+        for source_id, date in latest.items()
+        if source_id.startswith(prefix) and pd.notna(date)
+    }
+    ratio_end = min(ends.get("b19013", baseline), ends.get("b25077", baseline))
+    renter_end = ends.get("b25003", baseline)
+    zcta_end = max(ends.values(), default=baseline)
+    return (
+        set(range(2010, ratio_end + 1)),
+        set(range(2010, renter_end + 1)),
+        set(range(2011, zcta_end + 1)),
+    )
+
+
 def _acs_county_price_to_income_failures(
     county_annual: pd.DataFrame,
     expected_years: set[int] | None = None,
@@ -4634,13 +4656,12 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
         _acs_rental_availability_failures(county_annual),
         "ACS rental availability must use matched B25003/B25004 annual inputs, remain in [0,1], and suppress unreliable component MOEs.",
     )
+    ratio_years, renter_years, zcta_years = _acs_expected_years(fact)
     check(
         "acs_county_price_to_income_matched_vintage_formula",
         "error",
-        _acs_county_price_to_income_failures(
-            county_annual, set(range(2010, 2025))
-        ),
-        "County annual ACS price-to-income must equal same-county, same-ending-vintage B25077 median home value divided by positive B19013 median household income for the complete 2010-2024 grid, preserving source nulls and annual timing.",
+        _acs_county_price_to_income_failures(county_annual, ratio_years),
+        f"County annual ACS price-to-income must equal same-county, same-ending-vintage B25077 median home value divided by positive B19013 median household income for the complete 2010-{max(ratio_years)} grid, preserving source nulls and annual timing.",
     )
     check(
         "acs_occupied_apartment_vintage_change",
@@ -4648,9 +4669,9 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
         _acs_occupied_change_failures(
             county_annual,
             county_quarterly,
-            set(range(2010, 2025)),
+            renter_years,
         ),
-        "ACS renter-occupied vintage change must use the complete 2010-2024 B25003 county grid, equal consecutive differences, preserve gaps, and remain absent from quarterly controls.",
+        f"ACS renter-occupied vintage change must use the complete 2010-{max(renter_years)} B25003 county grid, equal consecutive differences, preserve gaps, and remain absent from quarterly controls.",
     )
     configured_zctas, _ = load_zcta_reference(config.root)
     check(
@@ -4659,7 +4680,7 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
         _acs_zcta_annual_failures(
             zcta_annual,
             set(configured_zctas),
-            set(range(2011, 2025)),
+            zcta_years,
         ),
         "Annual ACS ZCTA controls must preserve the exact configured Census-ZCTA/year grid, source nulls, matched-vintage price-to-income formula, and consecutive overlapping-five-year renter-unit differences without postal-ZIP relabeling or quarterly timing.",
     )

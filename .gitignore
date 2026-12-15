@@ -56,6 +56,7 @@ output/**
 # Reviewed audit-repair verification only; other QA runs remain local.
 !output/qa/
 !output/qa/transformation_audit_validation_2026_12_10.json
+!output/qa/acs_summary_api_comparison_2022_2024.csv
 metadata/pipeline_run_log.csv
 metadata/raw_file_manifest.csv
 metadata/version_a_raw_file_manifest.csv

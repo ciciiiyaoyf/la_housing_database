@@ -433,6 +433,49 @@ All retain BPS vintage and county identity. The January 2022 universe change rem
 a comparability flag. Rebuilding a selected permit vintage rebuilds the scenarios
 under `bps_5_plus_distributed_completion_lag_v1` and `bps_5_plus_stock_flow_pipeline_v1`.
 
+## ACS five-year Detailed Tables
+
+The 14 general ACS sources use the [Census five-year API](https://www.census.gov/data/developers/data-sets/acs-5year.html)
+when `CENSUS_API_KEY` is available. Keep the key in the environment. If it
+is absent or rejected, the refresh automatically retrieves official
+[table-based Summary Files](https://www.census.gov/programs-surveys/acs/data/summary-file.html)
+for releases ending in 2022 or later. Pre-2022 observations must already
+exist in the accepted DuckDB or be obtained through the API. This method
+leaves the frozen Version A finance benchmark unchanged.
+
+For each table the fallback compares the latest accepted year with the
+same release and downloads every subsequent release. It matches Los Angeles
+County (FIPS `06037`) and each configured Census ZCTA separately. The API
+cell `B19013_001E`, for example, corresponds to `B19013_E001` in the file.
+The same mapping applies to margin-of-error cells with `M`. Every selected
+estimate, margin of error and null position must agree in the overlap.
+A discrepancy stops the update for that table. The fallback keeps accepted
+rows with their original provenance and adds only new years.
+
+The raw manifest identifies a fallback archive by
+`retrieval_method=official_census_summary_file`. The immutable ZIP contains
+the original provider files and a manifest with their source URLs, filenames,
+retrieval times and SHA-256 checksums. Direct cells use
+`acs_5year_api_summary_v1` or `acs_5year_table_summary_v1` according to the
+input. B25127 uses `acs_b25127_vintage_normalization_v1` for both methods
+because its cell definitions change over time. A new B25127 layout requires
+verification before its cells can be used.
+
+The [comparison by year and table](../output/qa/acs_summary_api_comparison_2022_2024.csv)
+covers all 14 tables for the five-year releases ending in 2022, 2023 and 2024.
+Across Los Angeles County and 274 Census ZCTAs, all 87,450 requested cells
+matched the original API archives, including 86 missing cells. These counts
+include all 44 B25127 fields requested before vintage-specific selection.
+The comparison uses 106 requested fields per geography. Cleaning keeps 92.
+In a separate replay starting with history through 2022, the refresh matched
+25,300 cleaned cells for that release, added 50,600 cells for 2023 and 2024,
+and reproduced the original 354,292 county and ZCTA observations.
+
+For reproducibility, `scripts/verify_acs_summary.py --year YYYY --summary-dir DIR`
+compares original Census DAT files with checksum-verified local API archives
+and writes a per-year CSV under `output/qa/`. This optional audit requires both
+sets of files. The standard refresh performs its own checks against DuckDB.
+
 ## Noncontrolled rental exposure
 
 ### Source scope and geography
@@ -441,11 +484,8 @@ The public-data construction retains 52 ACS estimate/MOE variables from
 [B25032, Tenure by Units in Structure](https://api.census.gov/data/2024/acs/acs5/groups/B25032.html),
 and [B25127, Tenure by Year Structure Built by Units in Structure](https://api.census.gov/data/2024/acs/acs5/groups/B25127.html),
 and constructs eight annual structure/age-share variables. Source IDs are
-`census_acs_5year_b25032` and `census_acs_5year_b25127`; access follows the
-[official five-year API](https://www.census.gov/data/developers/data-sets/acs-5year.html).
-`CENSUS_API_KEY` is read from the environment only during requests; keys and personalized
-URLs never enter configuration, provenance, logs, or committed files. No unlisted
-provider, including RentCast, is used.
+`census_acs_5year_b25032` and `census_acs_5year_b25127`. Both use the
+[ACS acquisition and verification rules](#acs-five-year-detailed-tables).
 
 Native/final frequency is annual ACS five-year estimates: documented county vintages
 2010–2024 and 274 project ZCTAs for 2011–2024, with the explicit 2010 API geography gap.
@@ -549,14 +589,16 @@ Scaffold references are [Civil Code 1947.12](https://leginfo.legislature.ca.gov/
 [LA City RSO](https://housing.lacity.gov/rso), and
 [LA County RSTPO](https://dcba.lacounty.gov/portfolio/rent-increases/). They establish
 provenance, not automated legal classifications; reverify rules by date before use.
-With `CENSUS_API_KEY` available, retrieve paired inputs before the standard rebuild:
+For a separate acquisition before the standard rebuild, retrieve both inputs
+with the same API or Summary File rules.
 
 ```powershell
 python run_pipeline.py --stage download --source census_acs_5year_b25032 --force-download
 python run_pipeline.py --stage download --source census_acs_5year_b25127 --force-download
 ```
 
-Failed/partial API responses never replace archives; no missing observation is fabricated from another geography, table, or vintage.
+Failed or incomplete responses leave earlier archives intact. Missing values
+stay null within their original geography, table and vintage.
 
 ## Eviction estimates
 
