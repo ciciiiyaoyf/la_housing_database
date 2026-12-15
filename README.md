@@ -5,6 +5,35 @@ forecasting across Los Angeles postal ZIP codes and eligible California counties
 GitHub contains the code, configuration, documentation, tests, and selected reviewed
 results. The database and source archives must be provisioned separately.
 
+## Run all forecasts
+
+**[Follow the forecasting walkthrough](docs/forecasting_walkthrough.md)** to
+understand the models, run the project and read a six-month home value forecast
+for ZIP 90001. To explore the results on GitHub, open the
+[reviewed model choices](output/forecasting/tuned_review/best_bvar_by_location.csv)
+and [backtest errors](output/forecasting/tuned_review/performance_overview.csv).
+The [Stata and Python file map](stata/README.md#stata-and-python-file-map)
+shows which programs prepare the data, fit the models and score the forecasts.
+
+After [setup](docs/forecasting_walkthrough.md#2-prepare-the-project-once),
+close the data browser and other DuckDB connections. Double-click
+[one_click_forecasting.cmd](one_click_forecasting.cmd) on Windows or
+[one_click_forecasting.command](one_click_forecasting.command) on macOS in
+your local checkout. From a terminal with the project environment activated,
+run this single command from the repository root.
+
+```bash
+python one_click_forecasting.py
+```
+
+Use `--dry-run` to preview the commands or `--check` to inspect live inputs
+without fitting. The [launcher](one_click_forecasting.py) validates the
+workspace, runs the historical exercises, fixed models and macro extension,
+builds the scorecard, compares training windows and tunes the BVARs. It
+regenerates local study files under `output/forecasting/` and prints a new
+`rerun_...` directory for tuned results. The reviewed GitHub tables stay
+unchanged. Provider refreshes and licensed Stata execution are separate.
+
 ## Update, rerun models, and browse on a Mac
 
 Use your existing project with a writable DuckDB and the original permitted
@@ -68,8 +97,10 @@ HUD–USPS sources, matching accepted data and provenance may qualify for a
 warning. The raw inventory continues to show which originals are absent.
 Retained observations do not count as new downloads.
 
-After successful validation, compare the local inputs to the December 11
-review, then run the same tuning grid using the current date as the cutoff.
+After successful validation, use `.venv/bin/python one_click_forecasting.py`
+for all studies at their configured dates. For **tuning only**, compare the
+local inputs to the December 11 review, then run the same grid using the
+current date as the cutoff.
 
 ```bash
 .venv/bin/python scripts/rerun_tuned.py --check
@@ -101,7 +132,9 @@ records. Validated data and their authoritative audit are published together in
 DuckDB; interrupted CSV mirrors can be recovered. See the
 [transformation-history and repair guide](docs/transformation_audit.md).
 
-The current reviewed delivery is dated **December 10, 2026**. Start with the
+The fixed and recent-window studies are dated **December 10, 2026**. The
+[tuned study](output/forecasting/tuned_review/) is dated **December 11, 2026**.
+For the fixed study, start with the
 [model choices, RMSE/MAE, and data-freshness guide](docs/model_selection_accuracy_and_freshness.md),
 [model results](docs/forecasting_results.md) and the
 [assumptions and failure register](docs/forecasting_assumptions_and_failures.md).
@@ -133,8 +166,9 @@ refreshing sources or fitting models.
 Older narrative reports and intermediate results are retained in Git history or
 the local ignored archive; they are not the active model-selection framework.
 
-With the working project provisioned, run the current full modeling workflow from
-the project root:
+To rerun **only the fixed study and its macro extension**, use the following
+command from the project root. The [full launcher](#run-all-forecasts) already
+includes this step.
 
 ```powershell
 .\.venv\Scripts\python.exe run_final_forecasting.py --stage all
@@ -178,10 +212,17 @@ derived inputs and evidence fields are in the
 The matching [Stata implementation and macOS/Windows guide](stata/README.md)
 live together under `stata/`. After the completed tuning run is bound to the
 live DuckDB, `python stata/export_tuned.py` prepares its raw-level handoff.
+For a new `rerun_...` folder, [supply its config and paths](stata/README.md#using-a-new-python-rerun)
+to export and reconcile the matching forecasts.
 Stata independently refits the frozen validation-selected specifications,
 including 48-month windows, mortgage-rate changes/priors and month indicators;
 Python remains the grid-search and selection authority. Native execution and
 point reconciliation remain unverified until a licensed Stata run completes.
+
+The individual commands below target the original dated tuning directory.
+Use them only with an empty destination or matching inputs. Use the
+[launcher](#run-all-forecasts) or `scripts/rerun_tuned.py` after a refresh
+to keep a new run separate.
 
 ```powershell
 .\.venv\Scripts\python.exe run_tuned_forecasting.py --stage inputs
@@ -741,6 +782,9 @@ cells and OCR payloads are excluded from active database tables.
 After exploration, `.quit` closes DuckDB and returns to the terminal.
 
 ## 6. Use query results for modeling
+
+To run the supplied models, follow the [step-by-step forecasting guide](docs/forecasting_walkthrough.md).
+The examples below show how to query inputs for your own analysis.
 
 This section is optional after initial setup. The first example reads the
 working database. The later source-refresh commands use the full project inputs

@@ -1,3 +1,7 @@
+# Keep the launchers readable by their native shells.
+one_click_forecasting.cmd text eol=crlf
+one_click_forecasting.command text eol=lf
+
 # Preserve report byte offsets and the published evidence checksum contract.
 *.pdf binary
 *.docx binary

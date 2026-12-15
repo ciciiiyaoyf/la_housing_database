@@ -2,13 +2,17 @@
 
 Start with the [project README](../README.md) for the current status, installation,
 and your [first DuckDB query](../README.md#4-open-duckdb-and-run-your-first-query).
-The current reviewed modeling delivery is dated December 10, 2026. Historical
-course exercises and superseded reports are not the active forecasting framework.
+The December 10, 2026 fixed and recent-window studies and the December 11 tuning
+study have separate results. [Run all forecasts](forecasting_walkthrough.md)
+walks through setup, estimation, backtesting and a worked ZIP forecast.
 
 ## Modeling and results
 
 | Guide | Purpose |
 |---|---|
+| [Forecasting walkthrough](forecasting_walkthrough.md) | One command for all Python studies, model definitions, selection dates, output locations and recovery. |
+| [Stata and Python file map](../stata/README.md#stata-and-python-file-map) | Trace each Stata step to Python and reproduce a selected specification. |
+| [Recent training windows](forecasting_recent_windows.md) | Compare full histories with 60-month and 48-month windows. |
 | [Model choices, accuracy, and data dates](model_selection_accuracy_and_freshness.md) | All 1,134 adopted choices, every candidate's RMSE/MAE, actual training windows, input freshness, provider release schedules, and reporting reproduction. |
 | [Current model results](forecasting_results.md) | County and LA postal-ZIP selections, simpler-model comparisons, training dates, and reviewed published results. |
 | [Assumptions and failure register](forecasting_assumptions_and_failures.md) | Every documented modeling/input assumption, excluded or failed specification, fallback treatment, unresolved item, and interpretation limit. |
