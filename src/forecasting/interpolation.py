@@ -149,7 +149,7 @@ def _attach_context(connection, frame):
     return frame
 
 
-def prepare_layer(database, output, config=None):
+def prepare_layer(database, output, config=None, project_root=None):
     """Atomically persist the isolated layer; assert canonical facts unchanged.
 
     This is the only write entry point. It never refreshes sources, updates
@@ -157,6 +157,8 @@ def prepare_layer(database, output, config=None):
     """
     cfg = read_config(config)
     output = Path(output)
+    if project_root is not None:
+        cfg["output_directory"] = output.relative_to(project_root).as_posix()
     output.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(database)) as connection:
         connection.execute("BEGIN TRANSACTION")

@@ -1,22 +1,22 @@
-# Univariate regression harness
+# Week 1 univariate forecasts
 
-The maintained `run_forecasting.py` command runs the original univariate exercise
-harness and its numerical regression checks. It is not the current BVAR selection
-or future-forecast entry point. For current results use [forecasting results](forecasting_results.md),
-[finalization](forecasting_finalization.md), and the [assumptions and failures](forecasting_assumptions_and_failures.md).
+The [forecasting workflow](forecasting_walkthrough.md) includes the original
+univariate exercise and its numerical regression checks. Run it once from
+the repository root with the project environment activated.
 
-```powershell
-.\.venv\Scripts\python.exe run_forecasting.py
+```text
+python c_modeling/c0_one_click.py
 ```
 
-The command reads the provisioned live DuckDB and writes a new local
-`output/forecasting/week1/` run. Its configuration is
-`config/forecasting_week1.yaml`. The old published Week 1 results have been
-removed from the current Git tree and preserved in Git history and the
-maintainer's ignored `output/archive/retired_week1_2026_12_10/` folder.
-A fresh clone does not contain those local fixtures.
+Inside the printed `output/forecasting/run_<timestamp>/` directory, open
+`historical/week1/` for observations, forecasts, model choices, accuracy and
+audit tables. [week1.py](../src/forecasting/week1.py) reads the provisioned
+live DuckDB using [forecasting_week1.yaml](../config/forecasting_week1.yaml).
+The univariate exercise supports teaching and regression testing. Its
+rankings do not enter the [fixed BVAR selections](forecasting_finalization.md)
+or tuned forecasts.
 
-The univariate implementation and tests remain for regression coverage and
-teaching. They do not drive the accepted M1-M4/M8 BVAR choices. The command
-exports numerical observations, forecasts, selections, accuracy and audit
-tables. Document composition and rendering are not included in the repository.
+The old `output/forecasting/week1/` is an archived example. Previous
+published results remain in Git history and the maintainer's ignored
+`output/archive/retired_week1_2026_12_10/`. A fresh checkout requires the
+[working data](database_build_and_refresh.md) separately.

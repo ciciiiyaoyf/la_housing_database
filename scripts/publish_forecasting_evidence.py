@@ -106,7 +106,7 @@ def publish(root: Path, config_path: Path | None = None, only: list[str] | None 
     manifest = {
         "as_of": config["as_of"],
         "policy": "Reviewed research outputs; source observations and databases are not distributed",
-        "reproduce": "python run_final_forecasting.py --stage all; python run_model_scorecard.py; python scripts/publish_forecasting_evidence.py",
+        "reproduce": "Run python c_modeling/c0_one_click.py and review the configured source paths and checksums before publication.",
         "native_stata_executed": False,
         "interpretation": "Current adoption follows frozen validation ranking; post-gap accuracy is mixed. See docs/forecasting_assumptions_and_failures.md.",
         "files": records,

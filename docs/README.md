@@ -11,12 +11,13 @@ walks through setup, estimation, backtesting and a worked ZIP forecast.
 | Guide | Purpose |
 |---|---|
 | [Forecasting walkthrough](forecasting_walkthrough.md) | One command for all Python studies, model definitions, selection dates, output locations and recovery. |
+| [Numbered Python workflow](../c_modeling/README.md) | Follow C0 through input validation, model fitting and result summaries. |
 | [Stata and Python file map](../stata/README.md#stata-and-python-file-map) | Trace each Stata step to Python and reproduce a selected specification. |
 | [Recent training windows](forecasting_recent_windows.md) | Compare full histories with 60-month and 48-month windows. |
 | [Model choices, accuracy, and data dates](model_selection_accuracy_and_freshness.md) | All 1,134 adopted choices, every candidate's RMSE/MAE, actual training windows, input freshness, provider release schedules, and reporting reproduction. |
 | [Current model results](forecasting_results.md) | County and LA postal-ZIP selections, simpler-model comparisons, training dates, and reviewed published results. |
 | [Assumptions and failure register](forecasting_assumptions_and_failures.md) | Every documented modeling/input assumption, excluded or failed specification, fallback treatment, unresolved item, and interpretation limit. |
-| [Forecasting reproduction](forecasting_finalization.md) | Current fixed specifications, validation policy, live-DuckDB inputs, commands, M5 retention, M6 discontinuation, and the single exploratory M7 comparison. |
+| [Forecasting reproduction](forecasting_finalization.md) | Current fixed specifications, validation policy, live DuckDB inputs, M5 retention, M6 discontinuation and the exploratory M7 comparison. |
 | [October 2025 interpolation](forecasting_interpolation.md) | Why unemployment/CPI were unavailable, the nine-cell formula and provenance, information timing, original-data preservation, reruns, and sensitivity checks. |
 | [Native Stata](../stata/README.md) | Separate Stata/Mata code, required inputs, commands, reconciliation, and unverified native execution. |
 

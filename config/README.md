@@ -9,38 +9,37 @@ This affects audit publication, not source history or observation formulas.
 as of December 10, 2026. It separates reference periods, exact scheduled dates,
 approximate windows, unannounced dates, evidence URLs, and model eligibility.
 It is reviewed documentation, not a scheduler or evidence of local ingestion.
-`run_model_scorecard.py` joins it to the live DuckDB freshness audit. Review the
-calendar against official sources when updating the issue date.
+[c3_model_summaries.py](../c_modeling/c3_model_summaries.py) joins the calendar
+to the live DuckDB freshness audit. Review the calendar against official
+sources when changing the issue date.
 
-`forecasting_finalization.json` freezes the December 10 scope and decisions:
-M1-M4/M8 comparisons, retained M5 payment results, no M6, one exploratory M7,
-fixed lag3/lambda0.20 and validation-only choices. Earlier payment configuration
-remains a historical experiment; the finalization command does not rerun its10%
-alternative. Native Stata execution and untouched future evaluation remain open.
+## Forecasting configuration
 
-`forecasting_interpolation.json` authorizes exactly nine October 2025 macro
-estimates in a separate DuckDB layer. It fixes the anchor months, midpoint
-weights, geography whitelist, model settings and information restrictions.
-`forecasting_publication.json` lists the reviewed result and failure files copied
-by `python scripts/publish_forecasting_evidence.py` into Git-visible
-`output/forecasting/current/`. It does not publish raw panels or databases.
-See the [assumption and failure register](../docs/forecasting_assumptions_and_failures.md).
+Run `python c_modeling/c0_one_click.py` in the activated environment from the
+project root. The [forecasting walkthrough](../docs/forecasting_walkthrough.md)
+explains the studies and their output folders under
+`output/forecasting/run_<timestamp>/`. The workflow keeps fresh calculations
+separate from the dated publication paths in these files.
+
+| Configuration | Purpose |
+|---|---|
+| [forecasting_week1.yaml](forecasting_week1.yaml) | Defines the univariate exercise's historical origins, horizons, training windows, counties and candidate models. |
+| [forecasting_m5_payment.yaml](forecasting_m5_payment.yaml) | Defines the historical LA County comparison with separate 10%- and 20%-down payment systems. The two proportional levels must stay in separate models. |
+| [forecasting_finalization.json](forecasting_finalization.json) and [forecasting_m5_finalization.yaml](forecasting_m5_finalization.yaml) | Freeze the December 10 design at lag 3 and prior scale 0.20. The fixed comparison retains M1–M4/M8 and benchmarks, a separate M5 20% payment study, no M6 fit and one exploratory M7 pair. |
+| [forecasting_interpolation.json](forecasting_interpolation.json) | Specifies exactly nine October 2025 macro estimates, their anchor months, weights, geography and information restrictions. |
+| [forecasting_recent_windows.json](forecasting_recent_windows.json) | Defines the full-history, 60-month and 48-month comparisons. |
+| [forecasting_tuning.json](forecasting_tuning.json) | Defines candidate dynamics, priors, seasonality, rate treatment, windows, validation and assessment. Read `tuned/config.json` in the run directory for the settings applied. |
+| [forecasting_publication.json](forecasting_publication.json) and [forecasting_recent_publication.json](forecasting_recent_publication.json) | Identify the original reviewed files and locations. New runs do not republish evidence. |
+
+See the [assumptions and failure register](../docs/forecasting_assumptions_and_failures.md)
+for the methods and limitations. Native Stata execution remains unverified.
+
+## Source and pipeline configuration
 
 `pipeline.yaml` sets `source_refresh_failure_policy: retain_accepted_continue`
 for an unfiltered refresh: failed sources retain readable accepted products,
 eligible sources continue, and the combined candidate must pass validation.
 Source-specific policies still determine how each successful input is updated.
-
-Defines which sources, variables, geographies, and methods the pipeline uses.
-
-`forecasting_week1.yaml` fixes the monthly validation and test origins, horizons,
-training windows, county comparison and candidate models for the Week 1 backtest.
-
-`forecasting_m5_payment.yaml` fixes LA County, the January 2015 expanding window,
-lag 3, prior lambda 0.20, matched historical origins, and separate 20%-down and
-10%-down mortgage-payment versions of M5. Both variants are estimated; their
-proportional levels must not be placed together in one VAR. This configuration
-does not remove source-refresh review holds or change earlier frozen selections.
 
 | Files | Role |
 |---|---|

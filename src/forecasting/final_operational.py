@@ -6,7 +6,6 @@ forecast errors or searches for new specifications or hyperparameters.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -338,19 +337,3 @@ def run(database: Path, source: Path, config_path: Path, output: Path, *, issue_
     _json(output/"live_input_reconciliation.json", dict(database=str(database.resolve()), read_only=True, compared_cells=compared,
           differences=0, saved_model_panel=str(source/"model_panel.csv"), saved_model_panel_sha256=_hash(source/"model_panel.csv")))
     return summary
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database", type=Path, default=Path("database/housing.duckdb"))
-    parser.add_argument("--source", type=Path, default=Path("output/forecasting/finalization_2026_12_10/zip"))
-    parser.add_argument("--config", type=Path, default=Path("output/forecasting/la_zip_all_families_2026_12_10/config.json"))
-    parser.add_argument("--output", type=Path, default=Path("output/forecasting/finalization_2026_12_10/operational"))
-    parser.add_argument("--issue-date", default=ISSUE_DATE)
-    parser.add_argument("--example-target", default="2027-03")
-    args = parser.parse_args()
-    print(json.dumps(run(args.database, args.source, args.config, args.output, issue_date=args.issue_date, example_target=args.example_target), indent=2))
-
-
-if __name__ == "__main__":
-    main()

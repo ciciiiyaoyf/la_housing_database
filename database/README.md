@@ -3,9 +3,11 @@
 `analytics.forecast_input_imputations` is an optional, explicitly constructed
 modeling layer for nine October 2025 unemployment/CPI cells. Official missing
 values remain unchanged in clean tables and canonical facts. The layer stores
-the two observed anchors and full source provenance, and is rebuilt by
-`python run_interpolated_forecasting.py --stage inputs`. Forecast readers validate
-it against current canonical inputs. It is not a replacement source table.
+the two observed anchors and full source provenance. The
+[forecasting workflow](../docs/forecasting_walkthrough.md) rebuilds and
+verifies the layer against live facts when you run
+`python c_modeling/c0_one_click.py` in the activated environment from the
+repository root. Close open DuckDB sessions before starting the run.
 See [the interpolation contract](../docs/forecasting_interpolation.md).
 
 `housing.duckdb` is the integrated local database for direct DuckDB SQL analysis.

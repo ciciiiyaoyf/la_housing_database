@@ -26,35 +26,26 @@ have recovered an official observation.
 
 ## Reproduce
 
-Use the full provisioned project and its writable live DuckDB. First create
-the observed-data baseline with `python run_final_forecasting.py --stage all`;
-that full command also invokes this extension. To repeat only this extension
-after the baseline exists and matches live inputs:
+Run the [full workflow](forecasting_walkthrough.md) from the project root in
+the activated environment with the writable DuckDB provisioned separately.
+Close other DuckDB connections first.
 
-```powershell
-.\.venv\Scripts\python.exe run_interpolated_forecasting.py --stage all
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe run_pipeline.py --stage validate
+```text
+python c_modeling/c0_one_click.py
 ```
 
-The independent stages are `inputs`, `county`, `zip`, `assemble`, `summarize`, and
-`package`. Results go to `output/forecasting/interpolation_2026_12_10/`, separately
-from the original December 10 results. The base comparison must match current
-live inputs; if a source refresh changes those inputs, rerun the base forecasting
-comparison first. The finalization CLI also exposes `--stage interpolation`.
-The dated experiment deliberately uses the default base comparison directory.
-A custom base `--output` with finalization `--stage all` is rejected before work,
-so the interpolation step cannot silently read a different baseline. A custom
-destination for the interpolation-only command is supported.
-The `summarize` stage exports numeric comparison and forecast tables. Document
-generation is not part of the pipeline.
+The [fixed-model workflow](../c_modeling/c2_model_train.py) builds the
+observed-data comparison in `output/forecasting/run_EXAMPLE/fixed/` before
+[interpolation_run.py](../src/forecasting/interpolation_run.py) checks that
+comparison against the live database. Replace `run_EXAMPLE` with the actual
+run folder. The same run's `interpolation/` holds projections, sensitivity
+comparisons and the native input schedule. A data change requires a new
+complete run. The older `output/forecasting/interpolation_2026_12_10/` is an
+archived example only.
 
-Git does not transfer ignored databases, raw vintages or every generated experiment.
-The reviewed current result extract is a deliberate publication exception;
-it is not the estimation source or a replacement for the working database.
-Collaborators need the full working project and actual writable DuckDB separately
-provisioned, using the existing rebuild/refresh workflow. No database snapshot
-or legacy release installer is part of this delivery.
+Git does not transfer ignored databases, raw vintages or intermediate builds.
+Follow the [build and refresh guide](database_build_and_refresh.md) to
+provision the working project. The published result extract is dated evidence.
 
 ## Exact construction and provenance
 
@@ -85,7 +76,7 @@ The layer rejects duplicates, invalid anchors, changes to its whitelist, modifie
 values or stale provenance. If an official October value becomes available,
 this fixed layer refuses to run and must be retired or explicitly revised; it
 never overwrites that observation. A full database rebuild can remove this
-optional derived table; the `inputs` stage recreates it from validated live facts.
+optional derived table. The forecasting workflow recreates it from validated facts.
 Project validation checks the layer whenever it is present.
 
 ## What the assumption means
@@ -133,8 +124,8 @@ imputation uncertainty. There is no claim of proven future superiority.
 
 ## Outcome and remaining failures
 
-All 21 affected county target/horizon choices and 631 affected ZIP choices
-now fit stably. The complete current map has 90 county and 1,044 ZIP choices.
+In the December 10 review, all 21 affected county choices and 631 affected
+ZIP choices fit stably. The full map had 90 county and 1,044 ZIP choices.
 The original validation ranking is retained; no new ranking is chosen from
 the interpolation comparison. The [choice table](../output/forecasting/current/current_model_choices.csv)
 keeps the original model, no-fill status, interpolation flags and current outcome.
@@ -156,13 +147,8 @@ links exact failures instead of treating these issues as completed.
 
 ## Native Stata
 
-The package supplies native estimation code, adopted current job schedules,
-explicit monthly levels, imputation lineage and Python reference points. It
-does not supply fitted Python coefficients as Stata results. Use:
-
-```stata
-do "stata/run_all.do" "FULL_PROJECT_ROOT" "" "" "0" "output/forecasting/interpolation_2026_12_10"
-```
-
-No local licensed Stata installation is available. Native execution and numerical
-reconciliation remain unverified. A static CSV contract check is not a Stata run.
+The workflow provides the current job schedule, monthly levels, imputation
+lineage and Python reference points in the run's `interpolation/stata_input/`.
+Follow the [Stata instructions](../stata/README.md#fixed-and-interpolation-schedules)
+for that schedule. Native execution and numerical reconciliation require a
+licensed Stata installation and remain unverified.

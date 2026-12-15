@@ -1,22 +1,43 @@
 # Generated results and published evidence
 
-The concise [final model/window Word report](docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx)
-uses the fresh live-DuckDB experiment. Its compact, reviewed
+## Find a new forecast run
+
+From the repository root in the activated project environment, run
+`python c_modeling/c0_one_click.py`. Use the printed
+`output/forecasting/run_<timestamp>/` path. Check `completed.json` before
+using the results. A directory with only `request.json` or unfinished stages
+can belong to an interrupted run. Start with
+`tuned/summary/best_bvar_by_location.csv` for the selected specifications.
+The [forecasting walkthrough](../docs/forecasting_walkthrough.md) explains
+the inputs and comparisons.
+
+| Inside `run_EXAMPLE/` | Contents |
+|---|---|
+| `historical/week1/` and `historical/payment/` | Univariate exercises and the separate 10%/20% down-payment comparison. |
+| `fixed/` and `payment20/` | Observed-data forecasts, frozen rankings, retained M5 comparison, failures and native inputs. |
+| `interpolation/` | Nine approved macro estimates, paired fallback comparisons, current projections and Stata inputs. |
+| `recent/` and `recent/joint_review/` | Full, 60-month and 48-month histories and joint model/window rankings. |
+| `tuned/` | Applied `config.json`, county/ZIP and finance results and `summary/` with local choices and paired accuracy. |
+| `scorecard/` | Accuracy, input coverage and source dates for the fixed study. |
+| `BVAR_Stata_Delivery_*.zip` and `BVAR_Interpolation_Delivery_*.zip` | Fixed and interpolation inputs, code and provenance for native verification. Their filenames describe the study date. Use the enclosing run folder to identify the calculation. |
+
+## Reviewed evidence
+
+The [model/window Word report](docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx)
+describes the December 10, 2026 comparison. Its reviewed
 [evidence bundle](forecasting/recent_window_review/) contains joint winners,
 candidate metrics, exact cohort membership, transformation rules, source hashes
 and QA. Each row pairs one model and window with its own validation/later
 RMSE and MAE. The later-best column is retrospective, not a replacement for
 validation selection. See [rebuild and scope](../docs/forecasting_recent_windows.md).
-Finished documents are retained as deliverables; their generation/rendering code
-is excluded from the repository. Rebuild commands reproduce the numerical evidence.
+The [tuning review](forecasting/tuned_review/) records the separate December 11
+experiment. Keep dated reviews distinct from newly computed results.
 
-The current GitHub-visible forecasting results are in
-[`forecasting/current/`](forecasting/current/), with the reviewed
-[interpolation report](pdf/BVAR_Interpolation_2026_12_10.pdf). Read the
-[current-results guide](../docs/forecasting_results.md) and the
+The files below belong to [the December 10 fixed-model publication](forecasting/current/).
+Read the [interpolation report](pdf/BVAR_Interpolation_2026_12_10.pdf),
+[results guide](../docs/forecasting_results.md) and
 [assumption and failure register](../docs/forecasting_assumptions_and_failures.md)
-before interpreting the tables. These are research outputs dated December 10,
-2026, not a continuously updated prediction service.
+for scope and limitations.
 
 | Published evidence | Meaning |
 |---|---|
@@ -42,29 +63,19 @@ records the repaired history/current pointers, unchanged canonical observations,
 current database QA and regression results. See the
 [audit guide](../docs/transformation_audit.md) for publication and recovery rules.
 
-Rebuild current calculations in the fully provisioned working project, then
-publish only the declared evidence allowlist:
+## Local working data and publication
 
-```powershell
-.\.venv\Scripts\python.exe run_final_forecasting.py --stage all
-.\.venv\Scripts\python.exe run_model_scorecard.py
-.\.venv\Scripts\python.exe scripts/publish_forecasting_evidence.py
-```
+New runs leave the reviewed evidence unchanged. The
+[publication configuration](../config/forecasting_publication.json) identifies
+the original sources for that release. Any new publication requires review of
+the intended files, methods, coverage and checksums. The workflow produces
+numerical evidence. Finished reports are stored separately from authoring code.
 
-The latter copies saved reviewed results; it does not refresh data, rerun models,
-change observations, or push to GitHub. Its allowlist is
-`config/forecasting_publication.json`. Commit the refreshed evidence, the code,
-configuration and documentation together after verification. The current dated
-experiment is deliberately fixed; adopting a new issue date requires reviewing
-its configuration, coverage, assessments and documentation.
-
-The full calculation directories `forecasting/finalization_2026_12_10/` and
-`forecasting/interpolation_2026_12_10/` remain local. They contain native input
-panels, row-level provenance, coefficients, complete calculations and delivery
-packages. Stata instructions are in [`stata/README.md`](../stata/README.md).
-Git does not provision the writable database, raw archives, or native input
-panels. Collaborators require separately provisioned working data and a local
-rebuild; no database snapshot or legacy installer is distributed.
+Archived examples include `forecasting/finalization_2026_12_10/` and
+`forecasting/interpolation_2026_12_10/`. Use the new run's own inputs for
+[Stata verification](../stata/README.md). Git does not provision the writable
+database, raw archives or native input panels. Follow the [local rebuild and
+refresh guide](../docs/database_build_and_refresh.md) with the full working data.
 
 | Local generated folder | Purpose |
 |---|---|
@@ -75,7 +86,6 @@ rebuild; no database snapshot or legacy installer is distributed.
 | `archive/` | Superseded reports and presentation artifacts, excluded from Git. Earlier published versions remain in Git history. |
 
 The former published Week 1 artifacts are retired to ignored
-`archive/retired_week1_2026_12_10/`. Their maintained regression harness can still
-produce a new local run; old scores are not current model evidence. Raw archived
-source vintages remain immutable in `data/raw/`; this cleanup never moves or
-edits them. Preserve local QA/provenance needed for reproducibility.
+`archive/retired_week1_2026_12_10/`. Each run produces a new local
+`historical/week1/` comparison. Preserve immutable raw vintages in `data/raw/`
+and the QA and provenance records needed for reproducibility.

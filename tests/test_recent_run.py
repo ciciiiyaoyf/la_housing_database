@@ -192,8 +192,24 @@ def test_summary_rejects_incomplete_dependency_receipt(tmp_path):
         recent_run.verify_dependencies(output, settings, live, 'summarize')
 
 
+def test_recent_receipt_records_the_requested_run_folder(tmp_path, monkeypatch):
+    template = Path(__file__).resolve().parents[1] / 'config/forecasting_recent_windows.json'
+    settings = json.loads(template.read_text())
+    recent_run.dump(tmp_path / 'template.json', settings)
+    output = Path('output/forecasting/fresh run/recent')
+    monkeypatch.setattr(recent_run, 'identity', lambda db: {'canonical_rows': 0})
+    monkeypatch.setattr(recent_run, 'prepare_layer', lambda *args: None)
+    recent_run.run(tmp_path, 'template.json', output, 'inputs')
+    resolved = json.loads((tmp_path / output / 'resolved_config.json').read_text())
+    assert resolved == settings | {'output_directory': output.as_posix()}
+    receipt = json.loads((tmp_path / output / 'inputs_verification.json').read_text())
+    assert receipt['config_sha256'] == recent_run._config_digest(resolved)
+    assert json.loads((tmp_path / 'template.json').read_text()) == settings
+
+
 def test_stale_summary_fails_before_rewriting_saved_config(tmp_path, monkeypatch):
     settings = json.loads((Path(__file__).resolve().parents[1]/'config/forecasting_recent_windows.json').read_text())
+    settings['output_directory'] = 'saved'
     output = tmp_path/'saved'
     live = saved_dependencies(output, settings)
     prior = (output/'resolved_config.json').read_bytes()
@@ -207,6 +223,7 @@ def test_stale_summary_fails_before_rewriting_saved_config(tmp_path, monkeypatch
 
 def test_changed_config_fails_before_rewriting_old_experiment(tmp_path, monkeypatch):
     settings = json.loads((Path(__file__).resolve().parents[1]/'config/forecasting_recent_windows.json').read_text())
+    settings['output_directory'] = 'saved'
     output = tmp_path/'saved'
     live = saved_dependencies(output, settings)
     prior = (output/'resolved_config.json').read_bytes()

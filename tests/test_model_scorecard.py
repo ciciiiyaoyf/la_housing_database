@@ -169,3 +169,46 @@ def test_pending_postgap_choice_remains_visible_without_scores():
     row = postgap_accuracy(forecasts, affected).iloc[0]
     assert row.comparison_status == "no_realized_paired_outcome"
     assert row.paired_origins == 0 and pd.isna(row.original_mae)
+
+
+def test_run_summaries_keep_every_input_and_output_in_the_same_run(tmp_path, monkeypatch):
+    from c_modeling import c3_model_summaries as summaries
+
+    destination = tmp_path / "output/forecasting/run_test"
+    scorecard = destination / "scorecard"
+    recent = destination / "recent"
+    calls = []
+
+    def accuracy(root, out, *, run_dir):
+        calls.append(("accuracy", root, out, run_dir))
+        out.mkdir(parents=True)
+        return {"output_rows": {"selected_model_accuracy.csv": 1}}
+
+    def freshness(root, out, *, run_dir):
+        calls.append(("freshness", root, out, run_dir))
+        return {"saved_run_matches_live_canonical_facts": True}
+
+    def review(run, output):
+        calls.append(("review", run, output))
+        return {"cohort_rows": 1}
+
+    monkeypatch.setattr(summaries.model_scorecard, "build", accuracy)
+    monkeypatch.setattr(summaries.model_freshness, "build", freshness)
+    monkeypatch.setattr(summaries.recent_evidence, "export_joint_review", review)
+    summaries.run(tmp_path, destination)
+    assert calls == [
+        ("accuracy", tmp_path, scorecard, destination),
+        ("freshness", tmp_path, scorecard, destination),
+        ("review", recent, recent / "joint_review"),
+    ]
+    log = pd.read_csv(scorecard / "scorecard_transformation_log.csv")
+    assert set(log.transformation_id) == {
+        "saved_accuracy", "paired_postgap_accuracy", "completed_input_coverage", "source_release_calendar"}
+
+    calls.clear()
+    monkeypatch.setattr(summaries.model_scorecard, "build", lambda *a, **kw: {})
+    monkeypatch.setattr(summaries.model_freshness, "build",
+                        lambda *a, **kw: {"saved_run_matches_live_canonical_facts": False})
+    with pytest.raises(ValueError, match="interpolation evidence"):
+        summaries.run(tmp_path, destination)
+    assert not calls

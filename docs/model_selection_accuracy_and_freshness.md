@@ -200,31 +200,30 @@ prevent advancement.
 
 ## 5. How to keep this documentation current
 
-In the provisioned project environment, run:
+Use the [database refresh guide](database_build_and_refresh.md) if newer
+provider inputs are needed. After validation, run the
+[forecasting workflow](forecasting_walkthrough.md) from the project root
+in the activated environment.
 
-```powershell
-.\.venv\Scripts\python.exe run_model_scorecard.py
+```text
+python c_modeling/c0_one_click.py
 ```
 
-This reconciles saved accuracy with saved forecasts and audits current DuckDB
-coverage in a read-only transaction. It does not download data, fit models,
-overwrite source observations, or change model choices. Outputs and source
-checksums go to `output/forecasting/model_scorecard_2026_12_10/`. Review the
-manifests and the [field dictionary](../metadata/model_scorecard_dictionary.csv).
+The command fits the models and builds the scorecard in the same run.
+[c3_model_summaries.py](../c_modeling/c3_model_summaries.py) reconciles the
+run's fixed and interpolation results with their saved scores and checks
+live DuckDB coverage in a read-only transaction. Review the manifests under
+`output/forecasting/run_EXAMPLE/scorecard/`, replacing `run_EXAMPLE` with
+the printed run folder. The [field dictionary](../metadata/model_scorecard_dictionary.csv)
+explains the columns. Review the provider calendar against official sources
+when updating its issue date.
 
-For an actual update, follow the [database refresh guide](database_build_and_refresh.md),
-validate the accepted database, and rerun the forecasting workflow with a
-reviewed issue-date configuration. Then regenerate this scorecard and review
-the release calendar against official sources. Keep historical forecast runs
-distinct from the new run.
-
-`scripts/publish_forecasting_evidence.py` publishes the explicit evidence
-allowlist. Its `--only` option can publish selected destination filenames while
-verifying and retaining the previously published evidence for every other file.
-This allows a documentation-only scorecard update without relabeling an
-unrelated source refresh as part of the saved forecast run. Commit and push the
-reviewed code, documentation, and selected evidence together. Git does not
-transfer ignored DuckDB files or source archives.
+The archived example `output/forecasting/model_scorecard_2026_12_10/`
+supplied the historical scorecard. The [publication configuration](../config/forecasting_publication.json)
+identifies the reviewed evidence and its original paths. A new calculation
+leaves that publication untouched. Review the files and checksums before
+publishing any change. Git does not transfer ignored DuckDB files or source
+archives.
 
 Native Stata execution remains unverified. These reporting additions neither
 resolve that limitation nor supply a new untouched future accuracy test.

@@ -6,7 +6,6 @@ protocol: its grid is a sensitivity, never an optimized forecasting winner.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 import itertools
@@ -349,17 +348,3 @@ def run(database, output, config):
     dump(output/"artifact_manifest.json", {p.name:hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(output.iterdir()) if p.is_file() and p.name!="artifact_manifest.json"})
     return summary
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--database", default="database/housing.duckdb")
-    parser.add_argument("--config", default="config/forecasting_tuning.json")
-    parser.add_argument("--output", default="output/forecasting/bvar_tuning_2026_12_11/finance")
-    args = parser.parse_args()
-    cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    print(json.dumps(run(args.database, args.output, cfg), indent=2), flush=True)
-
-
-if __name__ == "__main__":
-    main()

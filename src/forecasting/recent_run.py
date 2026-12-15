@@ -307,9 +307,11 @@ def evaluate_panels(panels, geo_level, output, config, layer):
 
 
 def run(root, config_path, output=None, stage='all'):
-    root=Path(root); database=root/'database/housing.duckdb'
-    config=json.loads(Path(config_path).read_text(encoding='utf-8')); validate_schedule(config)
-    output=Path(output or root/config['output_directory']).resolve()
+    root=Path(root).resolve(); database=root/'database/housing.duckdb'
+    config=json.loads((root/config_path).read_text(encoding='utf-8')); validate_schedule(config)
+    output=(root/(output or config['output_directory'])).resolve()
+    # Bind the configuration before creating any receipts or per-study manifests.
+    config['output_directory']=output.relative_to(root).as_posix()
     before=identity(database)
     stages=['inputs','county','zip','finance','summarize'] if stage=='all' else [stage]
     _check_saved_config(output, config)
@@ -322,7 +324,7 @@ def run(root, config_path, output=None, stage='all'):
         verify_dependencies(output, config, before, current)
         print('START',current,flush=True)
         if current=='inputs':
-            prepare_layer(database,output/'macro_inputs',root/'config/forecasting_interpolation.json')
+            prepare_layer(database, output/'macro_inputs', root/'config/forecasting_interpolation.json', root)
             dump(output/'live_database_identity.json',before)
         elif current in ('county','zip'):
             out=output/current; out.mkdir(exist_ok=True)

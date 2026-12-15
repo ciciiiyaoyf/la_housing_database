@@ -27,7 +27,7 @@ def dump(path, value):
     Path(path).write_text(json.dumps(value, indent=2, default=str) + '\n', encoding='utf-8')
 
 
-def capture_preservation(root, out):
+def capture_preservation(root, out, *, baseline=None):
     """Freeze the supplied baseline for this invocation, retaining earlier audits."""
     history = out / 'verification_history'
     history.mkdir(exist_ok=True)
@@ -35,10 +35,11 @@ def capture_preservation(root, out):
     for name in ('prior_delivery_checksums.json', 'canonical_preservation.json'):
         if (out/name).exists():
             (history/(stamp+'_'+name)).write_bytes((out/name).read_bytes())
-    base = root / BASE
+    base = root / (baseline or BASE)
     files = [p for p in base.rglob('*') if p.is_file() and p.suffix in {'.csv','.json','.log'}]
-    files += [root/'output/pdf/BVAR_Finalization_2026_12_10.pdf',
-              root/'output/forecasting/BVAR_Stata_Delivery_2026_12_10.zip']
+    files.append(base.parent / 'BVAR_Stata_Delivery_2026_12_10.zip')
+    if base == root / BASE:
+        files.append(root / 'output/pdf/BVAR_Finalization_2026_12_10.pdf')
     dump(out/'prior_delivery_checksums.json', {str(p.relative_to(root)):sha(p) for p in files if p.exists()})
     with duckdb.connect(str(root/'database/housing.duckdb'), read_only=True) as connection:
         count, digest = connection.execute('SELECT count(*),bit_xor(hash(f)) FROM analytics.fact_housing_observation f').fetchone()
@@ -46,7 +47,7 @@ def capture_preservation(root, out):
          captured_at_utc=datetime.now(timezone.utc).isoformat()))
 
 
-def verify_preservation(root, out):
+def verify_preservation(root, out, *, persist=True):
     protected = out / 'prior_delivery_checksums.json'
     if protected.exists():
         expected = json.loads(protected.read_text())
@@ -64,7 +65,8 @@ def verify_preservation(root, out):
         raise ValueError('Canonical observations changed during interpolation')
     before.update(after_fact_count=count, after_fact_hash=digest, unchanged=True,
                   previous_files_unchanged=len(expected), verified_at_utc=datetime.now(timezone.utc).isoformat())
-    dump(path, before)
+    if persist:
+        dump(path, before)
     return before
 
 
@@ -135,11 +137,12 @@ def assemble(root, out):
 
 
 def package(root, out):
-    path = root / 'output/forecasting/BVAR_Interpolation_Delivery_2026_12_10.zip'
-    files = [p for p in out.rglob('*') if p.is_file() and p.suffix in {'.csv', '.json', '.log'}
-             and 'pdf_review' not in p.parts and p.name not in {'delivery_manifest.json', 'package_verification.json'}]
+    path = out.parent / 'BVAR_Interpolation_Delivery_2026_12_10.zip'
+    files = [p for p in out.rglob('*') if p.is_file() and p.suffix in {'.csv', '.json'}
+             and not {'pdf_review', 'verification_history'}.intersection(p.relative_to(out).parts)
+             and p.name not in {'delivery_manifest.json', 'package_verification.json'}]
     files += [p for p in (root / 'stata').glob('*') if p.suffix in {'.do', '.py', '.md'}]
-    files += [root / 'run_interpolated_forecasting.py', root / 'config/forecasting_interpolation.json',
+    files += [root / 'c_modeling/c2_model_train.py', root / 'config/forecasting_interpolation.json',
               root / 'docs/forecasting_interpolation.md', root / 'metadata/forecast_interpolation_dictionary.csv',
               root / 'docs/forecasting_assumptions_and_failures.md', root / 'docs/forecasting_results.md',
               root / 'metadata/final_forecast_dictionary.csv']
@@ -148,7 +151,7 @@ def package(root, out):
     manifest = {p.relative_to(root).as_posix(): sha(p) for p in files}
     note = ('October 2025 macro interpolation research delivery. Original observations remain unchanged.\n'
             'Native Stata execution is UNVERIFIED. A licensed Stata 17+ installation is required.\n'
-            'Run: do "stata/run_all.do" "FULL_PROJECT_ROOT" "" "" "0" "output/forecasting/interpolation_2026_12_10"\n'
+            f'do "stata/run_all.do" "FULL_EXTRACTED_ROOT" "" "" "0" "{out.relative_to(root).as_posix()}"\n'
             'Inputs contain explicitly imputed unemployment/CPI values; read the guide and provenance before use.\n'
             'The complete working project and writable DuckDB must be provisioned separately for Python reruns.\n'
             'No database snapshot, source archive, runtime or license is bundled.\n')
@@ -165,35 +168,39 @@ def package(root, out):
     return path
 
 
-def run(root, *, stage='all', output=None, config=None):
-    root = Path(root).resolve()
+def run(root, *, output=None, config=None, baseline=None):
+    """Extend a completed baseline, checking it and the canonical facts after each step."""
     from .interpolation import prepare_layer, load_layer, read_config
+    from .interpolation_county import run_county_interpolation
+    from .interpolation_evidence import export_summary
+    from .interpolation_zip import run as run_zip
+
+    root = Path(root).resolve()
     settings = read_config(config)
-    out = Path(output).resolve() if output else root / settings['output_directory']
+    out = (root / (output or settings['output_directory'])).resolve()
+    source = (root / (baseline or BASE)).resolve()
+    if out.is_relative_to(source) or source.is_relative_to(out):
+        raise ValueError('Interpolation output and fixed baseline must be separate directories')
+    settings['output_directory'] = out.relative_to(root).as_posix()
     out.mkdir(parents=True, exist_ok=True)
     database = root / 'database/housing.duckdb'
-    source = root / BASE
-    stages = ['inputs', 'county', 'zip', 'assemble', 'summarize', 'package'] if stage == 'all' else [stage]
-    for name in stages:
-        print('START interpolation_' + name, flush=True)
-        if name == 'inputs':
-            capture_preservation(root, out)
-            prepare_layer(database, out / 'inputs', config=settings)
-        elif name == 'county':
-            from .interpolation_county import run_county_interpolation
-            run_county_interpolation(database, source / 'county', out / 'county', load_layer(database, config=settings))
-        elif name == 'zip':
-            from .interpolation_zip import run as run_zip
-            run_zip(database, source / 'zip', out / 'zip', load_layer(database, config=settings), as_of=AS_OF)
-        elif name == 'assemble':
-            assemble(root, out)
-        elif name == 'summarize':
-            from .interpolation_evidence import export_summary
-            export_summary(root, out)
-        elif name == 'package':
-            package(root, out)
-        else:
-            raise ValueError('Unknown interpolation stage')
-        verify_preservation(root, out)
-        print('DONE interpolation_' + name, flush=True)
+
+    print('Preparing and verifying interpolation inputs', flush=True)
+    capture_preservation(root, out, baseline=source)
+    prepare_layer(database, out / 'inputs', config=settings)
+    verify_preservation(root, out)
+    print('Fitting county models with interpolated inputs', flush=True)
+    run_county_interpolation(database, source / 'county', out / 'county', load_layer(database, config=settings))
+    verify_preservation(root, out)
+    print('Fitting ZIP models with interpolated inputs', flush=True)
+    run_zip(database, source / 'zip', out / 'zip', load_layer(database, config=settings), as_of=AS_OF)
+    verify_preservation(root, out)
+    print('Preparing the interpolation summary and Stata package', flush=True)
+    assemble(root, out)
+    verify_preservation(root, out)
+    export_summary(root, out)
+    verify_preservation(root, out)
+    package(root, out)
+    # Recheck after packaging without changing the timestamp in the archived receipt.
+    verify_preservation(root, out, persist=False)
     return out

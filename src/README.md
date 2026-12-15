@@ -12,61 +12,30 @@ working-file backups and block uncommitted interrupted builds from being reused.
 Source recovery restores a whole run in reverse order; accepted database
 publication history is the proof that a pending run committed.
 
-`forecasting/model_scorecard.py` reconciles saved predictions and metrics into
-selected-model, candidate, paired post-gap, and financing RMSE/MAE tables.
-`forecasting/model_freshness.py` audits actual inputs in a read-only DuckDB
-transaction, separates saved training from current availability, excludes
-unfinished monthly observations, and joins verified provider schedules.
-Run both with `python run_model_scorecard.py`; neither fits models nor refreshes
-or changes observations. Definitions and limitations are in the
-[scorecard guide](../docs/model_selection_accuracy_and_freshness.md).
+## Forecasting from DuckDB
 
-The `forecasting/interpolation*.py` modules implement the separately authorized
-October 2025 macro-input layer, county/ZIP current reruns, paired fallback
-comparisons, sensitivity diagnostics and native input/evidence exports. Only nine
-macro cells may be constructed; original observations are unchanged. The shared
-forecast kernel remains unchanged. See [the method guide](../docs/forecasting_interpolation.md).
+From the repository root in the activated project environment, run
+`python c_modeling/c0_one_click.py`. Use the printed
+`output/forecasting/run_<timestamp>/` directory for all the studies below.
+The [walkthrough](../docs/forecasting_walkthrough.md) explains the sequence.
+The modules in [forecasting/](forecasting/) are implementation code called
+by the workflow.
 
-`run_final_forecasting.py` uses `forecasting/final_core.py`, `final_zip.py`,
-`final_county.py`, `final_m7.py`, `final_operational.py`, `finalization.py` and
-`final_evidence.py` for frozen research comparisons, live input reconciliation,
-one debt sensitivity, transparent current-use fallbacks, Stata exports and the
-numeric evidence tables. See `docs/forecasting_finalization.md` for scope and limitations.
-
-`run_recent_forecasting.py` is a separate live-DuckDB experiment using
-`forecasting/recent_run.py`, `recent_windows.py`, `recent_finance.py` and
-`recent_summary.py`. The separate `recent_evidence.py` reduces saved, verified
-results to fixed-cohort joint model/window rankings and preserves validation
-selection separately from retrospective later rankings. It compares full, capped 60-month and capped 48-month
-training histories while retaining the existing lag, prior, transforms and
-minimum sample. Eight recent validation origins choose the family/window;
-four later assessment origins do not rerank it. Exact starts, source lineage,
-failures and current feasibility remain explicit. See the
-[recent-training method](../docs/forecasting_recent_windows.md) and
-[field dictionary](../metadata/recent_forecast_dictionary.csv); this run does
-not overwrite the published frozen results. Run the full test suite and
-`python run_pipeline.py --stage validate` before declaring a rerun complete.
-
-This package acquires official data, normalizes observations, builds analytical
-tables, materializes DuckDB, validates results, and serves queries. Run the root
-entry points from the project directory. A fresh clone contains code and metadata,
-not a ready-to-query database.
+| Part of the run | Source and responsibility |
+|---|---|
+| Input preparation | [c1_prepare_inputs.py](../c_modeling/c1_prepare_inputs.py) checks the provisioned DuckDB and actual input coverage. |
+| Historical exercises | [data.py](forecasting/data.py) verifies monthly facts and source lineage. [models.py](forecasting/models.py) and [week1.py](forecasting/week1.py) fit and evaluate univariate models. [payment_bvar.py](forecasting/payment_bvar.py) compares separate 10% and 20% down-payment models with matched controls. |
+| Fixed comparison | [c2_model_train.py](../c_modeling/c2_model_train.py) coordinates [final_core.py](forecasting/final_core.py), [final_zip.py](forecasting/final_zip.py), [final_county.py](forecasting/final_county.py), [final_m7.py](forecasting/final_m7.py) and [final_operational.py](forecasting/final_operational.py). [finalization.py](forecasting/finalization.py) and [final_evidence.py](forecasting/final_evidence.py) assemble the [fixed-model evidence](../docs/forecasting_finalization.md) and Stata inputs. |
+| Macro estimates | [interpolation_run.py](forecasting/interpolation_run.py) coordinates the [nine authorized October 2025 estimates](../docs/forecasting_interpolation.md), county/ZIP refits and paired comparisons. Original observations remain unchanged. |
+| Training windows | [recent_run.py](forecasting/recent_run.py), [recent_windows.py](forecasting/recent_windows.py), [recent_finance.py](forecasting/recent_finance.py) and [recent_summary.py](forecasting/recent_summary.py) compare full, capped 60-month and capped 48-month histories using eight validation and four later origins. See the [method](../docs/forecasting_recent_windows.md) and [field dictionary](../metadata/recent_forecast_dictionary.csv). |
+| BVAR tuning | [tuning.py](../c_modeling/tuning.py) calls [tuning_run.py](forecasting/tuning_run.py) for the validation grid and later comparisons. See [BVAR tuning](#bvar-tuning-december-11). |
+| Reports | [c3_model_summaries.py](../c_modeling/c3_model_summaries.py) uses [model_scorecard.py](forecasting/model_scorecard.py) and [model_freshness.py](forecasting/model_freshness.py) to distinguish [saved accuracy and current coverage](../docs/model_selection_accuracy_and_freshness.md). [recent_evidence.py](forecasting/recent_evidence.py) compares model/window pairs on matched cohorts in `recent/joint_review/`. |
 
 ## Entry points and data flow
 
-- [run_forecasting.py](../run_forecasting.py) runs the separate univariate
-  regression/teaching harness, not the current selected-model workflow. Its old
-  published results are retired to the ignored local archive and Git history.
-  Within `forecasting/`, `data.py` verifies monthly facts and source lineage,
-  `models.py` fits and iterates univariate models, `week1.py` evaluates common
-  historical targets and exports numerical accuracy/selection tables.
-  Document composition, narrative exercise answers and report figures are excluded.
-
-- [run_payment_forecasting.py](../run_payment_forecasting.py) runs the focused LA
-  M5 revision in `forecasting/payment_bvar.py`. It reads the live DuckDB, estimates
-  separate 20%-down and 10%-down BVARs against matched core/rate/underlying-price
-  controls, and exports provenance, training dates, failures and accuracy. It does
-  not import the legacy archive-expanded experiment or modify source observations.
+The data pipeline acquires official files, normalizes observations, builds
+the local DuckDB, validates results and serves queries. Provision ignored
+inputs and the working database separately from the Git checkout.
 
 - [run_pipeline.py](../run_pipeline.py) calls [pipeline.py](pipeline.py) for
   discovery, download, clean, harmonize, database, validation, catalog, and export stages.
@@ -260,9 +229,8 @@ is still `max(36, number_of_regressors + 12)`, including seasonal regressors.
 
 `forecasting/tuning_run.py` reads current DuckDB values/provenance, evaluates
 the declared grid on validation only, checkpoints each geography, and then
-refits frozen choices for later accuracy/current projections. The CLI wrapper
-`run_tuned_forecasting.py` limits each worker's BLAS threads to one. Resume
-validates code, configuration, panel, database identity and output hashes.
+refits frozen choices for later accuracy and current projections. The workflow
+records code, configuration, panel, database identity and output hashes.
 `tuning_selection.py` checks identical origins and observed targets, ranks
 only validation scores, and separates the strict-stable BVAR policy from the
 finite-only sensitivity and target-only benchmarks. `tuning_finance.py` treats

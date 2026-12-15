@@ -7,32 +7,24 @@ results. The database and source archives must be provisioned separately.
 
 ## Run all forecasts
 
-**[Follow the forecasting walkthrough](docs/forecasting_walkthrough.md)** to
-understand the models, run the project and read a six-month home value forecast
-for ZIP 90001. To explore the results on GitHub, open the
-[reviewed model choices](output/forecasting/tuned_review/best_bvar_by_location.csv)
-and [backtest errors](output/forecasting/tuned_review/performance_overview.csv).
-The [Stata and Python file map](stata/README.md#stata-and-python-file-map)
-shows which programs prepare the data, fit the models and score the forecasts.
-
-After [setup](docs/forecasting_walkthrough.md#2-prepare-the-project-once),
-close the data browser and other DuckDB connections. Double-click
-[one_click_forecasting.cmd](one_click_forecasting.cmd) on Windows or
-[one_click_forecasting.command](one_click_forecasting.command) on macOS in
-your local checkout. From a terminal with the project environment activated,
-run this single command from the repository root.
+After [one-time setup](docs/forecasting_walkthrough.md#2-prepare-the-project-once),
+activate the project environment and close the data browser and other DuckDB
+connections. From the repository root, run the **only forecasting command**.
 
 ```bash
-python one_click_forecasting.py
+python c_modeling/c0_one_click.py
 ```
 
-Use `--dry-run` to preview the commands or `--check` to inspect live inputs
-without fitting. The [launcher](one_click_forecasting.py) validates the
-workspace, runs the historical exercises, fixed models and macro extension,
-builds the scorecard, compares training windows and tunes the BVARs. It
-regenerates local study files under `output/forecasting/` and prints a new
-`rerun_...` directory for tuned results. The reviewed GitHub tables stay
-unchanged. Provider refreshes and licensed Stata execution are separate.
+[**C0**](c_modeling/c0_one_click.py) runs [three stages](c_modeling/README.md)
+in order. **C1** checks the live data, **C2** fits and backtests all studies,
+and **C3** builds the scorecard and training-window comparison. Keep the
+terminal open. All forecasts go into one new `output/forecasting/run_<timestamp>/`
+folder. Check for `completed.json` and open `tuned/summary/best_bvar_by_location.csv`.
+A new launch starts from the beginning and leaves earlier runs intact.
+
+- [Follow a six-month forecast for ZIP 90001](docs/forecasting_walkthrough.md) from input checks to the point prediction and backtest errors.
+- [Match each Stata file to its Python counterpart](stata/README.md#stata-and-python-file-map) for optional native verification.
+- [Read the reviewed model choices](output/forecasting/tuned_review/best_bvar_by_location.csv) and [compare errors](output/forecasting/tuned_review/performance_overview.csv) directly on GitHub.
 
 ## Update, rerun models, and browse on a Mac
 
@@ -97,21 +89,11 @@ HUD–USPS sources, matching accepted data and provenance may qualify for a
 warning. The raw inventory continues to show which originals are absent.
 Retained observations do not count as new downloads.
 
-After successful validation, use `.venv/bin/python one_click_forecasting.py`
-for all studies at their configured dates. For **tuning only**, compare the
-local inputs to the December 11 review, then run the same grid using the
-current date as the cutoff.
-
-```bash
-.venv/bin/python scripts/rerun_tuned.py --check
-.venv/bin/python scripts/rerun_tuned.py --as-of "$(date +%F)" --workers 4
-```
-
-Omit `--as-of` to use the reviewed cutoff. A different data vintage can change
-results even at the same cutoff. Compare the new run's `summary/` with the
-[reviewed CSVs](output/forecasting/tuned_review/). Missing finance inputs
-produce a partial run (exit 2) with a list of the gaps. Close the model process
-before opening the database. For writable SQL access use the following.
+After validation, activate the environment with `source .venv/bin/activate`
+and follow [Run all forecasts](#run-all-forecasts). Compare the new run's
+`tuned/summary/` with the [reviewed CSVs](output/forecasting/tuned_review/).
+Input revisions can change results even at the same cutoff. Wait for C0 to
+finish before reopening the database for writable SQL access.
 
 ```bash
 .venv/bin/duckdb -ui database/housing.duckdb
@@ -160,33 +142,13 @@ contains all 1,134 choices and both error measures. The
 [data-period table](output/forecasting/current/selected_model_data_periods.csv)
 separates actual fitted history from current input availability; the
 [source calendar](config/source_release_calendar.json) records verified upcoming
-release dates and unknown dates explicitly. Regenerate these reports with
-`python run_model_scorecard.py`; this audits saved results and live DuckDB without
-refreshing sources or fitting models.
-Older narrative reports and intermediate results are retained in Git history or
-the local ignored archive; they are not the active model-selection framework.
+release dates and unknown dates explicitly. Each new run builds its own
+scorecard from that run's selections and the live DuckDB.
 
-To rerun **only the fixed study and its macro extension**, use the following
-command from the project root. The [full launcher](#run-all-forecasts) already
-includes this step.
-
-```powershell
-.\.venv\Scripts\python.exe run_final_forecasting.py --stage all
-```
-
-On macOS/Linux, use `.venv/bin/python` instead. This command runs the fixed
-county/ZIP comparisons, retained M5 and exploratory M7, the operational selection,
-and the approved interpolation extension. It does not download new source data.
-To rerun only the interpolation extension after the base comparison is available,
-use `python run_interpolated_forecasting.py --stage all` in the activated project
-environment. Read the reproduction guides before changing data or parameters.
-
-A separate [live-data and recent-training experiment](docs/forecasting_recent_windows.md)
-reruns feasible families from the current DuckDB and compares the full history
-with capped 60- and 48-month windows. Run `python run_recent_forecasting.py --stage all`
-in the activated project environment, then `python -m pytest` and
-`python run_pipeline.py --stage validate`. It uses its own recent validation and
-later assessment dates and writes to `output/forecasting/live_refresh_2026_12_10/`.
+The [recent-training experiment](docs/forecasting_recent_windows.md) compares
+the full history with 60- and 48-month windows on a separate validation and
+assessment calendar. See `recent/summary/` and `recent/joint_review/` within
+the run folder for the results.
 
 The concise [final Word comparison](output/docx/LA_Housing_Training_Window_Comparison_2026_12_10.docx)
 pairs the best model with its training window for every county/ZIP target and
@@ -210,36 +172,20 @@ derived inputs and evidence fields are in the
 [tuning dictionary](metadata/tuned_forecast_dictionary.csv).
 
 The matching [Stata implementation and macOS/Windows guide](stata/README.md)
-live together under `stata/`. After the completed tuning run is bound to the
-live DuckDB, `python stata/export_tuned.py` prepares its raw-level handoff.
-For a new `rerun_...` folder, [supply its config and paths](stata/README.md#using-a-new-python-rerun)
-to export and reconcile the matching forecasts.
-Stata independently refits the frozen validation-selected specifications,
-including 48-month windows, mortgage-rate changes/priors and month indicators;
-Python remains the grid-search and selection authority. Native execution and
-point reconciliation remain unverified until a licensed Stata run completes.
+live together under `stata/`. For [independent verification](stata/README.md#using-a-new-python-rerun),
+use the completed run's `tuned/config.json` and matching outputs. Stata refits
+the selected specifications from the exported levels. Python performs the
+grid search and model selection. Native Stata execution and reconciliation
+require a licensed installation and remain unverified.
 
-The individual commands below target the original dated tuning directory.
-Use them only with an empty destination or matching inputs. Use the
-[launcher](#run-all-forecasts) or `scripts/rerun_tuned.py` after a refresh
-to keep a new run separate.
-
-```powershell
-.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage inputs
-.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage county --workers 4
-.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage zip --workers 4
-.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage finance
-.\.venv\Scripts\python.exe run_tuned_forecasting.py --stage summarize
-```
-
-Each estimation stage reads observations and exact source lineage from the live
-DuckDB. `--resume` accepts completed geography results only when source code,
-configuration, live database identity, loaded panel and artifact hashes match.
-No archived raw file or saved model-panel export supplies a new fit. Validation
-uses eight origins in 2022–2023; its winners are frozen before the four later
-origins (December 2024 through September 2025) are evaluated. These are revised
-historical data and an already-examined later period, not an untouched final
-test. The many tuning trials can improve validation scores optimistically.
+Each estimation stage reads observations and source lineage from the live
+DuckDB. C0 keeps the forecasts, settings and checks from each run together.
+The [walkthrough](docs/forecasting_walkthrough.md) explains how to read a
+result and diagnose a failed run. Tuning selects models using eight origins
+in 2022–2023, then evaluates the frozen choices at four later origins from
+December 2024 through September 2025. The backtest uses revised history and
+a previously examined assessment period. Searching many settings can make
+validation accuracy look optimistic.
 
 The primary choice requires complete, finite, strictly stable validation fits.
 A separate finite-only sensitivity retains candidates failing that stability
@@ -250,7 +196,7 @@ for ZIP models; no ZIP housing observations are filled. M5 remains LA-only;
 M6 has insufficient constant inputs; M7 is an unranked short-history sensitivity.
 
 Results are numerical CSV/Parquet/JSON files under
-`output/forecasting/bvar_tuning_2026_12_11/`. The `county/` and `zip/`
+`tuned/` inside each new run. The `county/` and `zip/`
 `selected_bvar_comparison.csv` files give the exact model settings, training
 dates and both validation/later errors for each location. Summary medians
 describe location-specific tuned choices, not one universal model. Finished
@@ -266,7 +212,8 @@ and [matched RMSE/MAE overview](output/forecasting/tuned_review/performance_over
 The compact [tuning evidence bundle](output/forecasting/tuned_review/) also includes
 family comparisons, M5 results, M6/M7 status, source coverage, and verification
 receipts. Its [publication manifest](output/forecasting/tuned_review/publication_manifest.json)
-records exact source paths, checksums, configuration, scope and limitations.
+records the source paths, checksums, commands and configuration used in that
+historical study. For a new run, use [C0](#run-all-forecasts).
 The files are byte-for-byte copies from the completed local run; larger panels
 and candidate forecasts remain ignored. The separate new Word deliverable and
 document-authoring helpers are not published to GitHub.
@@ -278,13 +225,11 @@ comparisons cover 93 complete ZIP histories. ZIP 91301 has a missing November
 12-month home-value choice fails current stability. The other 1,190 current
 choices are finite and stable. No gap is filled to make a model usable.
 
-After reviewing a completed base-workflow rerun, `python scripts/publish_forecasting_evidence.py`
-updates its declared Git-visible result/failure tables and checksum manifest in
-`output/forecasting/current/`. It does not publish the separate tuning bundle;
-that bundle's exact allowlist and source-to-copy checksums are recorded in its
-publication manifest and `.gitignore`.
-Commit and push those artifacts with the corresponding code and documentation;
-running a forecast alone does not update GitHub.
+C0 keeps local forecasts separate from published evidence. The
+[publication configuration](config/forecasting_publication.json) still points
+to the dated, reviewed files. Check source paths, validation receipts and
+checksums before publishing a new study. The tuned review has a separate
+manifest and allowlist.
 
 ## Start here
 
@@ -1467,7 +1412,7 @@ key files, and inputs/outputs. Nested modules are described in their parent guid
 |---|---|
 | [Current model results](docs/forecasting_results.md) | Selected models, comparison evidence, actual training dates, and published result files. |
 | [Assumptions and failure register](docs/forecasting_assumptions_and_failures.md) | Input/model assumptions, exclusions, failed specifications, fallbacks, and unresolved work. |
-| [Forecasting reproduction](docs/forecasting_finalization.md) | Fixed specifications, model selection, county/ZIP scope, and reproducible Python commands. |
+| [Forecasting reproduction](docs/forecasting_finalization.md) | Fixed specifications, model selection, county/ZIP scope and the C2 training sequence. |
 | [October 2025 interpolation](docs/forecasting_interpolation.md) | Reason for the missing values, exact estimates, provenance, timing restrictions, and sensitivity tests. |
 | [Native Stata](stata/README.md) | Separate native code, estimation inputs, execution steps, and unverified items. |
 | [DuckDB SQL guide](docs/duckdb_sql_guide.md) | Primary workflow: view tables, query data, and prepare model inputs. |

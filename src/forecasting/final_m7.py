@@ -5,7 +5,6 @@ The sole pair and the two origins are fixed before estimating any coefficients.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -293,16 +292,3 @@ def run(database: Path, output: Path, *, as_of: str = "2026-12-10"):
           files={path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(output.iterdir())
                  if path.is_file() and path.name != "artifact_manifest.json"}))
     return summary
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database", type=Path, default=Path("database/housing.duckdb"))
-    parser.add_argument("--output", type=Path, default=Path("output/forecasting/finalization_2026_12_10/m7"))
-    parser.add_argument("--as-of", default="2026-12-10")
-    args = parser.parse_args()
-    print(json.dumps(run(args.database, args.output, as_of=args.as_of), indent=2))
-
-
-if __name__ == "__main__":
-    main()

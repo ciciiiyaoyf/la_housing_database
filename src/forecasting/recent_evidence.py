@@ -7,7 +7,6 @@ screen individual fixed model/window candidates after that cohort is fixed.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -227,15 +226,3 @@ def export_joint_review(run: Path, output: Path):
     }
     (output/"review_manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
     return manifest
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("output/forecasting/recent_window_review"))
-    args = parser.parse_args()
-    print(json.dumps(export_joint_review(args.run, args.output), indent=2))
-
-
-if __name__ == "__main__":
-    main()

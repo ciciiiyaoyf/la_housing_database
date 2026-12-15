@@ -264,11 +264,15 @@ def postgap_accuracy(forecasts: pd.DataFrame, affected: pd.DataFrame) -> pd.Data
     return _label(pd.DataFrame(rows)).sort_values(key).reset_index(drop=True)
 
 
-def build(root: Path, out: Path) -> dict:
-    """Generate accuracy evidence from the saved December 10 calculations only."""
+def build(root: Path, out: Path, *, run_dir: Path | None = None) -> dict:
+    """Reconcile fixed forecasts and their interpolation extension from one run."""
     root, out = Path(root).resolve(), Path(out).resolve()
-    base = root / "output/forecasting/finalization_2026_12_10"
-    active = root / "output/forecasting/interpolation_2026_12_10"
+    if run_dir is None:
+        base = root / "output/forecasting/finalization_2026_12_10"
+        active = root / "output/forecasting/interpolation_2026_12_10"
+    else:
+        base = run_dir / "fixed"
+        active = run_dir / "interpolation"
     inputs: dict[str, str] = {}
 
     def read(path: Path) -> pd.DataFrame:
@@ -328,8 +332,3 @@ def build(root: Path, out: Path) -> dict:
         preserved_originals=True, models_refit=False, database_modified=False)
     (out / "accuracy_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
-
-
-if __name__ == "__main__":
-    project = Path(__file__).resolve().parents[2]
-    print(json.dumps(build(project, project / "output/forecasting/model_scorecard_2026_12_10")["output_rows"], indent=2))

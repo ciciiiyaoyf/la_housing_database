@@ -1,9 +1,10 @@
 # Verification tests
 
-`test_one_click_forecasting.py` checks the [full forecasting launcher](../one_click_forecasting.py),
-including read-only checks, geographic coverage, command order, failure handling
-and links between the Stata files and their Python counterparts. The tests use
-isolated fixtures and substitute the long-running estimation commands.
+`test_one_click_forecasting.py` checks the [single forecasting entry point](../c_modeling/c0_one_click.py),
+including observed coverage, stage order, isolated output folders, failure
+handling and the Stata file map. `test_rerun_tuned.py` checks that C2 uses
+one configuration for all five tuning steps. The tests substitute the
+long-running fits and keep their data in temporary fixtures.
 
 `test_workspace_recovery.py` covers complete missing-file inventory, verified
 DuckDB-to-Parquet recovery, no-overwrite and concurrent-writer protection,

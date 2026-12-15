@@ -1,35 +1,25 @@
 # Live-data and recent-training comparison
 
-This separate December 10, 2026 experiment implements the user's request to
-rerun feasible model families from the newer DuckDB database, test recent
-training histories when long histories perform poorly, and produce a concise
-target-by-target overview. It preserves the previously published frozen winner
-map. This guide defines the experiment; it does not announce new winners before
-the results and required checks have been reviewed.
+This comparison tests whether shorter training histories help the fixed
+model families. It preserves the December 10, 2026 reviewed choices and
+reports the model and window together for each target and horizon.
 
 ## Run from the provisioned working project
 
-```powershell
-.\.venv\Scripts\python.exe run_recent_forecasting.py --stage all
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe run_pipeline.py --stage validate
+From the project root in the activated environment, run the
+[forecasting workflow](forecasting_walkthrough.md).
+
+```text
+python c_modeling/c0_one_click.py
 ```
 
-On macOS/Linux use `.venv/bin/python`. Stop on failure. The configuration is
-[`forecasting_recent_windows.json`](../config/forecasting_recent_windows.json).
-The stages are `inputs`, `county`, `zip`, `finance`, and `summarize`, in that order;
-run individual stages only when their dependencies are available and match the
-live database. The default output is `output/forecasting/live_refresh_2026_12_10/`.
-The command fits models; it does not download provider releases or publish to Git.
-
-The runner rejects changed configurations in an existing output directory before
-overwriting its saved configuration; use a new directory for a changed experiment.
-Standalone stages verify dependency completion receipts and canonical database
-identities. Summarization also checks the county/ZIP configurations and score/
-forecast hashes, plus the financing configuration and evidence hashes. A stage
-receives a completion receipt only after its canonical before/after identity
-matches. A refreshed database therefore requires rerunning stale dependencies;
-an unchanged database during summarization alone does not validate old results.
+Read `recent/` inside the printed `output/forecasting/run_<timestamp>/`.
+The workflow uses [forecasting_recent_windows.json](../config/forecasting_recent_windows.json)
+to define the study and [recent_run.py](../src/forecasting/recent_run.py)
+to fit and summarize the county, ZIP and finance models. It checks the
+database identity before and after fitting. Each run has its own directory.
+The archived example `output/forecasting/live_refresh_2026_12_10/` supplied
+the published comparison. A fresh run uses its own inputs and outputs.
 
 The actual writable `database/housing.duckdb` is the input source. The run checks
 nonmissing facts, exact source lineage and constructed-input reconciliation.
@@ -124,9 +114,8 @@ hindsight diagnostics; they never replace validation selections. The overall
 diagnostic also includes AR(3) and no change. A delayed M7 input can leave an
 outcome already realized at its latest joint origin; that evidence is reported
 separately rather than treated as another independent selection period.
-Complete `pytest` and `run_pipeline.py --stage validate`, inspect failures and
-review the report before describing the new experiment as complete or publishing
-its results.
+Check `completed.json` in the run directory and review failures, validation
+evidence and the comparison tables before publishing any update.
 
 ## Joint model and window report
 
@@ -135,9 +124,9 @@ location cohort. This differs from the earlier window-only comparison, which
 could select different families for different locations within each window.
 Do not attach the old blended policy errors to a single family.
 
-The matched cohorts contain eight counties (six for rent), 274 value ZIPs and
-90 rent ZIPs. They are the common available policy cohorts across all three
-windows, with complete validation and later origins. Candidate pairs must have
+The December 10 comparison matched eight counties (six for rent), 274 home-value
+ZIPs and 90 rent ZIPs across the three windows, with complete validation and
+later origins. Candidate pairs must have
 complete finite errors across that same cohort and stable validation fits.
 Rank by median validation RMSE, median MAE, estimator simplicity and window
 order. Later errors do not determine this selection. Separately rank eligible,
@@ -147,18 +136,15 @@ minimize MAE. Current fit coverage is diagnostic rather than a historical
 ranking gate. No-change forecasts tie across windows, so display the window
 as not applicable. The existing location-specific deployment choices are unchanged.
 
-Rebuild the compact evidence after a verified fresh run:
+The [summary code](../c_modeling/c3_model_summaries.py) automatically reads
+the same run's verified historical scores and writes `recent/joint_review/`.
+Open `joint_model_window_winners.csv` for the ranked choices,
+`joint_model_window_candidates.csv` for alternatives and
+`joint_model_window_cohorts.csv` for membership. The transformation log and
+manifest record the calculation and input hashes.
 
-```powershell
-.\.venv\Scripts\python.exe -m src.forecasting.recent_evidence --run output/forecasting/live_refresh_2026_12_10 --output output/forecasting/recent_window_review
-```
-
-The review reducer reads saved verified scores, not raw observations, and emits
-candidate/winner/cohort CSVs, a transformation log and source/output hashes.
-It does not compose or render documents. The finished Word report is retained;
-document-generation code is excluded from the repository.
-Only this small evidence bundle and the final DOCX are allowlisted in Git.
-[`forecasting_recent_publication.json`](../config/forecasting_recent_publication.json)
-defines the published document/evidence paths and exact reviewed artifact list.
-Full forecasts, native input panels, raw archives and the writable DuckDB remain
-separately provisioned local working data.
+The [reviewed evidence](../output/forecasting/recent_window_review/) and
+[publication configuration](../config/forecasting_recent_publication.json)
+describe the original report. A new run writes numerical results locally.
+The ignored full forecasts, native input panels, raw archives and writable
+DuckDB require separate provisioning or local generation.

@@ -2,12 +2,11 @@
 
 ``build(root, out)`` writes four CSVs plus a manifest; it never fits a model,
 changes DuckDB, reads archived raw data or treats a calendar as ingestion proof.
-Saved model dates describe the published run. Coverage describes one explicit
+Saved model dates describe the selected run. Coverage describes one explicit
 read transaction against the currently installed database and may differ.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -202,10 +201,8 @@ def _source_freshness(facts, finance, calendar, as_of, audited_at):
     return pd.DataFrame(rows)
 
 
-def _finance_freshness(root, panel, finance, as_of, audited_at):
+def _finance_freshness(final_output, panel, finance, as_of, audited_at):
     rows = []
-    final_config=json.loads((root/"config/forecasting_finalization.json").read_text(encoding="utf-8"))
-    final_output=root/final_config["output_directory"]
     m5_fits=_read_csv(final_output/"m5/current_forecasts.csv")
     m5_fits=m5_fits[m5_fits.model_id.eq("M5_payment_20pct")]
     if m5_fits.empty:
@@ -264,16 +261,24 @@ def _finance_freshness(root, panel, finance, as_of, audited_at):
     return pd.DataFrame(rows)
 
 
-def build(root: Path, out: Path) -> dict:
-    """Generate the documented freshness CSV schema from a read-only snapshot."""
+def build(root: Path, out: Path, *, run_dir: Path | None = None) -> dict:
+    """Audit saved fits against live coverage in one read-only transaction."""
     root, out = Path(root), Path(out)
-    current = root/"output/forecasting/current"
+    if run_dir is None:
+        current = root / "output/forecasting/current"
+        imputed_file = "imputed_inputs.csv"
+        fixed = json.loads((root / "config/forecasting_finalization.json").read_text(encoding="utf-8"))
+        final_output = root / fixed["output_directory"]
+    else:
+        current = run_dir / "interpolation"
+        imputed_file = "inputs/interpolated_input_values.csv"
+        final_output = run_dir / "fixed"
     calendar_path = root/"config/source_release_calendar.json"
     calendar = json.loads(calendar_path.read_text(encoding="utf-8"))
     as_of = calendar["client_as_of"]
     choices = _read_csv(current/"current_model_choices.csv")
     forecasts = _read_csv(current/"current_forecasts.csv")
-    imputed = _read_csv(current/"imputed_inputs.csv")
+    imputed = _read_csv(current / imputed_file)
     if choices.duplicated(KEY).any():
         raise ValueError("Duplicate selected geography/target/horizon")
     saved_fits = _saved_fit_map(forecasts)
@@ -360,7 +365,7 @@ def build(root: Path, out: Path) -> dict:
     frames={"selected_model_data_periods.csv":pd.DataFrame(period_rows),
             "model_input_freshness.csv":pd.DataFrame(input_rows),
             "source_freshness.csv":_source_freshness(facts,finance,calendar,as_of,audited_at),
-            "financing_data_freshness.csv":_finance_freshness(root,panel,finance,as_of,audited_at)}
+            "financing_data_freshness.csv":_finance_freshness(final_output,panel,finance,as_of,audited_at)}
     out.mkdir(parents=True,exist_ok=True)
     for name, frame in frames.items():
         frame.to_csv(out/name,index=False)
@@ -370,7 +375,7 @@ def build(root: Path, out: Path) -> dict:
         saved_run_matches_live_canonical_facts=matches_saved,
         saved_preservation_fact_count=preservation["after_fact_count"],saved_preservation_fact_hash=str(preservation["after_fact_hash"]),
         source_release_calendar="config/source_release_calendar.json",calendar_sha256=_sha(calendar_path),
-        saved_current_inputs={name:_sha(current/name) for name in ["current_model_choices.csv","current_forecasts.csv","imputed_inputs.csv","canonical_preservation.json"]},
+        saved_current_inputs={name:_sha(current/name) for name in ["current_model_choices.csv","current_forecasts.csv",imputed_file,"canonical_preservation.json"]},
         files={name:dict(rows=len(frame),columns=list(frame.columns),sha256=_sha(out/name)) for name,frame in frames.items()},
         limitations=["Coverage reflects one read-only transaction; a concurrent refresh may publish later.",
             "Latest simultaneous completed month is an endpoint candidate, not proof of gap-free training or estimability.",
@@ -393,17 +398,3 @@ def build(root: Path, out: Path) -> dict:
         "saved_run_matches_live_canonical_facts":"Whole canonical fact count/hash equality with the saved preservation audit; finance derived tables are separately audited and are not included in that fact identity."}
     (out/"model_freshness_manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     return manifest
-
-
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root",type=Path,default=Path.cwd())
-    parser.add_argument("--output",type=Path,default=Path("output/forecasting/model_scorecard_2026_12_10"))
-    args=parser.parse_args()
-    result=build(args.root,args.output)
-    print(json.dumps({"database_read_only":True,"saved_run_matches_live_canonical_facts":result["saved_run_matches_live_canonical_facts"],
-                      "files":{name:value["rows"] for name,value in result["files"].items()}},indent=2))
-
-
-if __name__ == "__main__":
-    main()

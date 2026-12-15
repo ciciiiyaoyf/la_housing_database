@@ -1,7 +1,3 @@
-# Keep the launchers readable by their native shells.
-one_click_forecasting.cmd text eol=crlf
-one_click_forecasting.command text eol=lf
-
 # Preserve report byte offsets and the published evidence checksum contract.
 *.pdf binary
 *.docx binary
@@ -40,7 +36,7 @@ output/forecasting/tuned_review/*.csv -text whitespace=cr-at-eol,-blank-at-eof
 output/forecasting/tuned_review/*.json -text whitespace=cr-at-eol,-blank-at-eof
 
 # Keep the recorded tuning source/config/dictionary file hashes stable on checkout.
-run_tuned_forecasting.py text eol=lf
+c_modeling/*.py text eol=lf
 config/forecasting_tuning.json text eol=lf
 metadata/tuned_forecast_dictionary.csv text eol=lf
 src/forecasting/tuning_core.py text eol=lf

@@ -54,7 +54,7 @@ def identity(database):
 
 def test_persisted_layer_preserves_originals_and_every_anchor_lineage(source_database, tmp_path):
     before = identity(source_database)
-    layer = prepare_layer(source_database, tmp_path / "audit")
+    layer = prepare_layer(source_database, tmp_path / "audit", project_root=tmp_path)
     assert identity(source_database) == before
     assert len(layer) == 9 and layer.original_value.isna().all()
     assert layer.is_imputed.all() and layer.is_interpolated.all()
@@ -64,6 +64,7 @@ def test_persisted_layer_preserves_originals_and_every_anchor_lineage(source_dat
         assert layer[f"{label}_checksum_sha256"].str.len().eq(64).all()
         assert layer[f"{label}_archive_path"].notna().all()
     manifest = json.loads((tmp_path / "audit/interpolation_layer_manifest.json").read_text())
+    assert manifest["configuration"]["output_directory"] == "audit"
     assert manifest["canonical_facts_unchanged"]
     assert manifest["canonical_fact_hash_before"] == manifest["canonical_fact_hash_after"]
     assert (tmp_path / "audit/interpolation_variable_dictionary.csv").exists()

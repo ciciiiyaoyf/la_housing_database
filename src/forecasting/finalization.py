@@ -184,14 +184,13 @@ def assemble(root,out,*,as_of='2026-12-10'):
 def package_delivery(root,out,*,as_of='2026-12-10'):
     """Package native code, explicit CSV inputs and audit evidence; no DuckDB copy."""
     slug=as_of.replace('-','_')
-    destination=root/f'output/forecasting/BVAR_Stata_Delivery_{slug}.zip'
+    destination=out.parent/f'BVAR_Stata_Delivery_{slug}.zip'
     files=[p for p in (root/'stata').rglob('*') if p.is_file() and
            p.suffix in {'.do','.py','.md'} and '__pycache__' not in p.parts]
     files+=list((out/'stata_input').rglob('*.csv'))+list((out/'stata_input').glob('*.json'))
     files += [root/'config/forecasting_finalization.json',root/'config/forecasting_m5_finalization.yaml',root/'metadata/final_forecast_dictionary.csv',
               root/'docs/forecasting_finalization.md']
-    for name in ['final_summary_table.csv','task_status.csv','qa_results.json','stata_static_contract_audit.json','stata_point_reconciliation.json',
-                 'pytest.log','pipeline_validate.log','end_to_end.log','archive_permission_retry.json',
+    for name in ['final_summary_table.csv','task_status.csv','stata_static_contract_audit.json','stata_point_reconciliation.json',
                  'resolved_config.json','previous_run_comparison.csv','march_2027_selected_forecasts.csv',
                  'bvar_vs_baselines_by_location.csv','bvar_vs_baselines_summary.csv','input_database_audit.json',
                  'previous_delivery_checksums.json','preservation_verification.json','finance_rerun_verification.json']:
@@ -199,13 +198,14 @@ def package_delivery(root,out,*,as_of='2026-12-10'):
         if path.exists():files.append(path)
     for sub in ['zip','county','m5','m7','operational']:
         for p in (out/sub).glob('*'):
-            if p.is_file() and any(word in p.name for word in ['provenance','coverage','lineage','dictionary','transformation','summary','selection_lock','operational_policy','selected','current_forecasts','retained_metrics','retained_forecasts','matched_comparison','failed_jobs','fit_failures','fit_diagnostics','verification','all_zip_outcome_status','target_selection_status','march_2027_forecasts']):
+            if p.is_file() and p.suffix in {'.csv','.json'} and any(word in p.name for word in ['provenance','coverage','lineage','dictionary','transformation','summary','selection_lock','operational_policy','selected','current_forecasts','retained_metrics','retained_forecasts','matched_comparison','failed_jobs','fit_failures','fit_diagnostics','verification','all_zip_outcome_status','target_selection_status','march_2027_forecasts']):
                 files.append(p)
     missing=[str(p) for p in files if not p.exists()]
     if missing:raise FileNotFoundError('Missing delivery artifact: '+str(missing))
     note=(f'Native Stata research forecasting delivery - {as_of}\n\n'
           'Stata is not bundled. A licensed Stata 17+ installation is required. Native execution is UNVERIFIED.\n'
-          'Extract this archive preserving directories. In Stata run: do "stata/run_all.do" "FULL_EXTRACTED_ROOT"\n'
+          'Extract this archive preserving directories. In Stata run the following command.\n'
+          f'do "stata/run_all.do" "FULL_EXTRACTED_ROOT" "" "" "0" "{out.relative_to(root).as_posix()}"\n'
           'Read stata/README.md first. Run one geography, reconcile points, then the full frozen schedule.\n'
           'The CSV inputs and Python point references are provided. Stata estimates from levels, not imported coefficients.\n'
           'No database snapshot, raw archive, license key, legacy installer or Stata executable is included.\n'

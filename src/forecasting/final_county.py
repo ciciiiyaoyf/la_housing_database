@@ -1,11 +1,10 @@
 """Fixed-specification county finalization from nonmissing live DuckDB inputs.
 
-Reproduce with ``python -m src.forecasting.final_county``. Historical results
+Run through c_modeling/c0_one_click.py. Historical results
 are revised-history assessments, never an untouched or real-time final test.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -428,25 +427,10 @@ def run_county(database: Path, output: Path, *, as_of=AS_OF, example_target="202
          selected_assignments=len(selected), selection_estimator_counts=selected.estimator.value_counts().to_dict(),
          current_rows=len(current), production_ready=False, independent_final_test_available=False))
     export_stata_input(output, predictions, metrics, selected, specs, as_of=as_of)
-    dump(output / "calculation_manifest.json", dict(command=f'.venv\\Scripts\\python.exe -m src.forecasting.final_county --database "{Path(database)}" --output "{output}" --as-of {as_of} --example-target {target_period}',
+    dump(output / "calculation_manifest.json", dict(command="python c_modeling/c0_one_click.py",
          module_sha256=sha256(__file__), kernel_sha256=sha256(Path(__file__).with_name("final_core.py")),
          input_sha256=sha256(output / "fact_inputs_and_provenance.csv"),
          files={p.relative_to(output).as_posix(): sha256(p) for p in output.rglob("*") if p.is_file() and p != output / "calculation_manifest.json"},
          no_raw_archive_inputs=True, source_metadata_fields=["source_vintage", "retrieved_at", "checksum_sha256", "source_filename", "geo_id"],
          information_warning="All historical validation/assessment uses revised histories; final independent evaluation remains future work"))
     return selected
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database", type=Path, default=Path("database/housing.duckdb"))
-    parser.add_argument("--output", type=Path, default=Path("output/forecasting/finalization_2026_12_10/county"))
-    parser.add_argument("--as-of", default=AS_OF)
-    parser.add_argument("--example-target", default="2027-03")
-    args = parser.parse_args()
-    selected = run_county(args.database, args.output, as_of=args.as_of, example_target=args.example_target)
-    print(f"County validation choices saved: {len(selected)}; research status, no untouched final test.")
-
-
-if __name__ == "__main__":
-    main()

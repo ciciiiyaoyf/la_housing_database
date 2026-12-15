@@ -5,7 +5,6 @@ documents, canonical facts and archived raw sources are never overwritten.
 """
 from __future__ import annotations
 
-import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import hashlib
 import itertools
@@ -275,7 +274,7 @@ def run(root,config_path,stage,workers=4,resume=False,limit=None):
         raise ValueError('Live database changed; choose a new run output directory')
     dump(output/'resolved_config.json',config);dump(output/'live_database_identity.json',before)
     if stage=='inputs':
-        prepare_layer(database,output/'macro_inputs',root/'config/forecasting_interpolation.json')
+        prepare_layer(database, output/'macro_inputs', root/'config/forecasting_interpolation.json', root)
         result={'macro_layer':'rebuilt with unchanged authorization'}
     elif stage in ('county','zip'):
         directory=output/stage;directory.mkdir(exist_ok=True)
@@ -323,18 +322,3 @@ def run(root,config_path,stage,workers=4,resume=False,limit=None):
         canonical_facts_unchanged=True,source_code_sha256=source_hash,
         config_sha256=hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest(),result=result))
     return result
-
-
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config',type=Path,default=Path('config/forecasting_tuning.json'))
-    parser.add_argument('--stage',choices=['inputs','county','zip','finance','summarize'],required=True)
-    parser.add_argument('--workers',type=int,default=4)
-    parser.add_argument('--resume',action='store_true')
-    parser.add_argument('--limit-geographies',type=int)
-    args=parser.parse_args()
-    if args.workers<1:parser.error('workers must be positive')
-    print(json.dumps(run(Path.cwd(),args.config,args.stage,args.workers,args.resume,args.limit_geographies),indent=2))
-
-
-if __name__=='__main__':main()

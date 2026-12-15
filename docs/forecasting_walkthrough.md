@@ -6,7 +6,7 @@ perform on earlier forecasts?**
 
 You can [follow a reviewed example](#5-read-one-forecast-and-its-errors) directly
 on GitHub. To fit the models yourself, use the full working project and the
-[one-click launcher](../one_click_forecasting.py).
+[C0 forecasting script](../c_modeling/c0_one_click.py).
 
 ## 1. Understand what gets forecast
 
@@ -49,7 +49,7 @@ and [tuning dictionary](../metadata/tuned_forecast_dictionary.csv).
 
 1. [Clone the repository](../README.md#1-install-the-tools-and-clone-the-project)
    or open your existing checkout. Run commands from the folder containing
-   `one_click_forecasting.py`.
+   `c_modeling/` and `requirements.txt`.
 2. Use Python 3.11+ and the project's `.venv`. Create the environment if missing
    and install [requirements.txt](../requirements.txt) using the appropriate
    block below. Reuse your environment if it already exists.
@@ -66,71 +66,70 @@ and [tuning dictionary](../metadata/tuned_forecast_dictionary.csv).
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
 **macOS or Linux Terminal**
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-## 3. Check the inputs and run everything
+When you open another terminal, repeat the activation line for your platform.
 
-**Windows** users can double-click [one_click_forecasting.cmd](../one_click_forecasting.cmd).
-**Mac** users can open [one_click_forecasting.command](../one_click_forecasting.command)
-from their checkout. Both use the project's local Python. The equivalent terminal
-commands below also work when the operating system restricts double-click launchers.
+## 3. Run all forecasts
 
-| Action | Windows PowerShell | macOS or Linux Terminal |
-|---|---|---|
-| Preview the exact commands without opening DuckDB | `.\.venv\Scripts\python.exe one_click_forecasting.py --dry-run` | `.venv/bin/python one_click_forecasting.py --dry-run` |
-| Check live inputs without fitting or writing | `.\.venv\Scripts\python.exe one_click_forecasting.py --check` | `.venv/bin/python one_click_forecasting.py --check` |
-| **Run all Python forecasting** | `.\.venv\Scripts\python.exe one_click_forecasting.py` | `.venv/bin/python one_click_forecasting.py` |
+From the project root in the activated environment, run this one command.
 
-Only the last row is required after setup. The input check runs automatically.
-It inspects nonmissing housing coverage, macro anchors, finance inputs and
-lineage. It compares the current facts with the reviewed tuning run. A different
-fingerprint means the results may change, even under the same cutoff.
+```bash
+python c_modeling/c0_one_click.py
+```
 
-The full run prints each step and stops on the first failure. Allow time for
-the ZIP search. The reviewed run involved over a million model fits. Keep the
-terminal open. Use `--workers 2` to reduce parallel tuning work on a smaller
-computer. The default is four workers.
+[C0](../c_modeling/c0_one_click.py) prints the active stage and stops if a
+required check fails. The [numbered files](../c_modeling/README.md) are
+internal steps. Keep the terminal open through the ZIP search. The reviewed
+study evaluated over a million fits.
 
-The fixed and window comparisons use December 10, 2026 settings. Tuning defaults
-to the reviewed December 11 cutoff. For example, adding `--tuned-as-of 2026-12-15`
-changes only the tuning cutoff. It cannot acquire missing releases or reconstruct
-what a forecaster knew on a historical date.
+1. **[C1 checks the inputs](../c_modeling/c1_prepare_inputs.py).** Read the
+   nonmissing county and postal ZIP counts printed in the terminal. C1 also
+   checks the October macro estimates' source months, finance inputs and
+   lineage, runs structural validation and compares the live data with the
+   reviewed study. Check warnings in `output/qa/qa_summary.csv`.
+2. **[C2 fits and backtests the models](../c_modeling/c2_model_train.py).**
+   It runs the historical exercises, fixed models, approved macro estimates,
+   recent training windows and [tuning grid](../c_modeling/tuning.py). The
+   historical exercises are separate comparisons. Their predictions never
+   become inputs to other studies.
+3. **[C3 builds the summaries](../c_modeling/c3_model_summaries.py).** It
+   scores this run's choices, audits source dates and compares training
+   windows on matched locations. C0 rechecks the canonical observations and
+   writes `completed.json` only after all three stages succeed.
 
-**Local files that change.** Validation updates the QA reports and DuckDB
-quality tables. The models rebuild the separate macro table. Repeated runs
-regenerate the local historical, fixed, interpolation, scorecard and window
-outputs and two local Stata handoff ZIPs. Preserve earlier local results you need
-before running. Tuning creates a fresh `output/forecasting/rerun_<timestamp>/`
-directory. Save that path from the terminal. The launcher leaves the Git-tracked
-`current/`, `recent_window_review/` and `tuned_review/` results alone.
+Save the printed path, usually `output/forecasting/run_<timestamp>/`. Look
+for the following files **inside that folder**.
 
-### What each step produces
+| Question | File |
+|---|---|
+| What settings won for each location and horizon? | `tuned/summary/best_bvar_by_location.csv` |
+| How do the tuned BVARs compare with benchmarks? | `tuned/summary/performance_overview.csv` |
+| What did the historical exercises show? | `historical/week1/selections.csv` and `historical/payment/metrics.csv` |
+| What did the fixed models predict before and after macro estimates? | `fixed/final_summary_table.csv` and `interpolation/current_forecasts.csv` |
+| How accurate and up to date are the fixed choices? | `scorecard/selected_model_accuracy.csv` and `scorecard/selected_model_data_periods.csv` |
+| Which model and window worked best together? | `recent/joint_review/joint_model_window_winners.csv` |
 
-All paths in the last column are relative to `output/forecasting/` except the
-QA report. Use `--dry-run` for the exact individual commands in execution order.
+The default fixed and recent comparisons use December 10, 2026 settings.
+Tuning uses the reviewed December 11 cutoff. [C0 settings](../c_modeling/README.md#run-settings)
+control the parallel workers, tuning cutoff and destination. Every launch
+runs all three stages. A different cutoff cannot supply a missing release
+or reconstruct a historical data vintage.
 
-| Step | Python entry point | Where to look first |
-|---|---|---|
-| 1 | [Validate the working project](../run_pipeline.py) | `output/qa/qa_summary.csv`. Structural errors stop the run. Review warnings. |
-| 2 | [Historical single-series exercises](../run_forecasting.py) | `historical/week1/selections.csv` and `accuracy.csv` |
-| 3 | [Earlier LA payment comparison](../run_payment_forecasting.py) | `historical/payment/metrics.csv` compares 10% and 20% down. |
-| 4 | [Fixed models and interpolation](../run_final_forecasting.py) | `finalization_2026_12_10/final_summary_table.csv` and `interpolation_2026_12_10/current_forecasts.csv`. This includes the retained 20% M5, M7, operational selection and [interpolation](../run_interpolated_forecasting.py) once. |
-| 5 | [Accuracy and freshness scorecard](../run_model_scorecard.py) | `model_scorecard_2026_12_10/selected_model_accuracy.csv` scores the regenerated fixed results. The freshness audit compares the **published** choices with live inputs using the saved release calendar. |
-| 6 | [Training-window comparison](../run_recent_forecasting.py) | `live_refresh_2026_12_10/summary/target_overview.csv` compares full, 60-month and 48-month windows. |
-| 7 | [Matched model and window comparison](../src/forecasting/recent_evidence.py) | `live_refresh_2026_12_10/joint_review/joint_model_window_winners.csv` compares the same locations across windows. |
-| 8 | [Tuning runner](../scripts/rerun_tuned.py) → [five tuning stages](../run_tuned_forecasting.py) | Open `summary/best_bvar_by_location.csv` and `summary/performance_overview.csv` in the printed `rerun_...` folder. |
-
-The two historical exercises are separate comparisons. Their predictions never
-become inputs to the fixed, recent or tuned models. To run just the tuning
-study, use `python scripts/rerun_tuned.py` in the activated environment.
+Validation updates the QA reports and database quality tables. The models
+rebuild the separate macro table. Each run preserves earlier folders and
+the reviewed GitHub results. See the [output guide](../output/README.md)
+for the full directory layout.
 
 ## 4. Follow model selection from observations to forecasts
 
@@ -184,15 +183,15 @@ Filter `geo_id` to `ZIP_90001`, `target_name` to `Home value` and `horizon` to `
 **Retrieve the point forecast from your local run.** After the launcher
 finishes, start the DuckDB CLI in the project root using
 `.\.venv\Scripts\duckdb.exe` or `.venv/bin/duckdb`. In the SQL below replace
-both `rerun_EXAMPLE` entries with your printed directory name. The Parquet
+both `run_EXAMPLE` entries with your printed directory name. The Parquet
 file contains multiple policies. Joining the exact selected candidate avoids
 mistaking a benchmark or sensitivity result for the primary prediction.
 
 ```sql
 SELECT b.geo_id, b.target_name, b.family, f.origin, f.horizon,
        f.target_month, round(f.predicted, 2) AS forecast_usd
-FROM read_csv_auto('output/forecasting/rerun_EXAMPLE/summary/local_best_bvar.csv') b
-JOIN read_parquet('output/forecasting/rerun_EXAMPLE/zip/selected_later_current_forecasts.parquet') f
+FROM read_csv_auto('output/forecasting/run_EXAMPLE/tuned/summary/local_best_bvar.csv') b
+JOIN read_parquet('output/forecasting/run_EXAMPLE/tuned/zip/selected_later_current_forecasts.parquet') f
   USING (geo_level, geo_id, spec_id, candidate_id, outcome, horizon)
 WHERE b.geo_id = 'ZIP_90001' AND b.outcome = 'p' AND b.horizon = 6
   AND b.current_usable AND f.phase = 'current' AND f.stable
@@ -200,37 +199,25 @@ WHERE b.geo_id = 'ZIP_90001' AND b.outcome = 'p' AND b.horizon = 6
 ```
 
 With the full December 11 study this returns **$587,327.04**. A new run can
-produce another value or no usable forecast. Check `summary/local_best_bvar.csv`
-for `current_status` and `zip/selected_later_current_failures.csv` for reasons.
-For a county query use the `county/` Parquet file and a county ID such as
+produce another value or no usable forecast. Check `tuned/summary/local_best_bvar.csv`
+for `current_status` and `tuned/zip/selected_later_current_failures.csv` for reasons.
+For a county query use the `tuned/county/` Parquet file and a county ID such as
 `COUNTY_06037`. Type `.quit` to close DuckDB.
 
 ## 6. Recover from an interruption or check Stata
 
-- **Missing project files or database lock.** Close other clients and follow
-  [workspace recovery](../scripts/README.md#repair-and-update-the-working-project).
-  If the database exists but Parquet products are missing, run
-  `python scripts/repair_workspace.py --apply --validate` in the activated
-  environment. Review failures before retrying.
-- **A full step fails.** The launcher prints the step and returns its nonzero
-  exit status. Check `output/qa/qa_failures.csv` for structural QA errors.
-  Partial directories can contain earlier files. Resolve the issue before
-  rerunning. Do not substitute raw files or edit score CSVs.
-- **Missing finance inputs.** The full launcher stops at the input check
-  with exit 2. The separate `python scripts/rerun_tuned.py` can run the core
-  county and ZIP study and report partial completion with exit 2. A partial
-  run cannot supply the full Stata export.
-- **Interrupted tuning.** If step 8 already printed a directory, run
-  `python scripts/rerun_tuned.py --resume output/forecasting/rerun_EXAMPLE --workers 4`
-  in the activated environment. Replace the folder name. Only verified work
-  with matching code, inputs and settings is reused.
-- **New observations beyond the dated studies.** Fixed M5 rejects months
-  after its configured month. A new official October 2025 macro value also
-  requires review of the interpolation rule. Keep those checks intact. For
-  newer data compatible with the macro rule, use the separate tuned runner
-  with `--as-of YYYY-MM-DD`.
+- **Database lock or missing local files.** Close all database sessions.
+  Follow [workspace recovery](../scripts/README.md#repair-and-update-the-working-project).
+  If C1 reports missing finance inputs or lineage, provision and validate
+  the required data in DuckDB before running again.
+- **Structural error.** Review the terminal message and
+  `output/qa/qa_failures.csv`. Payment data extending past the fixed study
+  month or a new official October 2025 macro observation require a review of
+  those dated study settings. Keep the source observations intact.
+- **Interrupted run.** Treat any folder without `completed.json` as incomplete.
+  Fix the cause and repeat [the C0 command](#3-run-all-forecasts) with a
+  fresh destination. C0 always starts at C1. It never resumes a partial fit.
 - **Stata reproduction.** Use the [Stata and Python file map](../stata/README.md#stata-and-python-file-map)
-  and [instructions for the new run directory](../stata/README.md#using-a-new-python-rerun).
-  Stata refits Python's selected specifications from exported levels. The
-  launcher does not open Stata. Native execution and point reconciliation
-  still require licensed Stata 17+.
+  and [instructions for a completed run](../stata/README.md#using-a-new-python-rerun).
+  Stata independently refits the frozen Python choices from exported levels.
+  Native execution and point reconciliation require licensed Stata 17+.

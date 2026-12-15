@@ -1,73 +1,157 @@
-"""Test the complete launch sequence without re-estimating the housing models."""
+"""The single forecasting command owns all stages and one fresh output folder."""
 
 from datetime import date
 import json
+from pathlib import Path
 import subprocess
 import sys
 
 import duckdb
 import pytest
 
-import one_click_forecasting as launcher
+from c_modeling import c0_one_click as launcher
+from c_modeling import c1_prepare_inputs as prepare
+from c_modeling import c2_model_train as train
+from c_modeling import c3_model_summaries as summarize
+from c_modeling import tuning
+from src.forecasting import recent_run
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     root = tmp_path / "project with spaces"
     (root / "config").mkdir(parents=True)
-    (root / "config/forecasting_recent_windows.json").write_text(
-        json.dumps({"output_directory": "output/forecasting/windows"}), encoding="utf-8")
-    monkeypatch.setattr(launcher, "ROOT", root)
+    monkeypatch.setattr(launcher, "PROJECT_ROOT", root)
     monkeypatch.chdir(tmp_path)
     return root
-
-
-def test_dry_run_works_without_inputs_or_environment(project, monkeypatch, capsys):
-    monkeypatch.setattr(launcher, "preflight", lambda *args: pytest.fail("opened DuckDB"))
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kw: pytest.fail("ran a command"))
-    assert launcher.main(["--dry-run"]) == 0
-    output = capsys.readouterr().out
-    assert "run_final_forecasting.py --stage all" in output
-    assert "scripts/rerun_tuned.py --workers 4" in output
-    assert "finished" not in output
-    assert not (project / "output").exists()
 
 
 def test_missing_db_stops_without_creating_one(project, capsys):
     assert launcher.main([]) == 1
     assert "housing.duckdb" in capsys.readouterr().err
     assert not (project / "database").exists()
+    assert not (project / "output").exists()
 
 
-def test_validation_cutoff_is_checked_before_any_fit(project, capsys):
+def test_validation_cutoff_is_checked_before_any_fit(project, monkeypatch, capsys):
     (project / "database").mkdir()
     (project / "database/housing.duckdb").touch()
     (project / "config/forecasting_finalization.json").write_text("{}")
-    (project / "config/forecasting_tuning.json").write_text(
-        json.dumps({"validation_origins": ["2023-10"], "horizons": [3, 6, 12]}))
+    monkeypatch.setattr(tuning, "settings", lambda root, cutoff: {
+        "validation_origins": ["2023-10"], "horizons": [3, 6, 12], "as_of": str(cutoff)})
     assert launcher.main(["--tuned-as-of", "2024-10-01"]) == 1
     assert "2024-10-31" in capsys.readouterr().err
 
 
-def test_check_does_not_run_models_or_qa(project, monkeypatch):
-    called = []
-    monkeypatch.setattr(launcher, "preflight", lambda *args: called.append(args) or 0)
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kw: pytest.fail("ran a command"))
-    assert launcher.main(["--check", "--tuned-as-of", "2026-12-15"]) == 0
-    assert called == [(project, date(2026, 12, 15))]
+@pytest.mark.parametrize("args", [
+    ["--stage", "county"], ["--check"], ["--dry-run"], ["--workers", "0"],
+    ["--run-root", "output/forecasting/current"], ["--run-root", "data/raw/example"],
+    ["--run-root", "output/forecasting/../../elsewhere"], ["--run-root", "output/forecasting"],
+])
+def test_invalid_settings_or_alternative_execution_rejected(project, args):
+    with pytest.raises(SystemExit) as error:
+        launcher.main(args)
+    assert error.value.code == 2
+    assert not (project / "output").exists()
 
 
-def test_no_unvalidated_or_partial_run(project, monkeypatch, capsys):
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kw: pytest.fail("ran a command"))
-    monkeypatch.setattr(launcher, "preflight", lambda *args: 2)
-    assert launcher.main([]) == 2
+def test_single_public_entry_and_stata_map():
+    root = launcher.PROJECT_ROOT
+    entry = root / "c_modeling/c0_one_click.py"
+    assert not list(root.glob("run_*forecasting.py"))
+    assert not list(root.glob("one_click_forecasting.*"))
+    assert not (root / "run_model_scorecard.py").exists()
+    assert not (root / "scripts/rerun_tuned.py").exists()
+    for folder in (root / "c_modeling", root / "src/forecasting"):
+        for module in folder.glob("*.py"):
+            if module != entry:
+                text = module.read_text(encoding="utf-8")
+                assert "__main__" not in text and "ArgumentParser(" not in text, module
+    guide = (root / "stata/README.md").read_text(encoding="utf-8")
+    for file in (root / "stata").glob("*.do"):
+        assert f"]({file.name})" in guide
 
-    def locked(*args):
-        raise duckdb.IOException("database is locked")
 
-    monkeypatch.setattr(launcher, "preflight", locked)
+def test_script_resolves_project_from_another_directory(tmp_path):
+    command = [sys.executable, str(launcher.PROJECT_ROOT / "c_modeling/c0_one_click.py"), "--help"]
+    result = subprocess.run(command, cwd=tmp_path, text=True, capture_output=True, check=True)
+    assert "--run-root" in result.stdout
+    assert "--stage" not in result.stdout
+
+
+@pytest.fixture
+def chain(project, monkeypatch):
+    calls = []
+    live = {"canonical_rows": 10}
+
+    def check(root, *, tuned_as_of):
+        calls.append(("c1", root, tuned_as_of))
+        return live
+
+    def fit(root, output, *, workers, tuned_as_of):
+        assert (output / "request.json").exists()
+        calls.append(("c2", root, output, workers, tuned_as_of))
+
+    def report(root, output):
+        calls.append(("c3", root, output))
+
+    monkeypatch.setattr(prepare, "run", check)
+    monkeypatch.setattr(train, "run", fit)
+    monkeypatch.setattr(summarize, "run", report)
+    monkeypatch.setattr(recent_run, "identity", lambda db: live)
+    return calls
+
+
+def test_one_command_passes_the_same_folder_through_all_stages(project, chain):
+    relative = "output/forecasting/run_one"
+    output = project / relative
+    output.mkdir(parents=True)
+    cutoff = date(2026, 12, 15)
+    args = ["--workers", "2", "--tuned-as-of", str(cutoff), "--run-root", relative]
+    assert launcher.main(args) == 0
+    assert chain == [
+        ("c1", project, cutoff), ("c2", project, output, 2, cutoff), ("c3", project, output)]
+    receipt = json.loads((output / "completed.json").read_text())
+    assert receipt["stages"] == ["C1", "C2", "C3"]
+    with pytest.raises(SystemExit):
+        launcher.main(args)
+    assert len(chain) == 3
+
+
+def test_default_runs_are_isolated(project, chain):
+    assert launcher.main([]) == launcher.main([]) == 0
+    assert len(list(project.glob("output/forecasting/run_*/completed.json"))) == 2
+    assert chain[1][2] != chain[4][2]
+
+
+def test_interrupted_receipt_is_never_published(project, chain, monkeypatch):
+    write_json = json.dump
+
+    def interrupt_receipt(value, stream, **options):
+        if "completed_at" in value:
+            stream.write("{")
+            raise OSError("interrupted write")
+        write_json(value, stream, **options)
+
+    monkeypatch.setattr(json, "dump", interrupt_receipt)
     assert launcher.main([]) == 1
-    assert "database is locked" in capsys.readouterr().err
+    output = chain[1][2]
+    assert (output / "request.json").is_file()
+    assert not (output / "completed.json").exists()
+
+
+@pytest.mark.parametrize("failed_stage", ["C1", "C2", "C3", "drift"])
+def test_failures_never_report_completion(project, chain, monkeypatch, failed_stage):
+    def fail(*args, **kwargs):
+        raise ValueError("stopped")
+
+    if failed_stage == "drift":
+        monkeypatch.setattr(recent_run, "identity", lambda db: {"canonical_rows": 11})
+    else:
+        monkeypatch.setattr({"C1": prepare, "C2": train, "C3": summarize}[failed_stage], "run", fail)
+    assert launcher.main([]) == 1
+    assert len(chain) == {"C1": 0, "C2": 1, "C3": 2, "drift": 3}[failed_stage]
+    assert not list(project.glob("output/forecasting/*/completed.json"))
 
 
 def test_housing_check_requires_observations_within_geography_and_cutoff():
@@ -88,61 +172,8 @@ def test_housing_check_requires_observations_within_geography_and_cutoff():
             ) f(geo_id, variable_id, value, observation_date)
         """)
         with pytest.raises(ValueError, match="postal ZIP"):
-            launcher.check_housing(con, "2025-11-01")
-        launcher.check_housing(con, "2025-11-30")
+            prepare.check_housing(con, "2025-11-01")
+        prepare.check_housing(con, "2025-11-30")
         con.execute("UPDATE analytics.fact_housing_observation SET value=NULL WHERE variable_id='active_inventory'")
         with pytest.raises(ValueError, match="inventory"):
-            launcher.check_housing(con, "2025-11-30")
-
-
-def test_full_plan_reuses_existing_runners_in_order(project, monkeypatch):
-    calls = []
-    monkeypatch.setattr(launcher, "preflight", lambda *args: 0)
-
-    def run(command, *, cwd):
-        assert cwd == project and command[0] == sys.executable
-        calls.append(command[1:])
-        return subprocess.CompletedProcess(command, 0)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    assert launcher.main(["--workers", "2", "--tuned-as-of", "2026-12-15"]) == 0
-    assert calls == [
-        ["run_pipeline.py", "--stage", "validate"],
-        ["run_forecasting.py", "--output", "output/forecasting/historical/week1"],
-        ["run_payment_forecasting.py", "--output", "output/forecasting/historical/payment"],
-        ["run_final_forecasting.py", "--stage", "all"],
-        ["run_model_scorecard.py"],
-        ["run_recent_forecasting.py", "--stage", "all"],
-        ["-m", "src.forecasting.recent_evidence", "--run", "output/forecasting/windows",
-         "--output", "output/forecasting/windows/joint_review"],
-        ["scripts/rerun_tuned.py", "--workers", "2", "--as-of", "2026-12-15"],
-    ]
-
-
-@pytest.mark.parametrize("stop_at,code", [(1, 1), (4, 9), (8, 2)])
-def test_child_failure_stops_and_preserves_status(project, monkeypatch, capsys, stop_at, code):
-    commands = []
-    monkeypatch.setattr(launcher, "preflight", lambda *args: 0)
-
-    def run(command, *, cwd):
-        commands.append(command)
-        return subprocess.CompletedProcess(command, code if len(commands) == stop_at else 0)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    assert launcher.main([]) == code
-    assert len(commands) == stop_at
-    messages = capsys.readouterr()
-    assert f"Stopped at step {stop_at}" in messages.err
-    assert "All Python steps finished" not in messages.out
-
-
-def test_entry_points_and_stata_map():
-    root = launcher.ROOT
-    for _, args in launcher.steps(root, 4, None):
-        relative = args[1].replace(".", "/") + ".py" if args[0] == "-m" else args[0]
-        assert (root / relative).is_file()
-    for suffix in ["cmd", "command"]:
-        assert "one_click_forecasting.py" in (root / f"one_click_forecasting.{suffix}").read_text()
-    guide = (root / "stata/README.md").read_text(encoding="utf-8")
-    for file in (root / "stata").glob("*.do"):
-        assert f"]({file.name})" in guide
+            prepare.check_housing(con, "2025-11-30")

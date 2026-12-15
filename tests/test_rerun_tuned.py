@@ -1,21 +1,23 @@
-"""Exercise rerun orchestration with a tiny local database and no model fitting."""
+"""C2 tuning uses a fresh local study and calls all five stages internally."""
 from datetime import date
 import json
-import subprocess
 
 import duckdb
 import pytest
 
-from scripts import rerun_tuned as rerun
+from c_modeling import c1_prepare_inputs as prepare, tuning
 
 
 @pytest.fixture
-def workspace(tmp_path, monkeypatch):
+def workspace(tmp_path):
     review = tmp_path / "output/forecasting/tuned_review"
     review.mkdir(parents=True)
     (tmp_path / "config").mkdir()
     (tmp_path / "database").mkdir()
-    config = json.dumps({"as_of": "2026-12-11", "output_directory": "original", "lags": [1, 3, 6]})
+    config = json.dumps({"as_of": "2026-12-11", "output_directory": "original", "lags": [1, 3, 6],
+                         "validation_origins": ["2022-01"], "assessment_origins": ["2024-12"],
+                         "prior_lambdas": [0.2], "rate_modes": ["level", "difference"],
+                         "horizons": [3, 6, 12], "common_holdback": 6})
     (tmp_path / "config/forecasting_tuning.json").write_text(config)
     (review / "resolved_config.json").write_text(config)
     (review / "best_bvar_by_location.csv").write_text("reviewed")
@@ -35,73 +37,60 @@ def workspace(tmp_path, monkeypatch):
         """)
         con.execute("""CREATE TABLE analytics.housing_finance_monthly_rt AS SELECT
             '06037' AS county_fips, unnest(?) AS variable_id, ?::DATE AS information_cutoff_date,
-            1 AS value""", [[rerun.M6_VARIABLE, rerun.DEBT_VARIABLE], rerun.CUTOFF])
+            1 AS value""", [[prepare.M6_VARIABLE, prepare.DEBT_VARIABLE], prepare.CUTOFF])
         con.execute("""CREATE TABLE metadata.housing_finance_monthly_rt_lineage AS
             SELECT * FROM analytics.housing_finance_monthly_rt""")
-    (review / "live_database_identity.json").write_text(json.dumps(rerun.identity(db)))
+    (review / "live_database_identity.json").write_text(json.dumps(prepare.identity(db)))
+    output = tmp_path / "output/forecasting/run_example/tuned"
+    output.parent.mkdir()
+    return tmp_path, db, output
+
+
+def test_all_tuning_stages_run_in_order_with_one_config(workspace, monkeypatch):
+    root, db, output = workspace
     calls = []
 
-    def launch(command, *, cwd, check):
-        assert cwd == tmp_path and check
-        calls.append(command)
+    def run(project, cfg, stage, *, workers):
+        assert project == root and workers == 2 and cfg == output / "config.json"
+        assert json.loads(cfg.read_text())["as_of"] == "2026-12-15"
+        calls.append(stage)
+        if stage == "summarize":
+            (output / "summarize_verification.json").write_text(json.dumps(
+                dict(canonical_after=tuning.identity(db), canonical_facts_unchanged=True)))
 
-    monkeypatch.setattr(rerun.subprocess, "run", launch)
-    return tmp_path, calls
-
-
-def stages(calls):
-    return [cmd[cmd.index("--stage") + 1] for cmd in calls]
-
-
-def test_check_then_rerun_preserves_review_and_uses_fresh_paths(workspace, capsys):
-    root, calls = workspace
-    assert rerun.rerun(root, check=True) == 0
-    assert not calls and not list(root.glob("output/forecasting/rerun_*"))
-    message = capsys.readouterr().out
-    assert "fingerprint and date match" in message
-    assert "LA ZIP zhvi  2026-10-31  1/2" in message
-    assert rerun.rerun(root) == 0
-    assert stages(calls) == ["inputs", "county", "zip", "finance", "summarize"]
-    assert rerun.rerun(root, as_of=date(2026, 12, 14)) == 0
-    assert "new comparison" in capsys.readouterr().out
-    assert len(list(root.glob("output/forecasting/rerun_*"))) == 2
+    monkeypatch.setattr(tuning.tuning_run, "run", run)
+    tuning.run(root, output, workers=2, as_of=date(2026, 12, 15))
+    assert calls == ["inputs", "county", "zip", "finance", "summarize"]
+    assert json.loads((output / "config.json").read_text())["output_directory"] == "output/forecasting/run_example/tuned"
     assert (root / "output/forecasting/tuned_review/best_bvar_by_location.csv").read_text() == "reviewed"
+    with pytest.raises(FileExistsError):
+        tuning.run(root, output, workers=2, as_of=None)
 
 
-def test_missing_finance_values_or_lineage_still_summarizes_core(workspace):
-    root, calls = workspace
-    with duckdb.connect(str(root / "database/housing.duckdb")) as con:
-        con.execute("UPDATE analytics.housing_finance_monthly_rt SET value=NULL WHERE variable_id=?", [rerun.M6_VARIABLE])
+def test_finance_checks_actual_values_and_lineage(workspace, capsys):
+    _, db, _ = workspace
+    prepare.input_dates(db, "2026-12-11")
+    assert "LA ZIP zhvi  2026-10-31  1/2" in capsys.readouterr().out
+    assert prepare.missing_finance(db) == []
+    with duckdb.connect(str(db)) as con:
+        con.execute("UPDATE analytics.housing_finance_monthly_rt SET value=NULL WHERE variable_id=?",
+                    [prepare.M6_VARIABLE])
         con.execute("DROP TABLE metadata.housing_finance_monthly_rt_lineage")
-    assert rerun.rerun(root) == 2
-    assert stages(calls) == ["inputs", "county", "zip", "summarize"]
-    request = rerun.read_json(next(root.glob("output/forecasting/rerun_*/request.json")))
-    assert len(request["missing_finance"]) == 2
+    assert len(prepare.missing_finance(db)) == 2
 
 
-def test_resume_requires_unchanged_run_and_cannot_target_publication(workspace):
-    root, calls = workspace
-    assert rerun.rerun(root, as_of=date(2026, 12, 14)) == 0
-    directory = next(root.glob("output/forecasting/rerun_*"))
-    calls.clear()
-    assert rerun.rerun(root, resume=directory.relative_to(root)) == 0
-    assert all("--resume" in cmd for cmd in calls)
-    with pytest.raises(ValueError, match="Resume requires"):
-        rerun.rerun(root, resume="output/forecasting/tuned_review")
-    with duckdb.connect(str(root / "database/housing.duckdb")) as con:
-        con.execute("UPDATE analytics.fact_housing_observation SET value=2")
-    with pytest.raises(ValueError, match="inputs or source changed"):
-        rerun.rerun(root, resume=directory)
+def test_changed_grid_or_failed_stage_cannot_continue(workspace, monkeypatch):
+    root, _, output = workspace
+    calls = []
 
+    def fail(project, cfg, stage, *, workers):
+        calls.append(stage)
+        raise ValueError("failed input preparation")
 
-def test_does_not_swallow_stage_failures(workspace, monkeypatch):
-    root, calls = workspace
-
-    def fail(command, **kwargs):
-        calls.append(command)
-        raise subprocess.CalledProcessError(1, command)
-
-    monkeypatch.setattr(rerun.subprocess, "run", fail)
-    with pytest.raises(subprocess.CalledProcessError):
-        rerun.rerun(root)
-    assert stages(calls) == ["inputs"]
+    monkeypatch.setattr(tuning.tuning_run, "run", fail)
+    with pytest.raises(ValueError, match="failed input"):
+        tuning.run(root, output, workers=1, as_of=None)
+    assert calls == ["inputs"]
+    (root / "config/forecasting_tuning.json").write_text("{}")
+    with pytest.raises(ValueError, match="grid"):
+        tuning.settings(root, None)
