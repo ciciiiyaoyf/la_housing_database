@@ -44,6 +44,9 @@ extreme_mom_threshold: 0.25
 extreme_yoy_threshold: 0.60
 market_tightness_min_components: 3
 source_groups:
+  bls_labor:
+    - bls_ces_ca_la_industry_earnings
+    - bls_laus_la_county
   zillow:
     - zillow_county_zhvi
     - zillow_zip_zhvi

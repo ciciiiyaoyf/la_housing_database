@@ -362,7 +362,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published NSA CES jobs in thousands; normalize monthly dates."
+  transformation: "Select exact monthly series from the California CES files. Retain published NSA jobs in thousands and normalize dates to month end."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and Los Angeles-Long Beach-Glendale Metropolitan Division (31084), not LA-Orange MSA. NSA consistently across both geographies; preliminary footnotes retained."
@@ -406,7 +406,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published NSA CES jobs in thousands; normalize monthly dates."
+  transformation: "Select exact monthly series from the California CES files. Retain published NSA jobs in thousands and normalize dates to month end."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and Los Angeles-Long Beach-Glendale Metropolitan Division (31084), not LA-Orange MSA. NSA consistently across both geographies; preliminary footnotes retained."
@@ -450,7 +450,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published NSA CES jobs in thousands; normalize monthly dates."
+  transformation: "Select exact monthly series from the California CES files. Retain published NSA jobs in thousands and normalize dates to month end."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and Los Angeles-Long Beach-Glendale Metropolitan Division (31084), not LA-Orange MSA. NSA consistently across both geographies; preliminary footnotes retained."
@@ -494,7 +494,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published NSA CES jobs in thousands; normalize monthly dates."
+  transformation: "Select exact monthly series from the California CES files. Retain published NSA jobs in thousands and normalize dates to month end."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and Los Angeles-Long Beach-Glendale Metropolitan Division (31084), not LA-Orange MSA. NSA consistently across both geographies; preliminary footnotes retained."
@@ -538,7 +538,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published NSA CES jobs in thousands; normalize monthly dates."
+  transformation: "Select exact monthly series from the California CES files. Retain published NSA jobs in thousands and normalize dates to month end."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and Los Angeles-Long Beach-Glendale Metropolitan Division (31084), not LA-Orange MSA. NSA consistently across both geographies; preliminary footnotes retained."
@@ -582,7 +582,7 @@ variables:
   geography: "state|metropolitan_division"
   seasonal_adjustment: "not seasonally adjusted"
   smoothing: "none"
-  transformation: "Retain published nominal NSA total-private all-employee average hourly earnings."
+  transformation: "Select monthly California CES series from 2007. Retain published nominal NSA total-private all-employee average hourly earnings."
   missing_value_policy: "Preserve unavailable values; exact calendar lags; no interpolation or geography substitution."
   revision_policy: "Archive each provider retrieval immutably; rebuild eligible derived outputs."
   methodological_notes: "California and LA-Long Beach-Glendale division; source begins January 2007. Nominal only; optional CPI deflation is not applied."
@@ -1205,9 +1205,9 @@ variables:
   geography: county
   seasonal_adjustment: not seasonally adjusted
   smoothing: none
-  transformation: API value and month-end normalization
+  transformation: Select monthly BLS LAUS values by county series ID and normalize to month end. Exclude M13 and preserve provider missing values and flags.
   missing_value_policy: preserve null
-  revision_policy: archive API response
+  revision_policy: Archive California bulk files immutably and retain earlier API vintages.
   methodological_notes: Official nonseasonally adjusted county LAUS series for Los Angeles and the seven specified comparable counties; county identity is parsed from the configured series ID.
 - variable_id: unemployment
   display_name: Unemployed persons
@@ -1220,9 +1220,9 @@ variables:
   geography: county
   seasonal_adjustment: not seasonally adjusted
   smoothing: none
-  transformation: API value and month-end normalization
+  transformation: Select monthly BLS LAUS values by county series ID and normalize to month end. Exclude M13 and preserve provider missing values and flags.
   missing_value_policy: preserve null
-  revision_policy: archive API response
+  revision_policy: Archive California bulk files immutably and retain earlier API vintages.
   methodological_notes: Official nonseasonally adjusted county LAUS series for Los Angeles and the seven specified comparable counties.
 - variable_id: employment
   display_name: Employed persons
@@ -1235,9 +1235,9 @@ variables:
   geography: county
   seasonal_adjustment: not seasonally adjusted
   smoothing: none
-  transformation: API value and month-end normalization
+  transformation: Select monthly BLS LAUS values by county series ID and normalize to month end. Exclude M13 and preserve provider missing values and flags.
   missing_value_policy: preserve null
-  revision_policy: archive API response
+  revision_policy: Archive California bulk files immutably and retain earlier API vintages.
   methodological_notes: Official resident-employment level for Los Angeles and the seven specified comparable counties; distinct from CES establishment payroll employment.
 - variable_id: labor_force
   display_name: Civilian labor force
@@ -1250,9 +1250,9 @@ variables:
   geography: county
   seasonal_adjustment: not seasonally adjusted
   smoothing: none
-  transformation: API value and month-end normalization
+  transformation: Select monthly BLS LAUS values by county series ID and normalize to month end. Exclude M13 and preserve provider missing values and flags.
   missing_value_policy: preserve null
-  revision_policy: archive API response
+  revision_policy: Archive California bulk files immutably and retain earlier API vintages.
   methodological_notes: Official nonseasonally adjusted county LAUS series for Los Angeles and the seven specified comparable counties.
 - variable_id: mortgage_rate_30y_weekly
   display_name: 30-year fixed mortgage rate weekly
@@ -6696,7 +6696,7 @@ variables:
   smoothing: none
   transformation: exact calendar-twelve-month positive-value log difference from LAUS employment
   missing_value_policy: require positive current and lagged county LAUS employment; preserve source gaps
-  revision_policy: recompute from the newest archived official BLS API vintage
+  revision_policy: recompute from the newest accepted BLS LAUS vintage
   methodological_notes: Resident-employment momentum for the eight target counties; unemployment rate is retained separately as context and is not part of market heat.
   is_observed: false
   is_constructed: true

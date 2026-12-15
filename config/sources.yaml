@@ -112,10 +112,10 @@ sources:
   provider: "U.S. Bureau of Labor Statistics"
   dataset_name: "California and Los Angeles division CES industry employment and total-private average hourly earnings"
   source_page_url: "https://www.bls.gov/sae/"
-  download_url: "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+  download_url: "https://download.bls.gov/pub/time.series/sm/"
   native_frequency: "monthly"
   geography_levels: ["state","metropolitan_division"]
-  file_format: "json"
+  file_format: "zip"
   key_variables: ["ces_construction_employment_nsa","ces_construction_employment_nsa_yoy_pct","ces_information_employment_nsa","ces_information_employment_nsa_yoy_pct","ces_financial_activities_employment_nsa","ces_financial_activities_employment_nsa_yoy_pct","ces_professional_business_services_employment_nsa","ces_professional_business_services_employment_nsa_yoy_pct","ces_leisure_hospitality_employment_nsa","ces_leisure_hospitality_employment_nsa_yoy_pct","ces_average_hourly_earnings_total_private_nsa","ces_average_hourly_earnings_total_private_nsa_yoy_pct"]
   raw_subdir: "bls"
   destination_clean_table: "bls_ces_ca_la_industry_earnings"
@@ -124,8 +124,8 @@ sources:
   selected_start_date: "1990-01-01"
   enabled: true
   auto_download: true
-  access_method: "official_api"
-  methodology_notes: "Twelve NSA series. Five sectors for California and LA-Long Beach-Glendale division, employment in thousands and all-employee total-private hourly earnings in USD/hour. Industry starts 1990, earnings 2007; exact 12-month arithmetic YoY. Keyless API has provider request limits."
+  access_method: "official_bls_bulk"
+  methodology_notes: "The three California CES files (sm.data.5a, 5b and 5c) supply 12 NSA series for California and the LA-Long Beach-Glendale division. Five employment sectors in thousands from 1990 and all-employee total-private earnings in USD/hour from 2007. Exact 12-month arithmetic YoY."
   license_or_use_notes: "Public BLS data; source attribution."
   revision_notes: "Preliminary months and annual benchmark revisions retained with immutable response archives."
 - source_id: "dol_ca_ui_claims"
@@ -417,11 +417,12 @@ sources:
   provider: U.S. Bureau of Labor Statistics
   dataset_name: Local Area Unemployment Statistics, Los Angeles and seven comparable California counties
   source_page_url: https://www.bls.gov/lau/data-overview.htm
-  download_url: https://api.bls.gov/publicAPI/v2/timeseries/data/
+  download_url: https://download.bls.gov/pub/time.series/la/la.data.11.California
+  access_method: official_bls_bulk
   native_frequency: monthly
   geography_levels:
   - county
-  file_format: json
+  file_format: zip
   key_variables:
   - unemployment_rate
   - unemployment
@@ -462,9 +463,9 @@ sources:
   - LAUCN060010000000004
   - LAUCN060010000000005
   - LAUCN060010000000006
-  methodology_notes: Retain the four official county LAUS series for each of the exact eight comparison counties; requests are split into provider-compliant public API batches and geography is assigned from the series ID.
+  methodology_notes: Retain four official monthly LAUS series for each of the eight comparison counties from the BLS California bulk file. Assign geography from the exact series ID.
   license_or_use_notes: U.S. government public data; citation requested.
-  revision_notes: County estimates are not seasonally adjusted and are revised; archived API responses preserve retrieval vintages. Legacy LA-only archives remain readable but production refreshes request all eight counties.
+  revision_notes: County estimates are not seasonally adjusted and can be revised. Preserve each bulk retrieval and support archived API responses, including legacy LA-only vintages.
 - source_id: freddie_mac_pmms
   provider: Freddie Mac
   dataset_name: Primary Mortgage Market Survey, weekly rates since 1971

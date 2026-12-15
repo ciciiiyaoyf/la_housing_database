@@ -1,4 +1,4 @@
-"""BLS LAUS API response cleaning."""
+"""County LAUS bulk files and historical API archives."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.cleaning.common import finalize, metadata_fields
+from src.ingestion import bls_bulk
 from src.geography.comparable_counties import (
     COMPARABLE_LAUS_SERIES,
     PRIMARY_COUNTY_FIPS,
@@ -24,9 +25,9 @@ SERIES_COUNTY_FIPS = {
 }
 
 
-def clean_bls(
-    path: Path, record: dict[str, str], output_path: Path
-) -> pd.DataFrame:
+def _batches(path: Path) -> tuple[list[list[dict]], list[str] | None]:
+    if path.suffix == ".zip":
+        return [bls_bulk.read_series(path, bls_bulk.LAUS, tuple(SERIES))], list(SERIES)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -36,8 +37,7 @@ def clean_bls(
         raise ValueError(
             f"BLS raw archive has no responses: {path.name}"
         )
-    records: list[dict] = []
-    found_series: set[str] = set()
+    batches = []
     for response in responses:
         results = response.get("Results") if isinstance(response, dict) else None
         series_list = (
@@ -49,6 +49,17 @@ def clean_bls(
             raise ValueError(
                 f"BLS raw response has no Results.series list: {path.name}"
             )
+        batches.append(series_list)
+    return batches, payload.get("series_ids")
+
+
+def clean_bls(
+    path: Path, record: dict[str, str], output_path: Path
+) -> pd.DataFrame:
+    batches, declared_series_raw = _batches(path)
+    records: list[dict] = []
+    found_series: set[str] = set()
+    for series_list in batches:
         for series in series_list:
             if series["seriesID"] not in SERIES:
                 continue
@@ -75,7 +86,6 @@ def clean_bls(
                         ),
                     }
                 )
-    declared_series_raw = payload.get("series_ids") if isinstance(payload, dict) else None
     if isinstance(declared_series_raw, list) and declared_series_raw:
         expected_series = {str(series_id) for series_id in declared_series_raw}
         unknown_series = sorted(expected_series - set(SERIES))
@@ -117,7 +127,9 @@ def clean_bls(
     for key, value in metadata_fields(record).items():
         frame[key] = value
     frame["transformation_id"] = (
-        "bls_laus_api_comparable_county_month_end_v1"
+        "bls_laus_bulk_comparable_county_month_end_v1"
+        if path.suffix == ".zip"
+        else "bls_laus_api_comparable_county_month_end_v1"
         if frame["county_fips"].ne(PRIMARY_COUNTY_FIPS).any()
         else "bls_laus_api_month_end_v1"
     )

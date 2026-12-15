@@ -150,7 +150,9 @@ def test_configured_macro_source_and_variables_match_published_contract():
     assert len(matches) == 1
     source = matches[0]
     assert source.enabled and source.auto_download
-    assert source.file_format == "json"
+    assert source.file_format == "zip"
+    assert source.access_method == "official_bls_bulk"
+    assert source.download_url == "https://download.bls.gov/pub/time.series/sm/"
     assert source.native_frequency == "monthly"
     assert set(source.geography_levels) == {"state", "metropolitan_division"}
     assert set(source.series_ids) == set(BLS_CES_LABOR_SERIES_IDS)

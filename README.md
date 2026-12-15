@@ -75,6 +75,21 @@ new releases. The fallback covers releases ending in 2022 or later. Building
 earlier history from scratch requires a valid Census API key. Look for
 `ACS five-year tables: 14 of 14 verified` in the report.
 
+**All four BLS sources use official public files.** The two former API
+sources now read California CES and LAUS files directly, using zero BLS
+API calls. The normal refresh includes both. To update just those two on
+macOS, close database readers and run these commands from the project root.
+
+```bash
+.venv/bin/python run_system_refresh.py --source bls_labor --skip-version-b --skip-version-c
+.venv/bin/python run_system_refresh.py --report
+```
+
+Check that the refresh itself succeeded and that the report shows
+`BLS industry CES and county LAUS: 2 of 2 verified | 2 via BLS bulk files.`
+The targeted command keeps the finance products in place. See the
+[file coverage and comparison](docs/database_build_and_refresh.md#bls-bulk-files).
+
 Monthly Census building permit downloads reuse verified history and retry
 interrupted transfers or temporary server failures up to three attempts per
 file. Every required month must be accounted for before the series can
