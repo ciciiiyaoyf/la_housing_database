@@ -1185,11 +1185,11 @@ when provider revisions shift the historical series. This source therefore does
 not use Zillow's append-only rule. The new `la_comparable_county_analytics_v2`
 normalization is fitted once on February 2012–December 2019 with the same eight-county
 pool and population standard deviation, then frozen in
-`metadata/comparable_county_reference_parameters_v2.json`. Version 1 remains archived;
-ordinary refreshes do not refit either artifact. Reproducing legacy indicators
-requires the matching v1 methodology configuration and v1 artifact, not the current
-v2 defaults. Existing forecast reports retain
-their dated inputs and must be rerun before they can be described as using the new data.
+[`metadata/comparable_county_reference_parameters_v2.json`](../metadata/comparable_county_reference_parameters_v2.json).
+Ordinary refreshes keep these parameters frozen. The
+[original v1 parameters](../metadata/comparable_county_reference_parameters_v1.json)
+remain in the repository for reproducing dated work with its matching methodology.
+Earlier forecast reports retain the inputs of their recorded runs.
 
 The provider methodology and definitions are documented in the
 [Redfin methodology](https://www.redfin.com/news/data-center/methodology/) and
@@ -1328,8 +1328,11 @@ partially updated products, so do not describe it as a completed integrated refr
 The runner verifies, but does not rebuild, frozen Version A. Do not change its
 benchmark or freeze manifest to bypass a verification failure. The runner does
 not install a recurring schedule.
-The macro-only acquisition helper `scripts/refresh_macro_request.py` acquires and
-strictly cleans nine macro sources; it does not build the final database by itself.
+
+To update a single general source, use `python run_pipeline.py --stage refresh --source SOURCE_ID`
+with an ID from [sources.yaml](../config/sources.yaml). This path checks the
+combined database before publication. For the status of a whole-project update,
+use `python run_system_refresh.py --report`.
 
 ## Files, provenance, and validation
 

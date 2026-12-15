@@ -40,9 +40,9 @@ generators; published historical artifacts remain unchanged.
 
 `final_forecast_dictionary.csv` defines finalization transforms, priors,
 validation choices, operational fallback, dates and uncertainty labels.
-Per-run source provenance, input coverage and transformation logs are under
-`output/forecasting/finalization_2026_12_10/` and the active
-`output/forecasting/interpolation_2026_12_10/` extension. The separate
+Each [forecasting run](../c_modeling/README.md) records source provenance,
+input coverage and transformation logs under `fixed/` and `interpolation/`
+inside its own `output/forecasting/run_<timestamp>/` folder. The separate
 `forecast_interpolation_dictionary.csv` defines the nine constructed macro cells,
 anchors, flags and information limits. Source observations are unchanged.
 The reviewed Git-visible evidence and its checksum manifest are in
@@ -73,8 +73,11 @@ measure definitions and transformation audits remain authoritative for the data.
 | [hsh_quarterly_report_dictionary.csv](hsh_quarterly_report_dictionary.csv) | Selected county-report flow fields and minimal report provenance; these do not add analytical variable IDs. |
 | [nine_constructions_dictionary.csv](nine_constructions_dictionary.csv) | Which existing measure, construction, and row type each combined-table column represents. Use with `applicable_variable_ids` to distinguish inapplicable cells from missing values. |
 
-Frozen reference parameters, regime-model JSON files, Version A freeze checksums,
-B/C build manifests, and source lineage support computation or reproducibility.
+The [county parameters](comparable_county_reference_parameters_v2.json) and
+[ZIP regime model](zip_market_regime_model_v2.json) are frozen inputs to the
+database build. The [indicator guide](../docs/county_and_zip_housing_indicators.md)
+links to earlier versions recorded in the transformation history. Preserve
+the Version A freeze checksums, B/C build manifests and source lineage.
 Generated CSV/XLSX inventories describe their recorded build, not a live provider
 connection. Local raw manifests and some run logs are excluded from Git.
 `history/` holds superseded evidence, including the

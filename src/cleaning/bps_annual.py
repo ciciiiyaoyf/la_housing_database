@@ -162,24 +162,6 @@ def parse_bps_annual_county(
     return result
 
 
-def clean_bps_annual(
-    path: Path,
-    record: dict[str, str],
-    output_path: Path,
-    *,
-    state_fips: str = "06",
-    county_fips: str | None = "06037",
-) -> pd.DataFrame:
-    """Clean one final-annual county file to the shared observation contract."""
-    frame = parse_bps_annual_county(
-        path,
-        record,
-        state_fips=state_fips,
-        county_fips=county_fips,
-    )
-    return finalize(frame, output_path)
-
-
 def clean_bps_annual_archive(
     archive_files: list[tuple[Path, dict[str, str]]],
     output_path: Path,

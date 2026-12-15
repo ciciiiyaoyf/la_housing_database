@@ -238,13 +238,6 @@ def inventory_to_sales_ratio(
     return inventory / homes_sold.replace(0, np.nan)
 
 
-def housing_turnover(
-    homes_sold: pd.Series, housing_stock: pd.Series
-) -> pd.Series:
-    """Monthly closed sales divided by housing stock; requires a stock input."""
-    return homes_sold / housing_stock.replace(0, np.nan)
-
-
 def mortgage_payment(
     purchase_price: pd.Series,
     annual_rate_percent: pd.Series,

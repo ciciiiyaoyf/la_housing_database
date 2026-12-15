@@ -5,6 +5,8 @@ forecasting across Los Angeles postal ZIP codes and eligible California counties
 GitHub contains the code, configuration, documentation, tests, and selected reviewed
 results. The database and source archives must be provisioned separately.
 
+[Set up the project](#start-here) · [Build and refresh DuckDB](docs/database_build_and_refresh.md) · [Query the data](docs/duckdb_sql_guide.md) · [Local browser](docs/query_and_export_commands.md#browser-downloads) · [Hosted viewer](#free-hosted-viewer-trial) · [Forecasting guide](docs/forecasting_walkthrough.md)
+
 ## Run all forecasts
 
 After [one-time setup](docs/forecasting_walkthrough.md#2-prepare-the-project-once),

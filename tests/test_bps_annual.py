@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.cleaning.bps_annual import clean_bps_annual, parse_bps_annual_county
+from src.cleaning.bps_annual import clean_bps_annual_archive, parse_bps_annual_county
 from src.cleaning.census_bps import BPSFormatError, COUNTY_COLUMNS
 from src.common.io import is_bps_ascii_payload
 from src.ingestion.bps_annual import (
@@ -159,10 +159,8 @@ def test_parser_preserves_la_identifiers_total_reported_and_final_status(tmp_pat
             ]
         )
     )
-    result = clean_bps_annual(
-        path,
-        _record(path, 2025),
-        tmp_path / "annual.parquet",
+    result = clean_bps_annual_archive(
+        [(path, _record(path, 2025))], tmp_path / "annual.parquet"
     )
     row = result.iloc[0]
     assert len(result) == 1

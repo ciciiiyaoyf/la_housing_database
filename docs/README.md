@@ -12,6 +12,7 @@ walks through setup, estimation, backtesting and a worked ZIP forecast.
 |---|---|
 | [Forecasting walkthrough](forecasting_walkthrough.md) | One command for all Python studies, model definitions, selection dates, output locations and recovery. |
 | [Numbered Python workflow](../c_modeling/README.md) | Follow C0 through input validation, model fitting and result summaries. |
+| [Historical benchmarks](forecasting_week1.md) | Find the single-series exercises that C2 still runs before fitting the multivariate models. |
 | [Stata and Python file map](../stata/README.md#stata-and-python-file-map) | Trace each Stata step to Python and reproduce a selected specification. |
 | [Recent training windows](forecasting_recent_windows.md) | Compare full histories with 60-month and 48-month windows. |
 | [Model choices, accuracy, and data dates](model_selection_accuracy_and_freshness.md) | All 1,134 adopted choices, every candidate's RMSE/MAE, actual training windows, input freshness, provider release schedules, and reporting reproduction. |

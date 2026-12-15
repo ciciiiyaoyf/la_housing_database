@@ -195,10 +195,6 @@ def redfin_zip_schema_version(columns: list[str] | tuple[str, ...]) -> str:
     )
 
 
-def validate_redfin_zip_schema(columns: list[str] | tuple[str, ...]) -> None:
-    redfin_zip_schema_version(columns)
-
-
 def redfin_zip_metric_columns(columns: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     """Exclude named metadata rather than assuming a fixed metadata-column count."""
     return tuple(column for column in columns if column not in SOURCE_METADATA_COLUMNS)

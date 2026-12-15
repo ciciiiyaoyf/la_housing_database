@@ -18,7 +18,6 @@ from src.cleaning.redfin_zip import (
     DOM_DAYS_VARIABLE,
     clean_redfin_zip_key_metrics,
     redfin_zip_schema_version,
-    validate_redfin_zip_schema,
 )
 
 
@@ -108,11 +107,6 @@ def test_redfin_zip_cleaner_filters_with_geography_and_preserves_window(
     assert set(unmatched["postal_zip"]) == {"93001"}
 
 
-def test_redfin_zip_schema_change_fails_clearly():
-    with pytest.raises(ValueError, match="schema changed"):
-        validate_redfin_zip_schema(REQUIRED_COLUMNS[:-1])
-
-
 @pytest.mark.parametrize(
     ("columns", "version"),
     [
@@ -124,6 +118,8 @@ def test_redfin_zip_schema_change_fails_clearly():
 )
 def test_exact_versioned_contracts(columns, version):
     assert redfin_zip_schema_version(columns) == version
+    with pytest.raises(ValueError, match="schema changed"):
+        redfin_zip_schema_version(columns[:-1])
     with pytest.raises(ValueError, match="schema changed"):
         redfin_zip_schema_version(tuple(reversed(columns)))
     with pytest.raises(ValueError, match="schema changed"):

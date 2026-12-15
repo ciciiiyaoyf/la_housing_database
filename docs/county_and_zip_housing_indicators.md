@@ -51,8 +51,9 @@ The new active history is entirely from the successor release. Legacy and newer
 levels are not spliced. Provider revisions can materially change overlapping
 values, so normalization v2 refits both tightness and heat once over the same
 February 2012–December 2019 reference window. Its parameters are then frozen;
-ordinary refreshes do not refit them. The v1 artifact and all legacy raw vintages
-remain available for reproducing dated work. The reference-window choice remains
+ordinary refreshes do not refit them. The project retains the
+[v1 parameters](../metadata/comparable_county_reference_parameters_v1.json)
+for earlier analyses. The reference-window choice remains
 the project's documented assumption pending mentor confirmation.
 
 County observations are calendar-month values. Redfin postal ZIP observations
@@ -199,7 +200,9 @@ quarters from 2020 Q1 through 2026 Q2, only **2020 Q4** has complete prior
 classification coverage for the current `N_t`; the other 25 quarters retain
 conditional diagnostics but not canonical full-`N_t` transition percentages.
 
-Model v2 is the active production model. The older `metadata/zip_market_regime_model_v1.json` is a superseded draft and is not referenced by the active configuration.
+The pipeline loads the [frozen ZIP regime model v2](../metadata/zip_market_regime_model_v2.json).
+The [superseded v1 draft](../metadata/zip_market_regime_model_v1.json)
+remains available to verify historical transformation records.
 
 ### 9. County housing market heat
 

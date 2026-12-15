@@ -191,17 +191,6 @@ def _transform_file(
     return long, format_version
 
 
-def clean_bps(
-    path: Path,
-    record: dict[str, str],
-    source_id: str,
-    output_path: Path,
-) -> pd.DataFrame:
-    """Clean one archive file; retained as a focused unit-test entry point."""
-    frame, _ = _transform_file(path, record, source_id)
-    return finalize(frame, output_path)
-
-
 def clean_bps_archive(
     files: list[tuple[Path, dict[str, str]]],
     source_id: str,

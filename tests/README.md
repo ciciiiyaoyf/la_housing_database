@@ -40,14 +40,15 @@ published evidence is checksum-verified without rereading unrelated live sources
 publication: missing inputs preserve an earlier delivery, database/path escapes
 are rejected, and published bytes match the checksum manifest. Native handoff
 tests also verify that current ZIP jobs match the selected-model map; they do
-not execute Stata. Older univariate exercise tests use the local retired fixture
-archive when present, without publishing those historical scores again.
+not execute Stata. The univariate backtest checks use the live DuckDB when
+available and compare the forecasts with an independent calculation.
 
 October 2025 interpolation tests cover the nine-cell whitelist, midpoint formula,
 immutable canonical observations, stale-source rejection, future-anchor prevention,
 geographic controls, exact paired comparisons, retained unstable errors, current
 stability decisions, sparse twelve-month inventory evidence and optional-layer
-structural QA. The interpolation CLI must not rewrite the preceding base delivery.
+structural QA. The interpolation step in C2 must preserve the fixed results
+from the same run.
 
 `test_finalization.py`, `test_final_county.py`, `test_final_m7.py` and
 `test_final_operational.py` verify posterior

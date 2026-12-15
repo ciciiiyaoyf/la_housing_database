@@ -27,7 +27,7 @@ by 100 to retain the project's stored share/ratio units. Missing values are not 
 
 Refresh replaces the full active history from the successor release; it does not
 append revised levels to the legacy series. Fixed-reference tightness and heat use
-separately frozen comparable-county normalization v2, with the v1 artifact retained.
+the [frozen v2 county parameters](../metadata/comparable_county_reference_parameters_v2.json).
 See the [full county contract](database_build_and_refresh.md#county-download-method-and-history-policy).
 
 ## Zillow accepted history and append-only refresh
@@ -846,8 +846,8 @@ provenance index with selected-flow counts. The field dictionary is saved in
 `metadata/hsh_quarterly_report_dictionary.csv` and
 `metadata.hsh_quarterly_report_dictionary`; the transformation log records the
 selection. Full PDF text, generic table cells, OCR payloads and the former broad
-QR32 sample are not active database tables. The parser cache and optional OCR
-remain internal extraction evidence. Raw archived PDFs are immutable.
+QR32 sample are not active database tables. The parser cache retains internal
+extraction evidence. Raw archived PDFs are immutable.
 
 `selected_flow_qa.json` records coverage of all numbered report groups and gaps
 for each selected category. An archived PDF does not guarantee recoverable

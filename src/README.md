@@ -109,8 +109,7 @@ the three requested engagement, interim-entry and permanent-housing flow familie
 with source labels and provenance. `database/hsh_reports.py` registers selected
 flows and minimal report provenance, removing legacy broad payload tables.
 `validation/hsh_reports.py` reconciles selected data against the source evidence.
-These records bypass canonical fact construction. `cleaning/hsh_ocr.py` and the
-Windows OCR helper are optional diagnostic tools, not active database outputs.
+These records stay in the HSH tables, outside canonical fact construction.
 
 ## Module map
 

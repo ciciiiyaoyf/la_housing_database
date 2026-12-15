@@ -4,10 +4,8 @@ import pandas as pd
 import pytest
 
 from src.cleaning.census_bps import (
-    BPSFormatError,
     COUNTY_COLUMNS,
     STATE_COLUMNS,
-    clean_bps,
     clean_bps_archive,
 )
 
@@ -156,10 +154,14 @@ def test_bps_archive_loads_multiple_months_and_preserves_fips(
 def test_bps_unknown_column_width_is_rejected(tmp_path):
     path = tmp_path / "county_bad.txt"
     _write_bps_file(path, "201201", "county", malformed=True)
-    with pytest.raises(BPSFormatError, match="requires 30"):
-        clean_bps(
-            path,
-            _record(path, "201201"),
-            "census_bps_county",
-            tmp_path / "bad.parquet",
+    output = tmp_path / "bad.parquet"
+    coverage = tmp_path / "coverage.csv"
+    with pytest.raises(RuntimeError, match="No BPS archive periods parsed"):
+        clean_bps_archive(
+            [(path, _record(path, "201201"))], "census_bps_county", output, coverage
         )
+    report = pd.read_csv(coverage)
+    assert report["parse_status"].tolist() == ["parse_failed"]
+    assert "BPSFormatError" in report.loc[0, "detail"]
+    assert "requires 30" in report.loc[0, "detail"]
+    assert not output.exists()

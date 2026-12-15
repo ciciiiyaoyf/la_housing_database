@@ -3,17 +3,11 @@ import pytest
 
 from src.features.derived import (
     homebuying_cost_scenarios,
-    housing_turnover,
     implied_gross_rent_yield,
     market_tightness_index,
     mortgage_payment,
     price_to_rent_ratio,
 )
-
-
-def test_price_to_rent_formula():
-    result = price_to_rent_ratio(pd.Series([600_000.0]), pd.Series([2_500.0]))
-    assert result.iloc[0] == 20.0
 
 
 def test_zillow_ratio_and_gross_yield_require_positive_components():
@@ -71,11 +65,6 @@ def test_mortgage_payment_known_case_and_down_payment_order():
     twenty = mortgage_payment(price, rate, 0.20).iloc[0]
     assert ten == pytest.approx(2697.98, abs=0.02)
     assert twenty < ten
-
-
-def test_turnover_requires_stock_denominator():
-    value = housing_turnover(pd.Series([10.0]), pd.Series([1000.0]))
-    assert value.iloc[0] == 0.01
 
 
 def test_market_tightness_respects_component_minimum():

@@ -1,28 +1,24 @@
 # Data access, maintenance, and audit utilities
 
-Use DuckDB directly for viewing, retrieval, and modeling; the Data Browser is a
-backup CSV interface. These scripts support data access, acquisition, verification,
-and numeric evidence exports. Run them with the project Python environment; the
-[project tutorial](../README.md) explains the main workflow.
+These utilities support database recovery, source checks, SQL analysis, both
+data browsers and publication of reviewed results. The
+[project tutorial](../README.md) covers setup and the main workflows.
 
 | File or folder | Purpose |
 |---|---|
 | `repair_workspace.py` | List missing general analytical/source Parquets and supporting inputs together. `--apply --validate` restores missing files available as physical DuckDB tables, preserves existing files, and runs QA when final inputs are ready. Remaining issues appear in `output/qa/workspace_recovery_issues.csv`. |
 | `repair_transformation_audit.py` | Inspect or apply legacy audit migration using actual Git history and accepted refresh evidence; `--recover-mirrors` restores the database's exact audit CSVs. `--recover-source-run RUN_ID` previews whole-run working-file recovery; add `--apply` to restore an uncommitted run. No downloads or forecast refits. |
 | [load_model_data.py](load_model_data.py) | Primary DuckDB-to-pandas example: read [saved SQL](../sql/model_input.sql) through a read-only connection, preserving nulls and source values for later modeling. |
-| `refresh_county_analytics.py` | Acquire and strictly clean the county/ZIP indicator inputs. |
-| `refresh_macro_request.py` | Acquire and strictly clean the macro source contracts. |
-| `report_macro_request.py` | Generate per-variable macro coverage and frequency-delivery evidence. |
-| `audit_county_exact_sep22.py`, `audit_regimes_exact_sep22.py` | Independent formula, source, null-mask, and regime checks. |
-| `audit_redfin_successor_csv_sep22.py` | Check successor Redfin files without accepting them into active history. |
+| [verify_acs_summary.py](verify_acs_summary.py) | Check Census Summary File values against archived API responses for a specified vintage before applying analytical transformations. |
 | `data_browser.html` | The running browser interface; served by the reporting module. |
 | `static_browser/` | Standalone public-trial viewer assets: `index.html`, `style.css`, and `app.js`. The static exporter copies these with selected generated data. |
-| `hsh_ocr.ps1` | Optional diagnostic Windows OCR helper for image-only pages; its unreviewed text and coordinates are not loaded into the active database. |
-| `normalize_workbook_theme.py` | Normalize workbook theme display names without changing cell values. |
 | `publish_forecasting_evidence.py` | Copy only the reviewed current result/failure allowlist into Git-visible `output/forecasting/current/`, with checksums; never publish databases or raw panels. |
 
-Refresh helpers do not by themselves publish a complete database. The
-[model summaries](../c_modeling/c3_model_summaries.py) produce the forecast
+Use [run_system_refresh.py](../run_system_refresh.py) to refresh the working
+database. For a single provider, follow the
+[source-specific refresh guide](../docs/database_build_and_refresh.md).
+
+The [model summaries](../c_modeling/c3_model_summaries.py) produce the forecast
 scorecard and input audit during the full run. The publication helper
 uses the dated [publication configuration](../config/forecasting_publication.json)
 and verifies the checksums of any retained evidence. It does not automatically

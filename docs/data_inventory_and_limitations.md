@@ -34,7 +34,7 @@ generated; a later provider release does not update them automatically.
 | Which outputs are constructed, modeled, or scenarios? | [Estimate inventory](../metadata/estimate_inventory.csv): formulas, limitations, dependencies, and output locations. |
 | What are the current recorded totals? | [Inventory summary](../metadata/system_inventory_summary.json) and [storage inventory](../metadata/system_storage_inventory.csv). |
 | What period does each source cover? | [Source coverage](../metadata/source_coverage.csv); inspect a variable's non-null coverage as well as its table's date range. |
-| What happened during the latest refresh? | [Source refresh status](../metadata/source_refresh_status.csv), [macro refresh status](../metadata/macro_request_refresh_status.csv), and [county refresh status](../metadata/county_analytics_refresh_status.csv). |
+| What happened during the latest refresh? | [Source refresh status](../metadata/source_refresh_status.csv) records each source's outcome. For the latest local report, run `python run_system_refresh.py --report`. |
 | Which requirements remain partial or intentionally missing? | [Gap analysis](../metadata/data_gap_analysis.csv) and [decision register](../metadata/paused_variables_decision_register.csv). |
 | How were the data transformed? | [Transformation log](../metadata/transformation_log.csv), variable definitions, and the source-specific code. |
 
@@ -194,7 +194,9 @@ labor-force-scaled claims were optional alternatives, not missing requirements.
 National rates are never relabeled as California observations, and LA division
 payroll measures are not LA County resident-employment measures.
 
-See [frequency completion](../metadata/macro_required_frequency_status.csv)
+The [macro refresh status](../metadata/macro_request_refresh_status.csv) and
+[county refresh status](../metadata/county_analytics_refresh_status.csv)
+belong to the September review. See [frequency completion](../metadata/macro_required_frequency_status.csv)
 and [variable coverage and provenance](../metadata/september_2026_macro_variable_coverage.csv).
 Source definitions and URLs remain in the source inventory. BAA10Y has provider
 redistribution restrictions; local ingestion does not establish unrestricted
