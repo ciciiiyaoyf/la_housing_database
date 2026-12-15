@@ -48,9 +48,9 @@ def test_config_has_unique_sources_and_la_geography():
         for source in config.sources
         if source.source_id == "bls_laus_la_county"
     )
-    assert bls.download_url == (
-        "https://api.bls.gov/publicAPI/v2/timeseries/data/"
-    )
+    assert bls.download_url == "https://download.bls.gov/pub/time.series/la/la.data.11.California"
+    assert bls.access_method == "official_bls_bulk"
+    assert bls.file_format == "zip"
     assert bls.series_ids == COMPARABLE_LAUS_SERIES_IDS
 
 

@@ -26,6 +26,7 @@ from src.common.io import append_csv, ensure_directories
 from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database
 from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
+from src.ingestion import bls_bulk
 from src.ingestion.bps_archive import previous_bps_failures
 from src.housing_finance_monthly.pipeline import (
     main as monthly_finance_main,
@@ -209,6 +210,12 @@ def _show_source_report(root: Path) -> int:
         downloaded = matched.access_method.eq(ACS_SUMMARY_METHOD).sum()
         print(f"ACS five-year tables: {len(matched)} of {acs.sum()} verified | "
               f"{downloaded} via Census Summary Files.")
+    labor = report.source_id.isin(bls_bulk.FILES)
+    if labor.any() and "access_method" in report:
+        matched = report.loc[labor & success]
+        downloaded = matched.access_method.eq(bls_bulk.METHOD).sum()
+        print(f"BLS industry CES and county LAUS: {len(matched)} of {labor.sum()} verified | "
+              f"{downloaded} via BLS bulk files.")
     for index, row in report.iterrows():
         months = previous_bps_failures(root, row.to_dict())
         if months:

@@ -1075,11 +1075,37 @@ failure. The complete `refresh` workflow already performs these stages in order.
 Every retrieval preserves endpoint/request metadata, original filename, source
 vintage, exact retrieval time, size, and SHA-256 checksum.
 
-For LA County LAUS, the official BLS Public Data API requests series
-`LAUCN060370000000003` (unemployment rate), `...004` (unemployment), `...005`
-(employment), and `...006` (labor force). HTTP/API errors, absent configured series,
-invalid JSON, or an empty numeric response stop that download. Inspect the newest
-manifest row rather than relying on a date copied into a document.
+### BLS bulk files
+
+The regular refresh downloads the four public files for the two labor sources
+automatically. It uses zero BLS Public Data API requests and requires no key.
+To update only these sources on macOS, close other DuckDB readers and run
+`.venv/bin/python run_system_refresh.py --source bls_labor --skip-version-b --skip-version-c`.
+This rebuilds and validates the general database while preserving finance B and C.
+Check the exit code before using `.venv/bin/python run_system_refresh.py --report`.
+The report shows source checks separately from database publication.
+
+* [California LAUS](https://download.bls.gov/pub/time.series/la/) supplies
+  `la.data.11.California`. Exact county series IDs identify unemployment rate,
+  unemployment, employment and labor force for each of eight counties from 1990.
+* [California CES](https://download.bls.gov/pub/time.series/sm/) supplies
+  `sm.data.5a.California` through 1995, `5b` for 1996–2004 and `5c` from 2005.
+  The twelve series cover five industries from 1990 and hourly earnings from
+  2007 for California and the Los Angeles–Long Beach–Glendale division.
+  Year-over-year changes use the exact prior-year month across file boundaries.
+
+Each ZIP preserves the original BLS bytes and a manifest with the file URLs,
+checksums and requested years. Existing API archives remain readable. Only
+M01–M12 enter monthly data. Published missing values and footnotes are retained.
+Duplicate months, gaps, inconsistent series endpoints or invalid files block
+the affected source. On a full refresh its accepted data can be retained while
+other sources continue. A targeted run requires both selected sources to pass.
+
+The [API comparison](../output/qa/bls_bulk_api_comparison.csv) covers all 44
+series through October 2026. To repeat the comparison with local API archives,
+run `python scripts/verify_bls_bulk.py --bulk-dir PATH` with a directory of the
+four original files. This optional check compares months, values, missingness
+and footnote codes. Later BLS revisions can change historical estimates.
 
 ## Redfin downloads
 

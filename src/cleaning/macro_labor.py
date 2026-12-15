@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.cleaning.common import finalize, metadata_fields
+from src.ingestion import bls_bulk
 
 
 SOURCE_ID = "bls_ces_ca_la_industry_earnings"
@@ -71,16 +72,9 @@ def _footnotes(item: dict) -> tuple[str, ...]:
     }))
 
 
-def clean_macro_labor(
-    path: Path, record: dict[str, str], output_path: Path
-) -> pd.DataFrame:
-    """Clean the archived BLS wrapper and derive 100*(x_t/x_(t-12)-1).
-
-    Identical overlapping response rows are deduplicated. Conflicting duplicates
-    fail instead of choosing a revision without a vintage rule. Empty historical
-    response chunks are allowed (AHE begins in 2007), but all 12 series must have
-    monthly observations somewhere in the complete source archive.
-    """
+def _batches(path: Path) -> list[list[dict]]:
+    if path.suffix == ".zip":
+        return [bls_bulk.read_series(path, SOURCE_ID, BLS_CES_LABOR_SERIES_IDS)]
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -95,11 +89,7 @@ def clean_macro_labor(
     responses = payload.get("responses")
     if not isinstance(responses, list) or not responses:
         raise ValueError("CES archive has no responses")
-    if record.get("source_id") != SOURCE_ID:
-        raise ValueError(f"CES cleaner requires source_id {SOURCE_ID}")
-
-    observations: dict[tuple[str, pd.Period], tuple[float, tuple[str, ...]]] = {}
-    populated_series: set[str] = set()
+    batches = []
     for response in responses:
         if not isinstance(response, dict) or response.get("status") != "REQUEST_SUCCEEDED":
             raise ValueError("CES archive contains an unsuccessful API response")
@@ -107,6 +97,23 @@ def clean_macro_labor(
         series_list = results.get("series") if isinstance(results, dict) else None
         if not isinstance(series_list, list):
             raise ValueError("CES response has no Results.series list")
+        batches.append(series_list)
+    return batches
+
+
+def clean_macro_labor(
+    path: Path, record: dict[str, str], output_path: Path
+) -> pd.DataFrame:
+    """Clean BLS bulk or API history and derive 100*(x_t/x_(t-12)-1).
+
+    Historical API chunks may overlap or predate earnings. Require all 12
+    series in the combined history and reject conflicting duplicate rows.
+    """
+    if record.get("source_id") != SOURCE_ID:
+        raise ValueError(f"CES cleaner requires source_id {SOURCE_ID}")
+    observations: dict[tuple[str, pd.Period], tuple[float, tuple[str, ...]]] = {}
+    populated_series: set[str] = set()
+    for series_list in _batches(path):
         for series in series_list:
             if not isinstance(series, dict) or series.get("seriesID") not in SERIES:
                 raise ValueError("CES response contains an unsupported series")

@@ -27,7 +27,7 @@ from src.geography.comparable_counties import (
     PRIMARY_LAUS_SERIES_IDS,
 )
 from src.geography.zcta_reference import load_zcta_reference
-from src.ingestion import acs_summary
+from src.ingestion import acs_summary, bls_bulk
 from src.ingestion.bps_archive import download_bps_archive
 from src.ingestion.bps_annual import (
     SOURCE_ID as BPS_ANNUAL_SOURCE_ID,
@@ -1070,6 +1070,10 @@ def download_source(
             end_date=end_date,
             refresh_latest=refresh_latest,
         )
+    bulk_contract = (
+        bls_bulk.request_contract(source, start_date, end_date)
+        if source.access_method == bls_bulk.METHOD else None
+    )
     acs_request_contract = None
     if source.source_id in ACS_HISTORICAL_TABLES:
         latest_available_year, end_year_resolution = (
@@ -1092,7 +1096,7 @@ def download_source(
         existing = _today_manifest_record(
             config,
             source.source_id,
-            request_contract=acs_request_contract,
+            request_contract=bulk_contract or acs_request_contract,
         )
         if existing:
             logger.info("Reusing today's raw archive for %s", source.source_id)
@@ -1103,7 +1107,7 @@ def download_source(
     retrieved_at = datetime.now(timezone.utc)
     retrieval_token = (
         f"{retrieved_at:%Y%m%dT%H%M%S%fZ}"
-        if acs_request_contract is not None
+        if acs_request_contract is not None or bulk_contract is not None
         else f"{retrieved_at:%Y%m%dT%H%M%SZ}"
     )
     temp_path = raw_dir / f".{source.source_id}.{retrieval_token}.part"
@@ -1117,7 +1121,12 @@ def download_source(
         else unquote(Path(urlparse(resolved_download_url).path).name)
     )
     try:
-        if source.file_format == "json" and source.source_id.startswith("bls_"):
+        if bulk_contract is not None:
+            request_metadata = bls_bulk.download(
+                source, temp_path, bulk_contract,
+                timeout=int(config.pipeline["request_timeout_seconds"]), user_agent=USER_AGENT,
+            )
+        elif source.file_format == "json" and source.source_id.startswith("bls_"):
             request_metadata = _download_bls(
                 source, temp_path, start_date, end_date
             )

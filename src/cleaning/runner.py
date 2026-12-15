@@ -102,6 +102,8 @@ def _macro_transformation_details(
     fallback, because BEA's release date is parsed from the provider ZIP member.
     """
     module = MACRO_CLEANING_MODULES.get(source_id) or HOMELESSNESS_CLEANING_MODULES.get(source_id)
+    if source_id == "bls_laus_la_county" and record.get("retrieval_method") == "official_bls_bulk":
+        module = "src.cleaning.bls"
     if module is None:
         return {}
     definitions = {str(item["variable_id"]): item for item in variables}
