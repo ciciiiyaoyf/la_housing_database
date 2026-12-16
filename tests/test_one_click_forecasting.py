@@ -1,6 +1,6 @@
 """The single forecasting command owns all stages and one fresh output folder."""
 
-from datetime import date
+from datetime import date, datetime
 import json
 from pathlib import Path
 import subprocess
@@ -118,10 +118,17 @@ def test_one_command_passes_the_same_folder_through_all_stages(project, chain):
     assert len(chain) == 3
 
 
-def test_default_runs_are_isolated(project, chain):
+def test_default_runs_are_isolated(project, chain, monkeypatch):
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 15, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(launcher, "datetime", FixedClock)
     assert launcher.main([]) == launcher.main([]) == 0
     assert len(list(project.glob("output/forecasting/run_*/completed.json"))) == 2
-    assert chain[1][2] != chain[4][2]
+    assert chain[1][2].name == "run_20261215T120000000000Z"
+    assert chain[4][2].name == "run_20261215T120000000000Z_2"
 
 
 def test_interrupted_receipt_is_never_published(project, chain, monkeypatch):

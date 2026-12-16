@@ -108,8 +108,9 @@ study evaluated over a million fits.
    windows on matched locations. C0 rechecks the canonical observations and
    writes `completed.json` only after all three stages succeed.
 
-Save the printed path, usually `output/forecasting/run_<timestamp>/`. Look
-for the following files **inside that folder**.
+Save the printed path, usually `output/forecasting/run_<timestamp>/`. If the
+timestamp is already in use, C0 adds `_2`, `_3`, and so on to keep runs separate.
+Look for the following files **inside that folder**.
 
 | Question | File |
 |---|---|

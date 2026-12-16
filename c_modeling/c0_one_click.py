@@ -23,15 +23,32 @@ def parse_args(argv=None):
     args = parser.parse_args(argv)
     if args.workers < 1 or (sys.platform == "win32" and args.workers > 61):
         parser.error("Use a positive worker count (maximum 61 on Windows).")
+    if args.run_root is None:
+        return args
     base = PROJECT_ROOT / "output/forecasting"
-    requested = args.run_root or base / datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S%fZ")
-    target = (PROJECT_ROOT / requested).resolve()
+    target = (PROJECT_ROOT / args.run_root).resolve()
     if target.parent != base.resolve() or target.name in {"current", "tuned_review", "recent_window_review"}:
         parser.error("--run-root must be a new study folder directly under output/forecasting.")
     if target.exists() and (not target.is_dir() or any(target.iterdir())):
         parser.error(f"Run folder must be empty. Existing files were preserved in {target}.")
     args.run_root = target
     return args
+
+
+def _reserve_default_folder(root: Path) -> Path:
+    """Claim a unique folder even when two launches read the same clock tick."""
+    base = root / "output/forecasting"
+    base.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S%fZ")
+    target = base / stamp
+    suffix = 2
+    while True:
+        try:
+            target.mkdir()
+            return target
+        except FileExistsError:
+            target = base / f"{stamp}_{suffix}"
+            suffix += 1
 
 
 def main(argv=None) -> int:
@@ -49,7 +66,10 @@ def main(argv=None) -> int:
     try:
         print("C1  Validate the working project and live forecasting inputs", flush=True)
         live = c1_prepare_inputs.run(root, tuned_as_of=args.tuned_as_of)
-        output.mkdir(parents=True, exist_ok=True)
+        if output is None:
+            output = _reserve_default_folder(root)
+        else:
+            output.mkdir(parents=True, exist_ok=True)
         if any(output.iterdir()):
             raise ValueError(f"Run folder is no longer empty. Existing files were preserved in {output}.")
         # Exclusive creation also prevents two launches from sharing a named folder.
