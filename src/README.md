@@ -16,7 +16,7 @@ publication history is the proof that a pending run committed.
 
 From the repository root in the activated project environment, run
 `python c_modeling/c0_one_click.py`. Use the printed
-`output/forecasting/run_<timestamp>/` directory for all the studies below.
+`output/forecasting/<run name>/` directory for all the studies below.
 The [walkthrough](../docs/forecasting_walkthrough.md) explains the sequence.
 The modules in [forecasting/](forecasting/) are implementation code called
 by the workflow.

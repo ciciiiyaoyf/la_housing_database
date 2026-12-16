@@ -108,8 +108,11 @@ study evaluated over a million fits.
    windows on matched locations. C0 rechecks the canonical observations and
    writes `completed.json` only after all three stages succeed.
 
-Save the printed path, usually `output/forecasting/run_<timestamp>/`. If the
-timestamp is already in use, C0 adds `_2`, `_3`, and so on to keep runs separate.
+Save the printed path. A run started at 6:49 p.m. local time on December 15,
+2026 gets the folder `output/forecasting/Forecast 2026-12-15 18-49/`.
+When the name is taken, C0 appends ` (2)`, ` (3)`, and so on. The exact UTC
+start time stays in `request.json`. Git ignores these local run folders.
+Leave older folders in place because saved manifests refer to their paths.
 Look for the following files **inside that folder**.
 
 | Question | File |

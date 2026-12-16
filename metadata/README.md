@@ -42,7 +42,7 @@ generators; published historical artifacts remain unchanged.
 validation choices, operational fallback, dates and uncertainty labels.
 Each [forecasting run](../c_modeling/README.md) records source provenance,
 input coverage and transformation logs under `fixed/` and `interpolation/`
-inside its own `output/forecasting/run_<timestamp>/` folder. The separate
+inside its own `output/forecasting/<run name>/` folder. The separate
 `forecast_interpolation_dictionary.csv` defines the nine constructed macro cells,
 anchors, flags and information limits. Source observations are unchanged.
 The reviewed Git-visible evidence and its checksum manifest are in

@@ -30,7 +30,7 @@ python c_modeling/c0_one_click.py
 ```
 
 The command reads accepted inputs without downloading provider releases.
-Use the printed `output/forecasting/run_<timestamp>/` directory for every
+Use the printed `output/forecasting/<run name>/` directory for every
 step. The [fixed-model code](../c_modeling/c2_model_train.py) applies
 [forecasting_finalization.json](../config/forecasting_finalization.json)
 and [forecasting_interpolation.json](../config/forecasting_interpolation.json)

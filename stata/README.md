@@ -59,7 +59,8 @@ python c_modeling/c0_one_click.py
 ```
 
 Check `completed.json` in the printed folder. Replace `run_EXAMPLE` throughout
-with its actual name, usually `run_<timestamp>`.
+with the printed name, such as `Forecast 2026-12-15 18-49`. Keep the quotes
+around paths that contain spaces.
 For the tuned study, every path below uses **the same run's `tuned/` directory**.
 The [exporter](export_tuned.py) checks all five tuning receipts, including
 finance, the saved selections, per-geography manifests, comparison forecasts
@@ -78,8 +79,8 @@ The following utilities prepare and check the Stata files after the Python
 forecasts finish. Run them from the repository root.
 
 ```text
-python stata/export_tuned.py --config output/forecasting/run_EXAMPLE/tuned/config.json --run-dir output/forecasting/run_EXAMPLE/tuned
-python stata/audit_contract.py --input-dir output/forecasting/run_EXAMPLE/tuned/stata_input --output output/forecasting/run_EXAMPLE/tuned/stata_static_contract_audit.json
+python stata/export_tuned.py --config "output/forecasting/run_EXAMPLE/tuned/config.json" --run-dir "output/forecasting/run_EXAMPLE/tuned"
+python stata/audit_contract.py --input-dir "output/forecasting/run_EXAMPLE/tuned/stata_input" --output "output/forecasting/run_EXAMPLE/tuned/stata_static_contract_audit.json"
 ```
 
 The [auditor](audit_contract.py) checks file hashes, keys and training coverage.
@@ -127,13 +128,13 @@ the complete requested chain before using any result.
 Back in the activated project environment, run this check for LA County.
 
 ```text
-python stata/reconcile_points.py --reference output/forecasting/run_EXAMPLE/tuned/stata_input/python_reference_forecasts.csv --native output/forecasting/run_EXAMPLE/tuned/stata_results/all_forecasts.csv --jobs output/forecasting/run_EXAMPLE/tuned/stata_input/forecast_jobs.csv --output output/forecasting/run_EXAMPLE/tuned/stata_point_reconciliation.json --geo-level county --geo-id COUNTY_06037
+python stata/reconcile_points.py --reference "output/forecasting/run_EXAMPLE/tuned/stata_input/python_reference_forecasts.csv" --native "output/forecasting/run_EXAMPLE/tuned/stata_results/all_forecasts.csv" --jobs "output/forecasting/run_EXAMPLE/tuned/stata_input/forecast_jobs.csv" --output "output/forecasting/run_EXAMPLE/tuned/stata_point_reconciliation.json" --geo-level county --geo-id COUNTY_06037
 ```
 
 After the unfiltered Stata run, check the full schedule.
 
 ```text
-python stata/reconcile_points.py --reference output/forecasting/run_EXAMPLE/tuned/stata_input/python_reference_forecasts.csv --native output/forecasting/run_EXAMPLE/tuned/stata_results/all_forecasts.csv --jobs output/forecasting/run_EXAMPLE/tuned/stata_input/forecast_jobs.csv --output output/forecasting/run_EXAMPLE/tuned/stata_point_reconciliation.json
+python stata/reconcile_points.py --reference "output/forecasting/run_EXAMPLE/tuned/stata_input/python_reference_forecasts.csv" --native "output/forecasting/run_EXAMPLE/tuned/stata_results/all_forecasts.csv" --jobs "output/forecasting/run_EXAMPLE/tuned/stata_input/forecast_jobs.csv" --output "output/forecasting/run_EXAMPLE/tuned/stata_point_reconciliation.json"
 ```
 
 [reconcile_points.py](reconcile_points.py) checks only the requested scope.

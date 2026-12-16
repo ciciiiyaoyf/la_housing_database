@@ -13,7 +13,7 @@ From the project root in the activated environment, run the
 python c_modeling/c0_one_click.py
 ```
 
-Read `recent/` inside the printed `output/forecasting/run_<timestamp>/`.
+Read `recent/` inside the printed `output/forecasting/<run name>/`.
 The workflow uses [forecasting_recent_windows.json](../config/forecasting_recent_windows.json)
 to define the study and [recent_run.py](../src/forecasting/recent_run.py)
 to fit and summarize the county, ZIP and finance models. It checks the

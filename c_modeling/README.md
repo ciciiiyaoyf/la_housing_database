@@ -31,11 +31,12 @@ All settings are optional arguments to C0. They leave the sequence unchanged.
 |---|---|---|
 | `--workers` | `4` | Number of parallel tuning workers. Use fewer on a machine with limited memory. |
 | `--tuned-as-of` | Reviewed tuning date | Sets the tuning observation cutoff in `YYYY-MM-DD` format. Fixed studies keep their configured dates. |
-| `--run-root` | `output/forecasting/run_<UTC timestamp>` | Names a fresh directory directly under `output/forecasting/`. Existing files are never overwritten. |
+| `--run-root` | `output/forecasting/Forecast YYYY-MM-DD HH-MM` (local start time) | Names a fresh directory directly under `output/forecasting/`. Existing files are never overwritten. |
 
 ## Check the result
 
-After C1 passes, C0 prints the run directory and records `request.json`.
+After C1 passes, C0 prints the run directory and records the UTC start in
+`request.json`. Runs in the same minute get separate folders ending in ` (2)`, ` (3)`, and so on.
 Wait for `completed.json` before using the results. Start with
 `tuned/summary/best_bvar_by_location.csv` and the
 [ZIP 90001 example](../docs/forecasting_walkthrough.md#5-read-one-forecast-and-its-errors).

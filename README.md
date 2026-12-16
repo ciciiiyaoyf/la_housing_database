@@ -20,8 +20,10 @@ python c_modeling/c0_one_click.py
 [**C0**](c_modeling/c0_one_click.py) runs [three stages](c_modeling/README.md)
 in order. **C1** checks the live data, **C2** fits and backtests all studies,
 and **C3** builds the scorecard and training-window comparison. Keep the
-terminal open. All forecasts go into one new `output/forecasting/run_<timestamp>/`
-folder. Check for `completed.json` and open `tuned/summary/best_bvar_by_location.csv`.
+terminal open. Each run gets its own local folder under `output/forecasting/`,
+named by start time, for example `Forecast 2026-12-15 18-49`. Git ignores
+these folders. Wait for `completed.json`, then open
+`tuned/summary/best_bvar_by_location.csv` inside the printed folder.
 A new launch starts from the beginning and leaves earlier runs intact.
 
 - [Follow a six-month forecast for ZIP 90001](docs/forecasting_walkthrough.md) from input checks to the point prediction and backtest errors.

@@ -18,7 +18,7 @@ sources when changing the issue date.
 Run `python c_modeling/c0_one_click.py` in the activated environment from the
 project root. The [forecasting walkthrough](../docs/forecasting_walkthrough.md)
 explains the studies and their output folders under
-`output/forecasting/run_<timestamp>/`. The workflow keeps fresh calculations
+`output/forecasting/<run name>/`. The workflow keeps fresh calculations
 separate from the dated publication paths in these files.
 
 | Configuration | Purpose |

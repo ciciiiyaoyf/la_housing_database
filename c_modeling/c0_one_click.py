@@ -35,11 +35,11 @@ def parse_args(argv=None):
     return args
 
 
-def _reserve_default_folder(root: Path) -> Path:
-    """Claim a unique folder even when two launches read the same clock tick."""
+def _reserve_default_folder(root: Path, started_at: datetime) -> Path:
+    """Claim a unique folder even when launches share a local start minute."""
     base = root / "output/forecasting"
     base.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S%fZ")
+    stamp = started_at.astimezone().strftime("Forecast %Y-%m-%d %H-%M")
     target = base / stamp
     suffix = 2
     while True:
@@ -47,12 +47,13 @@ def _reserve_default_folder(root: Path) -> Path:
             target.mkdir()
             return target
         except FileExistsError:
-            target = base / f"{stamp}_{suffix}"
+            target = base / f"{stamp} ({suffix})"
             suffix += 1
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    started_at = datetime.now(timezone.utc)
     try:
         import duckdb
         from c_modeling import c1_prepare_inputs, c2_model_train, c3_model_summaries
@@ -67,14 +68,14 @@ def main(argv=None) -> int:
         print("C1  Validate the working project and live forecasting inputs", flush=True)
         live = c1_prepare_inputs.run(root, tuned_as_of=args.tuned_as_of)
         if output is None:
-            output = _reserve_default_folder(root)
+            output = _reserve_default_folder(root, started_at)
         else:
             output.mkdir(parents=True, exist_ok=True)
         if any(output.iterdir()):
             raise ValueError(f"Run folder is no longer empty. Existing files were preserved in {output}.")
         # Exclusive creation also prevents two launches from sharing a named folder.
         with (output / "request.json").open("x", encoding="utf-8") as stream:
-            json.dump(dict(started_at=datetime.now(timezone.utc).isoformat(), live=live,
+            json.dump(dict(started_at=started_at.isoformat(), live=live,
                            workers=args.workers, tuned_as_of=args.tuned_as_of),
                       stream, indent=2, default=str)
         print(f"Run folder: {output}", flush=True)

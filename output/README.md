@@ -4,7 +4,7 @@
 
 From the repository root in the activated project environment, run
 `python c_modeling/c0_one_click.py`. Use the printed
-`output/forecasting/run_<timestamp>/` path. Check `completed.json` before
+`output/forecasting/<run name>/` path. Check `completed.json` before
 using the results. A directory with only `request.json` or unfinished stages
 can belong to an interrupted run. Start with
 `tuned/summary/best_bvar_by_location.csv` for the selected specifications.

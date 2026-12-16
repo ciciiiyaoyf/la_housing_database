@@ -8,7 +8,7 @@ the repository root with the project environment activated.
 python c_modeling/c0_one_click.py
 ```
 
-Inside the printed `output/forecasting/run_<timestamp>/` directory, open
+Inside the printed `output/forecasting/<run name>/` directory, open
 `historical/week1/` for observations, forecasts, model choices, accuracy and
 audit tables. [week1.py](../src/forecasting/week1.py) reads the provisioned
 live DuckDB using [forecasting_week1.yaml](../config/forecasting_week1.yaml).

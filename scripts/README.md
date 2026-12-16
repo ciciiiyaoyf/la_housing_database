@@ -59,7 +59,7 @@ actions, 1 means stop, and 0 means validated without pending actions.
 In the activated project environment, run `python c_modeling/c0_one_click.py`
 from the repository root. The [forecasting walkthrough](../docs/forecasting_walkthrough.md)
 describes input checks, estimates and reports. The printed
-`output/forecasting/run_<timestamp>/` directory contains the complete
+`output/forecasting/<run name>/` directory contains the complete
 experiment. Inspect `tuned/summary/` for the tuning comparisons and
 `scorecard/` for fixed-model accuracy and input dates.
 
