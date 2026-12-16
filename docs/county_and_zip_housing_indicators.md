@@ -345,15 +345,12 @@ Opening the local DuckDB database does not contact providers. To check the confi
 python run_pipeline.py --stage refresh
 ```
 
-The whole-project command below also rebuilds housing-finance Versions B and C
-while verifying frozen Version A. It is a separate scope from the Zillow
-append-only update: the current finance county-Zillow loader selects a raw
-snapshot directly and does not implement accepted-history preservation. Do not
-describe a finance rebuild as applying that policy without first adapting its
-inputs and lineage.
+For the normal whole-project update use the following command alone.
+It includes the general refresh above, verifies frozen Version A, rebuilds
+Version B and adds or validates Version C for today's UTC cutoff.
 
 ```powershell
-python run_system_refresh.py --information-cutoff YYYY-MM-DD
+python run_system_refresh.py
 ```
 
 For the four active Zillow sources, each run preserves all accepted live DuckDB
@@ -362,14 +359,16 @@ stored calendar endpoint. A new approved geography can start only after the
 source-wide endpoint; an omitted geography retains its earlier history. Provider
 historical revisions and backfills remain in immutable raw archives and do not
 replace accepted observations. County/ZIP momentum, valuation and regime inputs
-are recomputed from these accepted facts and panels. Finance B/C are not rebuilt
-as part of this append-only update. See the
+are recomputed from these accepted facts and panels. The integrated runner
+also uses accepted county ZHVI for the eight general counties in
+[finance B/C](housing_finance_versions.md#routine-refresh). See the
 [Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh).
 
 Other sources retain their configured revision policies. Redfin can revise
 published history, while fixed normalization parameters and frozen regime centers
-remain unchanged. Acquisition or strict-cleaning failures block publication;
-they do not silently reuse a stale clean file as if it were current. Review:
+remain unchanged. The full refresh reports failed acquisitions and retains
+verified prior inputs when available. Missing required inputs or failed
+structural checks block publication. Review the following records.
 
 - `metadata/source_refresh_status.csv` for acquisition/manual-intervention status;
 - `metadata/raw_file_manifest.csv` for retrieval time, source filename, vintage, and checksum;

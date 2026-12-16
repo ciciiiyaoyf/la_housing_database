@@ -17,6 +17,7 @@ from typing import Any
 import duckdb
 
 from src.common.io import sha256_file
+from src.common.stored_parquet import signature
 
 
 VERSION_B_OBSERVATIONS = "analytics.housing_finance_monthly_hist"
@@ -70,8 +71,9 @@ def _valid_completion_marker(
     observation_path: Path,
     lineage_path: Path,
     cutoff: str | None,
+    version: str = "C",
 ) -> bool:
-    """Return whether a marker commits this exact Version C output pair."""
+    """Return whether a marker commits this exact monthly output pair."""
 
     if not (
         marker_path.is_file()
@@ -87,7 +89,7 @@ def _valid_completion_marker(
         return False
     expected = {
         "schema_version": _COMPLETION_SCHEMA_VERSION,
-        "database_version": "C",
+        "database_version": version,
         "information_cutoff_date": cutoff,
         "observation_path": _relative_path(project_root, observation_path),
         "lineage_path": _relative_path(project_root, lineage_path),
@@ -255,7 +257,7 @@ def _register_version_c_views(
 
 
 def retain_accepted_finance(live: Path, candidate: Path) -> dict[str, int]:
-    """Carry accepted B/C pairs across a general rebuild under the Zillow hold.
+    """Carry accepted B/C pairs across the first, general phase of a refresh.
 
     The candidate's rebuilt schemas can have no local finance files, or only
     some of the original cutoff partitions. Keep the complete accepted pairs
@@ -291,6 +293,89 @@ def retain_accepted_finance(live: Path, candidate: Path) -> dict[str, int]:
         if retained:
             register_variable_metadata_views(con)
     return retained
+
+
+def has_stored_cutoff(connection: duckdb.DuckDBPyConnection, cutoff: str) -> bool:
+    """Check the accepted observation and lineage tables, even on a file-light checkout."""
+    tables = (VERSION_C_OBSERVATIONS, VERSION_C_LINEAGE)
+    available = dict(connection.execute(
+        "SELECT table_schema || '.' || table_name, table_type FROM information_schema.tables "
+        "WHERE table_catalog = current_database()"
+    ).fetchall())
+    if not any(table in available for table in tables):
+        return False
+    if any(available.get(table) != "BASE TABLE" for table in tables):
+        raise ValueError("Incomplete stored Version C observation and lineage tables")
+    present = [
+        connection.execute(
+            f"SELECT 1 FROM {table} WHERE information_cutoff_date = ?::DATE LIMIT 1", [cutoff]
+        ).fetchone() is not None
+        for table in tables
+    ]
+    if present[0] != present[1]:
+        raise ValueError(f"Incomplete stored Version C cutoff {cutoff}")
+    return present[0]
+
+
+def _verify_monthly_pair(
+    root: Path, version: str, cutoff: str | None = None,
+) -> tuple[Path, Path]:
+    final = root / "data/final"
+    if version == "B":
+        observation = final / "housing_finance_monthly_hist.parquet"
+        lineage = final / "housing_finance_monthly_hist_lineage.parquet"
+        marker = observation.with_suffix(".complete.json")
+    else:
+        partition = f"information_cutoff_date={cutoff}"
+        observation = final / "housing_finance_monthly_rt" / partition / _C_PART_FILENAME
+        lineage = final / "housing_finance_monthly_rt_lineage" / partition / _C_PART_FILENAME
+        marker = observation.parent / "_COMPLETE.json"
+    if not _valid_completion_marker(
+        root, marker_path=marker, observation_path=observation, lineage_path=lineage,
+        cutoff=cutoff, version=version,
+    ):
+        raise ValueError(f"Version {version} output pair is missing or failed checksum verification")
+    return observation, lineage
+
+
+def verify_stored_cutoff(connection: duckdb.DuckDBPyConnection, root: Path, cutoff: str) -> None:
+    """Ensure a checked or just-inserted C pair agrees with its committed Parquets."""
+    observations, lineage = _verify_monthly_pair(root, "C", cutoff)
+    for table, path in ((VERSION_C_OBSERVATIONS, observations), (VERSION_C_LINEAGE, lineage)):
+        stored = signature(connection, f"(SELECT * FROM {table} WHERE information_cutoff_date = ?::DATE)", [cutoff])
+        incoming = signature(connection, "read_parquet(?, hive_partitioning=false)", [str(path)])
+        if not incoming["rows"] or stored != incoming:
+            raise ValueError(f"Stored Version C {table} differs from the verified pair at cutoff {cutoff}")
+
+
+def stage_monthly_finance(
+    database: Path, root: Path, *, rebuild_b: bool, append_cutoff: str | None,
+) -> None:
+    """Update only requested finance tables in a private copy of the accepted database.
+
+    Registering all local files again can drop prior cutoffs that exist only
+    in DuckDB. Keep their exact rows and lineage, and never replace a cutoff.
+    """
+    with duckdb.connect(str(database)) as connection:
+        connection.execute("BEGIN TRANSACTION")
+        connection.execute("CREATE SCHEMA IF NOT EXISTS analytics")
+        connection.execute("CREATE SCHEMA IF NOT EXISTS metadata")
+        if rebuild_b:
+            observations, lineage = _verify_monthly_pair(root, "B")
+            _replace_from_parquet(connection, VERSION_B_OBSERVATIONS, [observations])
+            _replace_from_parquet(connection, VERSION_B_LINEAGE, [lineage])
+            _register_version_b_views(connection)
+        if append_cutoff:
+            if has_stored_cutoff(connection, append_cutoff):
+                raise ValueError(f"Cannot overwrite accepted Version C cutoff {append_cutoff}")
+            observations, lineage = _verify_monthly_pair(root, "C", append_cutoff)
+            for table, path in ((VERSION_C_OBSERVATIONS, observations), (VERSION_C_LINEAGE, lineage)):
+                source = f"read_parquet({_sql_path(path)}, hive_partitioning=false)"
+                connection.execute(f"CREATE TABLE IF NOT EXISTS {table} AS SELECT * FROM {source} LIMIT 0")
+                connection.execute(f"INSERT INTO {table} BY NAME SELECT * FROM {source}")
+            verify_stored_cutoff(connection, root, append_cutoff)
+            _register_version_c_views(connection)
+        connection.execute("COMMIT")
 
 
 def register_housing_finance_versions(
@@ -372,5 +457,8 @@ __all__ = [
     "VERSION_C_LA_VIEW",
     "VERSION_C_LINEAGE",
     "VERSION_C_OBSERVATIONS",
+    "has_stored_cutoff",
+    "stage_monthly_finance",
+    "verify_stored_cutoff",
     "register_housing_finance_versions",
 ]

@@ -49,9 +49,8 @@ inputs and the working database separately from the Git checkout.
 - [run_system_refresh.py](../run_system_refresh.py) calls [system_refresh.py](system_refresh.py)
   for the general refresh and integrated finance checks, preserving frozen Version A.
   It accepts a validated general refresh with retained-source actions and keeps
-  those actions visible. With append-only county Zillow configured, it retains
-  finance B/C and reports that their raw-file loader needs adaptation; eligible
-  finance builds otherwise follow their existing rules.
+  those actions visible. By default it rebuilds B and creates a C cutoff or
+  validates an existing one. It publishes the finance candidate after QA.
 - [run_version_a.py](../run_version_a.py), [run_version_b.py](../run_version_b.py), and
   [run_version_c.py](../run_version_c.py) expose the separate finance pipelines.
 - Direct SQL analysis reads the existing database through DuckDB; follow the
@@ -86,12 +85,11 @@ An absent database or absent accepted source history stops cleaning and requires
 explicit provisioning or restoration of the accepted working state; the latest
 raw file is not a substitute for that history.
 
-This policy covers the general Zillow clean/fact/panel path. Finance B/C still
-load a selected county-Zillow raw snapshot directly in
-`housing_finance_monthly/pipeline.py`; the append-only update does not rebuild
-those products. Changing their input selection and per-row lineage is separate
-work, so a whole-project finance rebuild must not be described as implementing
-the general Zillow history-preservation policy.
+The [monthly finance pipeline](housing_finance_monthly/pipeline.py) uses
+accepted DuckDB county ZHVI for the eight general counties and verified
+county archives for the rest of the state. [NMDB acquisition](housing_finance_monthly/nmdb.py)
+checks FHFA's published quarterly coverage and archives the original ZIP with
+a receipt for B. See [finance input and cutoff rules](../docs/housing_finance_versions.md#routine-refresh).
 
 The homelessness adapters in `ingestion/hdis.py` and `ingestion/lahsa.py` archive
 official public API responses and the verified full CA-600 PDF. Their matching

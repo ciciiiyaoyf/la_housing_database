@@ -96,13 +96,16 @@ accepted working state with matching provenance before a rebuild; neither the
 latest raw file nor a replay of arbitrary vintages establishes the accepted
 baseline. Raw archives must never be edited to manufacture continuity.
 
-Finance Versions B/C have a separate limitation: their current indicator loader
-reads a selected county-Zillow raw snapshot directly, covering its own configured
-scope and cutoff rules. That loader does not implement this general-data
-preservation policy. The append-only refresh therefore does not regenerate B/C;
-their previously accepted outputs retain their existing dates and vintages.
-Adapting those finance inputs, scope and per-row lineage requires separate work.
-No finance methodology or frozen Version A values change under this policy.
+The integrated refresh uses accepted county ZHVI facts directly for the eight
+general counties in finance B/C. These facts must reconcile to the working
+clean file. The statewide finance estimates also require 50 other California
+counties. They start with the first eligible verified statewide archive in
+the working project and append only later months for each county through the
+accepted general endpoint. Their histories can differ across projects with
+different archive coverage. No statewide file can fill a gap or replace an
+accepted value for the eight general counties. C requires observations and
+retrievals eligible by its cutoff. See the [finance guide](housing_finance_versions.md#routine-refresh)
+for other inputs and coverage checks.
 
 ## ACS rental availability
 

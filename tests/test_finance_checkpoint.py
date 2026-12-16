@@ -127,10 +127,11 @@ def test_integrated_failure_restores_finance_only_before_database_commit(tmp_pat
         put(output.with_suffix(".complete.json"), b"candidate complete")
         return 0
     monkeypatch.setattr(system_refresh, "monthly_finance_main", finance)
-    def build(actual):
-        with duckdb.connect(str(actual.root / actual.pipeline["database_path"])) as con:
+    monkeypatch.setattr(system_refresh, "_prepare_nmdb", lambda *args: None)
+    def build(path, root, **kwargs):
+        with duckdb.connect(str(path)) as con:
             con.execute("UPDATE marker SET value=2")
-    monkeypatch.setattr(system_refresh, "build_database", build)
+    monkeypatch.setattr(system_refresh, "stage_monthly_finance", build)
     monkeypatch.setattr(system_refresh, "build_catalog_outputs", lambda config: None)
     monkeypatch.setattr(system_refresh, "refresh_variable_metadata", lambda config: None)
     monkeypatch.setattr(system_refresh, "export_outputs", lambda config: None)

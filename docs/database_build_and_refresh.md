@@ -172,7 +172,7 @@ stopping on a failure:
 ```
 
 The freeze test needs no database. Integrated preflight also needs the provisioned
-working database and can return code 2 for manual-source or retained-finance
+working database and can return code 2 for unresolved source
 actions after the freeze passes. Review those actions before refreshing. If the
 freeze still fails, preserve local edits and confirm that the corrected commit
 was pulled in full. Do not force-reset the project, delete raw vintages, rewrite
@@ -194,11 +194,10 @@ older LF-normalized Git blobs in place. Keep the freeze manifest unchanged.
 ## Choose the right refresh command
 
 **For the usual whole-project update before modeling, use `run_system_refresh.py`.**
-It applies each source's configured refresh method in one run: normal refresh for
-other sources and append-only refresh for all four active Zillow price/rent sources.
-It also checks integrated finance readiness; the current append-only policy retains
-finance B/C with an explicit action because their raw-file loader needs adaptation.
-Run that one command; there is no need to run the general refresh first or afterward.
+It applies each source's configured refresh method, including append-only updates
+for all four active Zillow price/rent sources. It verifies frozen Version A,
+rebuilds B and adds or validates a C cutoff. This command includes the
+general refresh.
 
 Enter commands in **Windows PowerShell** or **macOS Terminal**, inside the project
 folder, after closing database readers as explained below. Choose **one** workflow
@@ -207,7 +206,7 @@ alternatives, not a sequence to run from top to bottom.
 
 | What you want to update | Command |
 |---|---|
-| **Normal update before modeling:** all eligible sources with their configured policies, plus integrated validation and finance readiness checks | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` |
+| **Normal update before modeling** including eligible sources, B/C and integrated validation | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` |
 | General sources and general database products only; finance B/C are not recomputed | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh` |
 | Integrated runner with existing finance B/C preserved, including the Zillow append-only update | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --skip-version-b --skip-version-c` |
 | All four Zillow county/ZIP price and active rent sources, preserving accepted history | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source zillow`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source zillow` |
@@ -219,7 +218,7 @@ Every `--stage refresh` command includes acquisition, cleaning, harmonization,
 DuckDB rebuilding, validation, catalog updates, and CSV exports. **You do not
 run a separate `clean` command after a successful refresh.** The integrated
 `run_system_refresh.py` command includes that general refresh and the integrated
-finance checks; running both all-source commands would repeat acquisition.
+finance updates. Running both all-source commands would repeat acquisition.
 
 An **unfiltered all-source refresh** checkpoints generated source products before
 cleaning each source. A failed acquisition or clean retains that source's accepted
@@ -233,14 +232,11 @@ commands remain strict and stop when their selected scope is blocked.
 **Zillow append-only scope:** both unfiltered commands automatically apply the
 accepted Zillow history-preservation policy alongside other sources' normal rules.
 They retain existing live DuckDB source rows and append eligible later months.
-The integrated runner automatically retains finance B/C while this policy is
-configured and reports the reason. Explicit **`--skip-version-b --skip-version-c`**
-flags request an intentional skip instead. Finance B/C are not regenerated:
-their current county-Zillow indicator loader selects a raw snapshot directly and
-does not implement the general append-only policy.
-Adapting that input selection and lineage requires separate work before a
-finance rebuild can claim the same history-preservation rule. Skip flags do not
-clear source review holds or waive validation.
+The integrated runner also uses the accepted county ZHVI observations for
+[finance B/C](housing_finance_versions.md#routine-refresh). Use
+`--skip-version-b` or `--skip-version-c` to leave a particular product
+unchanged. Using both flags limits the update to general data. The usual
+update needs neither flag. Source checks and validation still apply.
 
 The `zillow` group selects exactly `zillow_county_zhvi`, `zillow_zip_zhvi`,
 `zillow_county_zori_smoothed_sa`, and `zillow_zip_zori_smoothed_sa`. All four
@@ -257,9 +253,12 @@ Zillow sources. Both commands reject those bounds before acquisition because
 the general rebuild would otherwise remove accepted observations outside them.
 Apply analytical date restrictions in queries or selected exports after refresh.
 
-A source filter limits which provider inputs are downloaded and cleaned. Shared
-general tables are then rebuilt using those inputs and the other sources already
-stored locally. It does not make the other sources current or rebuild finance B/C.
+A source filter limits which general provider inputs are downloaded and cleaned.
+Shared general tables are rebuilt using those inputs and other data already
+stored locally. The integrated runner still attempts B/C unless explicitly skipped.
+On a filtered run it uses local NMDB if available and only tries to fetch
+missing NMDB when online acquisition is allowed. The `local_editions` group
+stays offline.
 For example, the combined ZIP panel still needs current Zillow ZIP-month keys to
 include new Redfin months; the full accepted Redfin subset remains in its clean
 and fact tables.
@@ -275,8 +274,8 @@ For an existing Mac installation with missing working products, see the
 [repair and update command](../scripts/README.md#repair-and-update-the-working-project).
 It runs the integrated refresh below after local recovery. A general refresh
 can retain verified HUD–USPS tables without separately exporting restricted
-files. The accepted finance B/C tables and their lineage are carried forward
-together while the history policy holds those versions fixed. The candidate
+files. The general phase carries the accepted finance B/C tables and their
+lineage forward together until the finance phase can publish its updates. The candidate
 also keeps exact [historical archive identities](../metadata/README.md) for
 retained observations if the local download history started later. The
 maintenance logs distinguish these retained inputs from fresh acquisitions.
@@ -294,7 +293,7 @@ and close Python sessions connected to the database. The runner checks database
 access before downloading. It also requires the existing source archives and frozen
 finance inputs described under [What a rebuild requires](#what-a-rebuild-requires).
 
-For a whole-project update with integrated finance readiness checks, enter **this one command**
+For a whole-project update including finance B/C, enter **this one command**
 and press Enter:
 
 **Windows PowerShell:**
@@ -317,12 +316,13 @@ The transfer can take more than 15 minutes. Failed or held sources retain their 
 and appear in the full source report. Missing accepted baselines, restoration
 failures, and structural database QA errors stop completion.
 
-With the current Zillow append-only configuration, finance B/C are automatically
-retained and listed as pending input-policy work. Their current raw-Zillow loader
-would bypass accepted history. The command does not silently change those finance
-methods or claim that retained products have been refreshed.
+The finance phase checks the official FHFA quarterly release and rebuilds
+Version B from frozen A and supporting inputs. A provider outage with a
+verified archive allows B to use that archive with a warning. If no usable
+NMDB balance series exists, the runner reports B as unavailable for rebuild
+and can still process C. See the [finance input rules](housing_finance_versions.md#routine-refresh).
 
-When finance C is eligible to run, its default cutoff is **today's UTC date**. If that cutoff already exists, its
+Version C's default cutoff is **today's UTC date**. If that cutoff already exists, its
 immutable observations and lineage are validated and reused. Later downloads on
 the same day can update general/B products, but cannot overwrite that C vintage.
 Frozen Version A and its finance input vintages remain unchanged. For an explicit
@@ -358,8 +358,10 @@ The QA and coverage reports are under `output/qa/` and `output/coverage/`.
 
 Use `.venv/bin/python run_system_refresh.py --report` on macOS or
 `.\.venv\Scripts\python.exe run_system_refresh.py --report` on Windows to
-list the latest source failures and holds by name and reason. This reads
-the source report only. A filtered refresh covers only its selected sources.
+list the latest source failures and holds by name and reason. If a matching
+integrated run exists, the report includes the finance actions and latest
+populated LA months. See [how to check individual measures](housing_finance_versions.md#routine-refresh).
+A filtered general refresh covers only its selected sources.
 For each completed set of source attempts, the full report is also saved in
 `output/refresh/<run_id>/source_refresh_status.csv`.
 
@@ -524,7 +526,6 @@ the update commands and import instructions.
 | HUD-USPS quarterly vacancies (`hud_usps_ncwm_quarterly`) | A newer release needs checking or coverage must extend beyond 2026 Q1. | Supply an authorized token locally. A maintainer must validate new quarters and extend both acquisition and cleaning, separating the observation end date from the ZIP-crosswalk vintage. Keep the approved weights fixed or publish a new allocation-method version. See [HUD-USPS source access and geography](source_definitions_and_methods.md#hud-usps-vacancy). |
 | AHS California mortgage characteristics (`census_ahs_2023_ca_table14a`) | An updated official table is needed. | Manually export Table 14A from the official Table Creator with margins of error, then import the unchanged CSV. A different survey year also requires configuration and coverage review. See [wealth and debt surveys](#wealth-and-debt-surveys). |
 | CDC WONDER natality and current mortality (`cdc_wonder_natality_county`, `cdc_wonder_ucd_2018_2024_county`) | A new final annual release is needed. | Manually export the official county tables and follow the source-specific provenance and archiving workflow. Preserve suppression markers. No generic local-file importer is implemented. See [population and migration](#population-and-migration). |
-| NMDB California unpaid principal balance (`fhfa_nmdb_ca_upb`) | An updated official parameter file is available and needed for finance B. | Obtain the official file and use the finance importer with explicit start year, release date, and local-file path. The unified refresh does not download this input. See [separate finance inputs](#separate-finance-inputs). |
 | Census PEP Vintage 2025 population and housing units (`census_pep_county_population_v2025`, `census_pep_county_housing_units_v2025`) | A newer annual vintage is published and needed. | A maintainer must select and verify the successor edition, then update and test its source configuration and field mappings. See [population and housing stock](#population-and-housing-stock). |
 | SIPP 2025 debt and wealth tables (`census_sipp_2025_state_debt_2024`, `census_sipp_2025_state_wealth_2024`) | A newer survey/reference-year edition is published and needed. | A maintainer must verify the new workbook, reference year and definitions, then update and test the configured edition and extraction rules. See [wealth and debt surveys](#wealth-and-debt-surveys). |
 | HUD PIT estimates (`hud_pit_coc_2007_2025`) | A successor to the configured 2007–2025 workbook is published and needed. | A maintainer must select the official successor workbook and validate its years, fields and Continuum of Care geography before extending coverage. See [housing insecurity](#housing-insecurity). |
@@ -581,7 +582,7 @@ geographies can start only after the source-wide accepted endpoint; omitted
 geographies retain history. Historical provider revisions and backfills remain
 raw-only. Only smoothed, seasonally adjusted ZORI is active. See the
 [Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh)
-for source keys, rebuild requirements, and the separate finance B/C limitation.
+for source keys, rebuild requirements, and finance B/C coverage.
 
 For FHFA, selected state/metro series are quarterly; the county developmental index remains annual.
 
@@ -749,7 +750,7 @@ The report command displays the last attempt without starting a new one.
 
 ### Separate finance inputs
 
-Version A file hashes are verified, not rebuilt, by run_system_refresh.py.
+`run_system_refresh.py` verifies the frozen Version A file hashes on every run.
 
 Retain the relationship vintage compatible with its PUMS geography.
 
@@ -761,7 +762,7 @@ Retain the relationship vintage compatible with its PUMS geography.
 | [2010 Census tract-to-PUMA relationship file](https://www2.census.gov/geo/docs/maps-data/data/rel/2010_Census_Tract_to_2010_PUMA.txt)<br>`census_tract_to_puma_2010` | Decennial geography | Decennial relationship-file edition; corrections only within the named edition | **Frozen:** Preserve the frozen Version A inputs. A separate benchmark revision requires explicit vintage/release dates and the finance guide; the unified refresh does not reacquire this input. | See group note above. |
 | [HMDA combined Modified Loan Application Register](https://ffiec.cfpb.gov/data-publication/modified-lar)<br>`cfpb_hmda_modified_lar` | Annual | Annual activity-year publication; provider corrections may follow | **Frozen:** Preserve the frozen Version A inputs. A separate benchmark revision requires explicit vintage/release dates and the finance guide; the unified refresh does not reacquire this input. | Official combined ZIP is a manual finance import. Do not silently replace frozen benchmark loan records. |
 | [NMDB joint outstanding-rate and remaining-term parameter](https://www.fhfa.gov/programs/nmdb)<br>`fhfa_nmdb_joint_distribution` | Quarterly / published aggregate | Quarterly NMDB program; required exported parameter may be unavailable | **Frozen:** Preserve the frozen Version A inputs. A separate benchmark revision requires explicit vintage/release dates and the finance guide; the unified refresh does not reacquire this input. | Do not construct a joint distribution from separate marginals. Frozen benchmark inputs change only in a separately reviewed revision. |
-| [NMDB California unpaid principal balance](https://www.fhfa.gov/programs/nmdb)<br>`fhfa_nmdb_ca_upb` | Quarterly / published aggregate | Quarterly NMDB program; required exported parameter may be unavailable | **Manual:** Follow the [finance guide](housing_finance_versions.md) to import the official NMDB file with explicit `--start-year`, `--release-date`, and `--local-file` values; then run **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py`. | Latest archived all-mortgage UPB supports B as a growth indicator only. It is not a compatible calibration level; unified refresh does not download it. |
+| [NMDB California unpaid principal balance](https://www.fhfa.gov/data/nmdb)<br>`fhfa_nmdb_ca_upb` | Quarterly state aggregate | Quarterly | **Automatic for Version B** via `run_system_refresh.py` | Uses the FHFA outstanding mortgage statistics state ZIP. All-mortgage UPB measures growth only. See [archiving and fallback](housing_finance_versions.md#routine-refresh). |
 | [CPI-U US city average, published annual average for finance deflation](https://www.bls.gov/cpi/news.htm)<br>`bls_cpi_u_us_city_average` | Monthly plus published annual average | Monthly CPI releases; published M13 annual average added after year end | **Frozen:** Preserve the frozen Version A inputs. A separate benchmark revision requires explicit vintage/release dates and the finance guide; the unified refresh does not reacquire this input. | Frozen benchmark uses published M13 and its explicit release date; do not recompute the annual average. |
 
 ### Database products
@@ -770,8 +771,8 @@ Retain the relationship vintage compatible with its PUMS geography.
 |---|---|---|---|---|
 | [General clean tables, analytical panels and derived features](database_build_and_refresh.md)<br>`general_analytical_products` | Source-specific frequencies | On each successful project refresh; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Rebuilt from available official inputs using the configured geography/frequency rules. Missing values are preserved. |
 | [Version A frozen housing-finance benchmark](housing_finance_versions.md)<br>`version_a_housing_finance_benchmark` | Mixed native frequencies | On each successful project refresh; no independent provider release | **Frozen:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Preserved with exact hash verification. A routine update must not overwrite the benchmark or its freeze manifest. |
-| [Version B retrospective monthly finance estimates](housing_finance_versions.md)<br>`version_b_housing_finance_monthly_hist` | Monthly | When finance inputs and their methods are eligible; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Currently retained under the Zillow append-only policy: the raw-file loader requires adaptation. When eligible, B uses frozen A and supporting inputs; modeled history may use later benchmark information. |
-| [Version C monthly finance information-cutoff vintages](housing_finance_versions.md)<br>`version_c_housing_finance_monthly_rt` | Monthly estimates by cutoff vintage | When finance inputs and their methods are eligible; no independent provider release | **Derived:** **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` | Currently retained under the Zillow append-only policy. When eligible, C appends/reuses the chosen cutoff, defaulting to today UTC. Only cutoff-available inputs are eligible; prior vintages remain immutable. |
+| [Version B retrospective monthly finance estimates](housing_finance_versions.md)<br>`version_b_housing_finance_monthly_hist` | Monthly | Each integrated refresh with eligible inputs | **Derived** via `run_system_refresh.py` | B rebuilds historical estimates using frozen A and supporting indicators. Revised inputs can change earlier estimates. |
+| [Version C monthly finance information-cutoff vintages](housing_finance_versions.md)<br>`version_c_housing_finance_monthly_rt` | Monthly estimates by cutoff vintage | Once per eligible cutoff | **Derived** via `run_system_refresh.py` | C appends a cutoff or validates the existing one. Only inputs available by that cutoff are eligible. Prior vintages stay unchanged. |
 
 ## Open the working folder and run commands
 
@@ -1025,8 +1026,7 @@ downloads, cleans, rebuilds, validates, and exports in one run, applying each
 source's own rules. Zillow county/ZIP prices and active rents append eligible new
 months while preserving accepted history; other providers use their existing
 methods. It does not recompute finance B/C. The [whole-project command](#refresh-everything-before-modeling)
-adds integrated finance readiness checks and currently retains B/C under the
-append-only Zillow policy. Fixed-edition and manual sources retain the exceptions
+also updates finance B/C by default. Fixed-edition and manual sources retain the exceptions
 in the dataset schedule.
 
 Acquisition or cleaning failures retain a source's accepted generated products
@@ -1217,8 +1217,7 @@ For an individual Redfin level, choose **one** of these commands:
 ```
 
 Use `run_system_refresh.py` without a source filter for all configured sources
-and integrated finance readiness checks. It retains held sources and, under the
-current append-only policy, existing finance B/C while eligible sources update.
+and integrated B/C updates. It retains held sources and reports their coverage.
 You do not need to run the separate Redfin commands first.
 
 ### County download method and history policy
@@ -1358,13 +1357,10 @@ freeze manifest. Versions B and C also require eligible supporting archives;
 a fresh general build alone does not create them. Follow the [finance guide](housing_finance_versions.md)
 for preflight, build, validation, lineage, and cutoff rules.
 
-On a fully provisioned research workspace, complete the finance guide's preflight
-and stop database readers. The integrated runner refreshes general sources and
-checks whether finance B/C can run under the configured source policy. With the
-current append-only Zillow policy, it retains B/C and reports the required
-input-loader adaptation. When that hold is absent and finance work is eligible,
-it rebuilds retrospective B and appends a new C cutoff or validates an existing
-one, then registers and validates. For the usual current update, use the no-argument
+Close database readers. After the general refresh passes validation, the
+integrated runner rebuilds retrospective B, appends a new C cutoff or validates
+an existing one, then runs integrated checks before publishing finance changes.
+For the usual current update, use the no-argument
 command under [Refresh everything before modeling](#refresh-everything-before-modeling).
 The following is a **template**: replace `YYYY-MM-DD` with the intended information
 cutoff in year-month-day form, following the finance guide's availability rules.
@@ -1386,7 +1382,7 @@ After the prompt returns, check the exit code (`$LASTEXITCODE` on Windows; `echo
 `metadata/system_refresh_run_log.csv`: match the cutoff and inspect `status`,
 `integrated_completed`, `version_c_action`, and `error`. A
 `completed_with_action_required` result exits with code 2 and retains the pending
-source and finance-policy actions. Review the source refresh and QA reports too;
+source and finance actions. Review the source refresh and QA reports too;
 the log alone does not establish current releases for retained sources. A failed run can leave
 partially updated products, so do not describe it as a completed integrated refresh.
 The runner verifies, but does not rebuild, frozen Version A. Do not change its

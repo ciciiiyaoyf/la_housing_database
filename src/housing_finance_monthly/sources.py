@@ -1,16 +1,18 @@
 """Read immutable all-California indicators used by housing-finance versions.
 
-The general Zillow and Redfin cleaners intentionally retain only Los Angeles
-County.  Version B needs all 58 California counties, so this module reads the
-same archived provider files without changing them.  County names are mapped
-through an explicit Census county-code contract; source row order is never
-used to infer a FIPS code.
+The general Zillow and Redfin cleaners retain the eight comparison counties.
+Monthly finance uses all 58 California counties for statewide indicators.
+County names are mapped through an explicit Census county-code contract.
+Source row order is never used to infer a FIPS code.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import re
+import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -234,17 +236,54 @@ def _deduplicate_redfin(group: pd.DataFrame) -> pd.Series:
     return ranked.iloc[-1]
 
 
-def read_all_ca_redfin_monthly(
-    path: str | Path,
-    *,
-    county_mapping: Mapping[str, Any] | pd.DataFrame | None = None,
-    source_metadata: Mapping[str, Any] | None = None,
-    chunksize: int = 100_000,
-) -> pd.DataFrame:
-    """Read all-California Redfin county monthly sales indicators."""
+def _redfin_bundle_rows(source_path: Path, chunksize: int) -> pd.DataFrame:
+    """Read the statewide NSA sales series from the verified county bundle."""
+    from src.cleaning.redfin_county import (
+        BOOL_FLAGS, COMMON_FIELDS, _date, _numeric, _validate_container,
+    )
 
-    source_path = Path(path)
-    mapping = verified_california_county_mapping(county_mapping)
+    member = "housing_market.csv"
+    columns = [*COMMON_FIELDS, "HOMES SOLD", "MEDIAN SALE PRICE NSA ($)"]
+    pieces = []
+    with zipfile.ZipFile(source_path) as archive:
+        manifest = _validate_container(archive)
+        if manifest.get("source_id", "redfin_county_monthly") != "redfin_county_monthly":
+            raise ValueError("Expected a Redfin monthly county bundle")
+        with archive.open(member) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
+            header = next(csv.reader(text), [])
+            if len(header) != len(set(header)) or not set(columns).issubset(header):
+                raise ValueError("Missing or duplicate Redfin county market headers")
+            for raw in pd.read_csv(text, names=header, usecols=columns, chunksize=chunksize,
+                                   dtype=str, na_filter=False):
+                ca = raw["REGION NAME"].str.contains(r",\s*(?:CA|California)\s*$", case=False)
+                if ca.any():
+                    pieces.append(raw.loc[ca].copy())
+    if not pieces:
+        raise ValueError("No California county rows in Redfin market bundle")
+    rows = pd.concat(pieces, ignore_index=True)
+    if (not rows["FREQUENCY"].str.strip().str.casefold().eq("monthly").all()
+            or not rows["REGION TYPE"].str.strip().str.casefold().eq("county").all()):
+        raise ValueError("Expected monthly county rows in Redfin market bundle")
+    flags = rows["IS SEASONALLY ADJUSTED"].str.strip().str.casefold().map(BOOL_FLAGS)
+    if flags.isna().any():
+        raise ValueError("Unknown Redfin county seasonal adjustment flag")
+    rows = rows.loc[~flags].copy()
+    begin = _date(rows["PERIOD BEGIN"], "PERIOD BEGIN")
+    end = _date(rows["PERIOD END"], "PERIOD END")
+    updated = _date(rows["LAST UPDATED"], "LAST UPDATED")
+    if (updated.nunique() != 1 or (updated < end).any() or not begin.dt.is_month_start.all()
+            or not end.eq(begin + pd.offsets.MonthEnd(0)).all()):
+        raise ValueError("Invalid Redfin county calendar month or publication date")
+    return pd.DataFrame({
+        "region": rows["REGION NAME"],
+        "period_end": end,
+        "median_sale_price": _numeric(rows["MEDIAN SALE PRICE NSA ($)"], "MEDIAN SALE PRICE NSA ($)"),
+        "homes_sold": _numeric(rows["HOMES SOLD"], "HOMES SOLD"),
+        "is_seasonally_adjusted": False,
+    })
+
+
+def _redfin_legacy_rows(source_path: Path, chunksize: int) -> pd.DataFrame:
     pieces: list[pd.DataFrame] = []
     for raw in pd.read_csv(
         source_path,
@@ -278,7 +317,24 @@ def read_all_ca_redfin_monthly(
     if not pieces:
         raise ValueError(f"no California county rows in {source_path.name}")
 
-    selected = pd.concat(pieces, ignore_index=True)
+    return pd.concat(pieces, ignore_index=True)
+
+
+def read_all_ca_redfin_monthly(
+    path: str | Path,
+    *,
+    county_mapping: Mapping[str, Any] | pd.DataFrame | None = None,
+    source_metadata: Mapping[str, Any] | None = None,
+    chunksize: int = 100_000,
+) -> pd.DataFrame:
+    """Read a single reviewed monthly county ZIP or legacy tracker vintage."""
+    source_path = Path(path)
+    mapping = verified_california_county_mapping(county_mapping)
+    bundle = source_path.suffix.lower() == ".zip"
+    if bundle:
+        selected = _redfin_bundle_rows(source_path, chunksize)
+    else:
+        selected = _redfin_legacy_rows(source_path, chunksize)
     date_column = "period_end" if "period_end" in selected else "period_begin"
     if date_column not in selected:
         raise KeyError("Redfin source missing period_end/period_begin")
@@ -312,11 +368,16 @@ def read_all_ca_redfin_monthly(
     if selected["homes_sold"].dropna().lt(0).any():
         raise ValueError("Redfin homes_sold cannot be negative")
 
-    rows = [
-        _deduplicate_redfin(group)
-        for _, group in selected.groupby(["county_fips", "month"], sort=True)
-    ]
-    result = pd.DataFrame(rows).reset_index(drop=True)
+    if bundle:
+        if selected.duplicated(["county_fips", "month"]).any():
+            raise ValueError("Duplicate NSA Redfin county/month")
+        result = selected.reset_index(drop=True)
+    else:
+        rows = [
+            _deduplicate_redfin(group)
+            for _, group in selected.groupby(["county_fips", "month"], sort=True)
+        ]
+        result = pd.DataFrame(rows).reset_index(drop=True)
     result["purchase_value_proxy"] = (
         result["median_sale_price"] * result["homes_sold"]
     )

@@ -4,6 +4,89 @@ This document records the repository contract for the monthly housing-finance la
 
 These layers do not replace or rewrite Version A. Version A remains the audit and rebenchmarking layer at each source's actual frequency, with variable IDs ending in `_benchmark`. Version B and Version C use separate IDs, output files, lineage files, manifests, and runners.
 
+## Routine refresh
+
+Close DuckDB and the data browser. On a Mac, run these commands in the existing
+project after pulling the latest code. The first command includes both general
+data and finance. The last command reads the recorded result.
+
+```bash
+.venv/bin/python run_system_refresh.py
+echo $?
+.venv/bin/python run_system_refresh.py --report
+```
+
+Look for `verified_frozen_not_rebuilt` for A, `rebuilt` for B, and
+`built_new_cutoff` or `validated_existing_cutoff` for C. A second refresh
+on the same UTC date rebuilds B and validates the existing C vintage.
+Use `--information-cutoff YYYY-MM-DD` only for a specific information date.
+Use `--skip-version-b` or `--skip-version-c` only to leave that layer alone.
+The general-only command `run_pipeline.py --stage refresh` retains both.
+
+Check the exit code from the refresh itself. Code 0 means the requested work
+completed. Code 2 means some inputs or products still need attention. Read
+`metadata/system_refresh_run_log.csv` for the individual results. Code 1
+means the refresh failed. A validated general update may already have been
+published before a finance failure. A failed finance candidate cannot replace
+the accepted database.
+
+The LA dates in the report show the last month with **any** nonmissing value
+for each layer. A new cutoff can carry an older benchmark forward. Check
+the individual measures before using them in a forecast. This DuckDB query
+shows dates for B and the most recent C cutoff, including measures with no
+populated values.
+
+```sql
+SELECT 'B' AS layer, NULL::DATE AS cutoff, variable_id,
+       max(month) FILTER (WHERE value IS NOT NULL) AS latest_month
+FROM analytics.housing_finance_monthly_hist
+WHERE county_fips = '06037'
+GROUP BY variable_id
+UNION ALL
+SELECT 'C', information_cutoff_date, variable_id,
+       max(month) FILTER (WHERE value IS NOT NULL)
+FROM analytics.housing_finance_monthly_rt
+WHERE county_fips = '06037' AND information_cutoff_date = (
+    SELECT max(information_cutoff_date) FROM analytics.housing_finance_monthly_rt
+)
+GROUP BY information_cutoff_date, variable_id
+ORDER BY layer, variable_id;
+```
+
+### What determines coverage
+
+- **Both versions** start from the checksum-frozen A benchmark. The eight general
+  counties use their accepted monthly Zillow ZHVI facts in DuckDB, including
+  nulls and point-specific source identities. The working clean file must agree.
+  The other 50 California counties use the first verified statewide Zillow
+  file in the local archive followed by later months per county, capped at
+  the accepted general history endpoint. Different archive start dates can
+  produce different historical levels for those supplemental counties.
+  Neither path replaces prior months with a revised download. Both versions
+  also need the official Redfin county archive and matching local manifest.
+- **B** uses the latest verified [FHFA NMDB state quarterly release](https://www.fhfa.gov/data/nmdb)
+  for the growth of California all-mortgage balances. A full refresh checks
+  the published release date, validates the unsuppressed quarterly `TOT_UPB`
+  series from 2013 Q1 through the advertised end quarter and stores the original
+  ZIP with a receipt under `data/raw/version_b/fhfa_nmdb_ca_upb/`. A provider
+  outage can reuse a verified archive, including a prior manual import listed
+  in `metadata/version_a_raw_file_manifest.csv`. The runner reports a warning.
+  If no usable series exists, it reports `missing_nmdb_input` and C can still
+  run. A filtered refresh checks local NMDB first. The `local_editions`
+  selection stays offline. Quarterly balance releases can revise prior B
+  estimates and limit the last month of the debt series.
+- **C** uses only inputs available by the selected cutoff, including eligible
+  county ZHVI observations, Redfin sales and Freddie Mac PMMS rates.
+  For mortgage rates it uses the latest eligible monthly median whose month
+  ended by the retrieval date. A partial month remains excluded even if the
+  cutoff later passes the month-end shown on the original download. An
+  existing cutoff keeps its observations and lineage even when a later
+  download revises those inputs. A new cutoff cannot reconstruct missing
+  historical releases from today's files.
+
+Git supplies the frozen benchmark and code. Each working project still needs
+its own [writable database, permitted inputs and local manifests](database_build_and_refresh.md#provision-the-full-working-project).
+
 ## Version contract
 
 | Layer | Purpose | Suffix | Information rule | Write rule |
@@ -79,7 +162,9 @@ python run_version_c.py --stage preflight --information-cutoff 2026-08-17
 python run_version_c.py --stage all --information-cutoff 2026-08-17
 ```
 
-The date in the Version C example is the current completed repository cutoff. Future runs must use the actual forecast information cutoff and only archived snapshots eligible by that date.
+The date in the Version C example identifies the original completed cutoff.
+For a new vintage use the actual forecast cutoff and only inputs available
+by that date. The standalone runners use locally provisioned inputs.
 
 Version B writes:
 
@@ -97,7 +182,7 @@ Version C writes one cutoff-specific observation and lineage pair:
 - preflight and QA: `output/qa/version_c_preflight.csv`, `output/qa/version_c_qa_summary.csv`, and `output/qa/version_c_qa_failures.csv`; and
 - append-aware reproducibility records: `metadata/version_c_build_manifest.csv` and `metadata/version_c_pipeline_run_log.csv`.
 
-## Current materialization
+## Original August 2026 materialization
 
 The completed 2026-08-17 build has the following checksum-gated products:
 
@@ -118,7 +203,7 @@ Structural QA stops the build or validation on failures. It checks the shared ob
 ## Current source limitations
 
 - Financed purchase-dollar volume: no licensed ATTOM/deed input or ATTOM credential is available to the current build. Redfin therefore supports only the separately labeled total-market sales-value proxy. The four canonical monthly HMDA flow targets remain null.
-- Debt calibration universe: the archived NMDB California `TOT_UPB` series covers all active mortgages, not the required owner-occupied first-lien universe. It cannot calibrate canonical debt or equity. Version B may use its growth rate only inside labeled PMMS scenarios; Version C uses eligible PMMS rate sensitivities instead.
+- **Debt calibration universe.** The NMDB California `TOT_UPB` series covers all active mortgages. It cannot calibrate canonical owner-occupied first-lien debt or equity. B uses growth in the raw debt and PMMS sensitivities. C uses cutoff-eligible PMMS rate sensitivities.
 - Benchmark depth: the frozen Version A artifact currently contains one ACS 2024 five-year anchor (2020-2024 source period, 2022-07-01 reference date) and one HMDA 2025 activity-year anchor. This is insufficient for a multi-anchor historical rebenchmarking history; the builders preserve the limited anchor structure rather than inventing releases.
 - Real-time archive depth: the current Redfin, Zillow, and PMMS raw manifests begin with July 2026 retrievals and do not contain the historical snapshots needed to reconstruct earlier information sets. Version C can enforce a cutoff for archived vintages, but the repository cannot claim genuine historical pseudo-out-of-sample vintages before the snapshot archive begins.
 

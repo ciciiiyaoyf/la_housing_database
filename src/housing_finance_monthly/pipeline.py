@@ -9,6 +9,8 @@ append-only information-cutoff partition.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
+from functools import lru_cache
 import json
 import re
 import sys
@@ -18,11 +20,14 @@ from pathlib import Path
 from typing import Any, Literal, Mapping
 from uuid import uuid4
 
+import duckdb
 import pandas as pd
 import yaml
 
-from src.common.config import ROOT
+from src.common.config import ROOT, load_config
+from src.common.finance_checkpoint import _inside
 from src.common.io import append_csv, sha256_file
+from src.housing_finance_monthly.accepted_zhvi import load_finance_zhvi
 from src.housing_finance_monthly.metadata import register_monthly_finance_build
 from src.housing_finance_monthly.qa import monthly_finance_qa_results
 from src.housing_finance_monthly.realtime import (
@@ -42,11 +47,7 @@ from src.housing_finance_monthly.schema import (
     normalize_monthly_finance,
     normalize_monthly_lineage,
 )
-from src.housing_finance_monthly.sources import (
-    read_all_ca_redfin_monthly,
-    read_all_ca_zillow_zhvi,
-    read_california_nmdb_upb,
-)
+from src.housing_finance_monthly.sources import read_all_ca_redfin_monthly
 
 
 VersionKey = Literal["B", "C"]
@@ -163,12 +164,19 @@ def _manifest_asset(
     *,
     manifest_name: str = "raw_file_manifest.csv",
     cutoff: pd.Timestamp | None = None,
+    accepted_identity: tuple[str, str, str] | None = None,
 ) -> tuple[Path, dict[str, str]]:
     manifest_path = root / "metadata" / manifest_name
     if not manifest_path.is_file():
         raise FileNotFoundError(manifest_path)
     frame = pd.read_csv(manifest_path, dtype=str)
     selected = frame.loc[frame["source_id"].eq(source_id)].copy()
+    if accepted_identity is not None:
+        filename, checksum, retrieved = accepted_identity
+        selected = selected.loc[
+            selected.source_filename.eq(filename) & selected.checksum_sha256.eq(checksum)
+            & selected.retrieved_at.eq(retrieved)
+        ]
     if selected.empty:
         raise FileNotFoundError(f"No archived {source_id} asset")
     selected["_retrieved"] = pd.to_datetime(
@@ -188,7 +196,7 @@ def _manifest_asset(
         for key, value in selected.iloc[-1].drop(labels="_retrieved").items()
         if pd.notna(value)
     }
-    path = root / record["relative_path"]
+    path = _inside(root.resolve(), root / record["relative_path"])
     if not path.is_file():
         raise FileNotFoundError(path)
     actual = sha256_file(path)
@@ -210,6 +218,19 @@ def _source_metadata(record: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _completed_pmms_rates(pmms: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
+    """The current partial month can already have a future month-end label."""
+    rates = pmms.loc[pmms.variable_id.eq("mortgage_rate_30y_monthly_median")].copy()
+    rates["retrieved_at"] = pd.to_datetime(rates.retrieved_at, utc=True, format="mixed")
+    ends = pd.to_datetime(rates.period_end, utc=True)
+    if not ends.eq(pd.to_datetime(rates.observation_date, utc=True)).all() or not ends.dt.is_month_end.all():
+        raise ValueError("PMMS monthly median has an invalid period end")
+    complete = rates.retrieved_at.le(cutoff) & ends.le(rates.retrieved_at)
+    if not complete.any():
+        raise FileNotFoundError(f"No completed monthly PMMS median was retrieved by {cutoff}")
+    return rates.loc[complete].copy()
+
+
 def _load_indicators(
     root: Path,
     *,
@@ -217,50 +238,44 @@ def _load_indicators(
     cutoff: pd.Timestamp | None,
 ) -> tuple[dict[str, pd.DataFrame], dict[str, dict[str, Any]]]:
     asset_cutoff = cutoff if version == "C" else None
+    # An attempted provider update can leave a newer archive on disk even
+    # after QA rejected it. Only use the snapshot that reached the database.
+    config = load_config(root)
+    with duckdb.connect(str(root / config.pipeline["database_path"]), read_only=True) as con:
+        snapshots = {}
+        for sid in ["redfin_county_monthly"] + (["freddie_mac_pmms"] if version == "C" else []):
+            identities = con.execute("""
+                SELECT DISTINCT source_filename, checksum_sha256, retrieved_at
+                FROM analytics.fact_housing_observation WHERE source_id=?
+            """, [sid]).fetchall()
+            if len(identities) != 1 or not all(identities[0]):
+                raise ValueError(f"Expected one accepted snapshot for {sid}")
+            snapshots[sid] = identities[0]
     redfin_path, redfin_record = _manifest_asset(
-        root, "redfin_county_monthly", cutoff=asset_cutoff
-    )
-    zillow_path, zillow_record = _manifest_asset(
-        root, "zillow_county_zhvi", cutoff=asset_cutoff
+        root, "redfin_county_monthly", cutoff=asset_cutoff,
+        accepted_identity=snapshots["redfin_county_monthly"],
     )
     redfin = read_all_ca_redfin_monthly(
         redfin_path, source_metadata=_source_metadata(redfin_record)
     )
-    zillow = read_all_ca_zillow_zhvi(
-        zillow_path, source_metadata=_source_metadata(zillow_record)
-    )
+    zillow, zillow_records = load_finance_zhvi(root, asset_cutoff)
 
     frames: dict[str, pd.DataFrame] = {"redfin": redfin, "zillow": zillow}
     records: dict[str, dict[str, Any]] = {
         "redfin": dict(redfin_record),
-        "zillow": dict(zillow_record),
+        **zillow_records,
     }
     if version == "B":
-        nmdb_path, nmdb_record = _manifest_asset(
-            root,
-            "fhfa_nmdb_ca_upb",
-            manifest_name="version_a_raw_file_manifest.csv",
-        )
-        frames["nmdb"] = read_california_nmdb_upb(
-            nmdb_path, source_metadata=_source_metadata(nmdb_record)
-        )
-        records["nmdb"] = dict(nmdb_record)
+        from src.housing_finance_monthly.nmdb import load_nmdb
+        frames["nmdb"], records["nmdb"] = load_nmdb(root)
     else:
         pmms_path = root / "data" / "clean" / "freddie_mac_pmms.parquet"
         if not pmms_path.is_file():
             raise FileNotFoundError(pmms_path)
-        pmms = pd.read_parquet(pmms_path)
-        pmms["retrieved_at"] = pd.to_datetime(
-            pmms["retrieved_at"], errors="coerce", utc=True
-        )
-        pmms = pmms.loc[pmms["retrieved_at"].le(cutoff)].copy()
-        if pmms.empty:
-            raise FileNotFoundError(
-                f"No cleaned PMMS snapshot was retrieved by {cutoff}"
-            )
+        pmms = _completed_pmms_rates(pd.read_parquet(pmms_path), cutoff)
         frames["pmms"] = pmms
-        pmms_path_raw, pmms_record = _manifest_asset(
-            root, "freddie_mac_pmms", cutoff=cutoff
+        _, pmms_record = _manifest_asset(
+            root, "freddie_mac_pmms", cutoff=cutoff, accepted_identity=snapshots["freddie_mac_pmms"],
         )
         if set(pmms["checksum_sha256"].dropna().astype(str)) != {
             pmms_record["checksum_sha256"]
@@ -534,6 +549,19 @@ def _asset_lineage_rows(
     result = result.drop_duplicates(
         [*_LINEAGE_CONTEXT_COLUMNS, "input_role", "reference_date"]
     )
+    if record.get("_point_provenance"):
+        # A ratio can use two different provider vintages. Preserve both,
+        # including their original dates even when only DuckDB retained them.
+        points = frame[["county_fips", "month", "source_id", "source_vintage", "source_filename",
+                        "checksum_sha256", "retrieved_at"]].rename(columns={"month": "reference_date"})
+        result = result.merge(points, how="left", on=["county_fips", "reference_date"], validate="m:1")
+        if result["checksum_sha256"].isna().any():
+            raise ValueError("Missing county ZHVI point for monthly finance lineage")
+        result["source_period_start"] = result.reference_date.dt.to_period("M").dt.start_time
+        result["source_period_end"] = result.reference_date
+        result["source_frequency"] = source_frequency
+        result["release_date"] = result.retrieved_at.dt.tz_convert(None).dt.normalize()
+        return result[MONTHLY_LINEAGE_COLUMNS]
     start, end = _asset_coverage(frame)
     outside = result["reference_date"].lt(start) | result["reference_date"].gt(end)
     if outside.any():
@@ -712,6 +740,7 @@ def _build_lineage(
     def context(row: pd.Series) -> dict[str, Any]:
         return {column: row[column] for column in _LINEAGE_CONTEXT_COLUMNS}
 
+    @lru_cache(maxsize=None)
     def anchor_row(county: str, variable_id: str) -> pd.Series:
         try:
             return anchors.loc[(county, variable_id)]
@@ -879,7 +908,23 @@ def _build_lineage(
     }
     c_equity_transform = "version_c_hpi_updated_pmms_equity_v1"
 
-    for _, row in work.iterrows():
+    # Thousands of finance rows share each date, county and benchmark.
+    # Cache immutable lookups for this build only.
+    @lru_cache(maxsize=None)
+    def brackets_for(reference):
+        return _nmdb_brackets(indicator_frames["nmdb"], reference)
+
+    @lru_cache(maxsize=None)
+    def anchor_end(reference):
+        return pd.Timestamp(reference).to_period("M").to_timestamp("M")
+
+    annual_dates = {
+        key: sorted(set(group["_lineage_date"].dropna()))
+        for key, group in selected_redfin.groupby(["county_fips", selected_redfin["_lineage_date"].dt.year])
+    }
+    fields = [*_LINEAGE_CONTEXT_COLUMNS, "transformation_id", "benchmark_variable_id"]
+    for values in work[fields].itertuples(index=False, name=None):
+        row = dict(zip(fields, values, strict=True))
         row_context = context(row)
         county = str(row["county_fips"])
         month = pd.Timestamp(row["month"])
@@ -910,11 +955,7 @@ def _build_lineage(
                 "source_period_start" if version == "B" else "source_period_end"
             )
             anchor_year = pd.Timestamp(target_anchor[period_field]).year
-            annual = selected_redfin.loc[
-                selected_redfin["county_fips"].eq(county)
-                & selected_redfin["_lineage_date"].dt.year.eq(anchor_year)
-            ].sort_values("_lineage_date")
-            for reference in annual["_lineage_date"].dropna().drop_duplicates():
+            for reference in annual_dates.get((county, anchor_year), ()):
                 add_point(
                     redfin_requests,
                     row_context,
@@ -955,9 +996,7 @@ def _build_lineage(
                     "no_mortgage_owner_value_anchor",
                     "acs_aggregate_owner_value_no_mortgage_benchmark",
                 )
-                hpi_anchor_month = pd.Timestamp(
-                    mort_value["reference_date"]
-                ).to_period("M").to_timestamp("M")
+                hpi_anchor_month = anchor_end(mort_value["reference_date"])
                 for role, reference in (
                     ("zillow_hpi_anchor", hpi_anchor_month),
                     ("zillow_hpi_target", month),
@@ -974,11 +1013,9 @@ def _build_lineage(
             else:
                 debt_anchor = target_anchor
 
-            anchor_month = pd.Timestamp(
-                debt_anchor["reference_date"]
-            ).to_period("M").to_timestamp("M")
+            anchor_month = anchor_end(debt_anchor["reference_date"])
             for prefix, reference in (("current", month), ("anchor", anchor_month)):
-                brackets = _nmdb_brackets(indicator_frames["nmdb"], reference)
+                brackets = brackets_for(reference)
                 if len(brackets) == 1:
                     roles = [f"nmdb_{prefix}_observation"]
                 else:
@@ -1038,9 +1075,7 @@ def _build_lineage(
                 "version_c_composite_pmms_raw_debt_nowcast_sensitivity_v1",
                 "version_c_pmms_composite_raw_debt_nowcast_v1",
             }:
-                raw_reference_month = pd.Timestamp(
-                    target_anchor["reference_date"]
-                ).to_period("M").to_timestamp("M")
+                raw_reference_month = anchor_end(target_anchor["reference_date"])
                 add_point(
                     pmms_requests,
                     row_context,
@@ -1062,19 +1097,17 @@ def _build_lineage(
                     row_context, "owner_value_anchor", value_anchor_id
                 )
                 available_hpi = hpi_dates_by_county.get(county, [])
-                base_limit = pd.Timestamp(
-                    value_anchor["reference_date"]
-                ).to_period("M").to_timestamp("M")
+                base_limit = anchor_end(value_anchor["reference_date"])
                 target_limit = min(month, cutoff.tz_convert(None))
-                base = [point for point in available_hpi if point <= base_limit]
-                target = [point for point in available_hpi if point <= target_limit]
+                base = bisect_right(available_hpi, base_limit)
+                target = bisect_right(available_hpi, target_limit)
                 if not base or not target:
                     raise KeyError(
                         f"No Zillow HPI anchor/target point for {(county, month)}"
                     )
                 for role, reference in (
-                    ("zillow_hpi_anchor", base[-1]),
-                    ("zillow_hpi_target", target[-1]),
+                    ("zillow_hpi_anchor", available_hpi[base - 1]),
+                    ("zillow_hpi_target", available_hpi[target - 1]),
                 ):
                     add_point(
                         zillow_requests,
@@ -2064,7 +2097,7 @@ def main(version: str, argv: list[str] | None = None) -> int:
                 & readiness["status"].eq("fail")
             ]
             if not failed.empty:
-                raise RuntimeError("Preflight contains structural failures")
+                raise RuntimeError("Preflight failed: " + " | ".join(failed.detail.astype(str)))
         if arguments.stage in {"build", "all"}:
             build_version(
                 key,

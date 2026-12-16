@@ -122,14 +122,15 @@ def check_raw_inventory(config, failures: pd.DataFrame) -> tuple[pd.DataFrame, p
             if not live or Path(live).resolve() == database.resolve():
                 return failures, empty
             prior = stack.enter_context(duckdb.connect(str(live), read_only=True))
-        else:
-            # The Mac may already have published the successful sources. Tie
-            # the current report to that exact database before accepting it.
+        if not run or run.startswith("integrated_refresh_"):
+            # Both standalone validation and the finance phase consume the
+            # previously accepted general run. A finance candidate still has
+            # to match the separate prior database and the working files.
             try:
-                runs = con.execute("SELECT source_run_id FROM metadata.transformation_publication").fetchall()
+                runs = prior.execute("SELECT source_run_id FROM metadata.transformation_publication").fetchall()
             except duckdb.Error:
                 return failures, empty
-            if len(runs) != 1:
+            if len(runs) != 1 or not runs[0][0]:
                 return failures, empty
             run = runs[0][0]
         report = read_source_report(config.root)

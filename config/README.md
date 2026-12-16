@@ -76,9 +76,10 @@ No source group is needed for the normal all-source command. Both
 general source and apply each source's configured update policy automatically.
 The all-source workflow retains accepted data for held/manual/failed sources and
 reports those actions while eligible sources continue. The integrated runner
-also retains B/C while county Zillow uses append-only history, because the finance
-raw-file loader has not implemented that policy. Targeted source groups remain
-strict; grouping does not waive a source's checks or release hold.
+also rebuilds B and adds or validates a C cutoff with accepted county Zillow
+history. The Version A benchmark stays frozen. See the
+[finance input rules](../docs/housing_finance_versions.md#routine-refresh).
+Targeted source groups still require every selected source to pass its checks.
 
 The `homelessness` source group selects `hud_pit_coc_2007_2025`,
 `ca_hdis_system_performance`, `lahsa_pit_coc_2026`, and

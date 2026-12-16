@@ -16,15 +16,18 @@ import duckdb
 import pandas as pd
 import yaml
 
-from src.cleaning.zillow_history import validate_zillow_refresh_dates, zillow_history_policy
+from src.cleaning.zillow_history import validate_zillow_refresh_dates
 from src.common.config import ProjectConfig, load_config
-from src.common.audit_publication import AuditMirrorPublicationError, assert_accepted_audit_mirrors, embed_audit, publication_lock, restore_audit_mirrors
+from src.common.audit_publication import assert_accepted_audit_mirrors, embed_audit, publication_lock, restore_audit_mirrors
 from src.common.transformation_log import transformation_run
 from src.common.finance_checkpoint import assert_no_pending_finance_checkpoints, finance_generated_checkpoint
 from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 from src.common.io import append_csv, ensure_directories
-from src.common.refresh_summary import read_source_report, source_issue_lines
-from src.database import build_database
+from src.common.refresh_summary import _safe_text, read_source_report, source_issue_lines
+from src.database.housing_finance import (
+    VERSION_B_OBSERVATIONS, VERSION_C_OBSERVATIONS, VERSION_C_LINEAGE,
+    has_stored_cutoff, stage_monthly_finance, verify_stored_cutoff,
+)
 from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
 from src.ingestion import bls_bulk
 from src.validation.local_editions import GROUP, REASONS, use_local, verify_local_edition
@@ -43,15 +46,20 @@ from src.validation import run_qa
 general_pipeline_main = partial(pipeline_main, show_source_issues=False)
 
 
-def _publish_finance_candidate(config, run_dir, run_id, paths, *, on_commit=None):
+def _publish_finance_candidate(
+    config, run_dir, run_id, paths, *, rebuild_b, append_cutoff, source_run_id, on_commit=None,
+):
     """Accept integrated finance products and their audit in one DuckDB swap."""
     live = config.root / config.pipeline["database_path"]
     candidate = run_dir / "candidate.duckdb"
     publication = {"run_id": run_id, "published": False, "status": "building"}
     try:
         shutil.copy2(live, candidate)
-        working = replace(config, pipeline={**config.pipeline, "database_path": str(candidate)})
-        build_database(working)
+        working = replace(config, pipeline={
+            **config.pipeline, "database_path": str(candidate),
+            "_accepted_database_path": str(live),
+        })
+        stage_monthly_finance(candidate, config.root, rebuild_b=rebuild_b, append_cutoff=append_cutoff)
         build_catalog_outputs(working)
         refresh_variable_metadata(working)
         qa = run_qa(working)
@@ -60,7 +68,7 @@ def _publish_finance_candidate(config, run_dir, run_id, paths, *, on_commit=None
             raise RuntimeError("Integrated candidate failed structural QA; accepted database retained")
         export_outputs(working)
         verify_version_a_freeze(config.root)
-        publication["audit"] = embed_audit(candidate, paths, run_id=run_id,
+        publication["audit"] = embed_audit(candidate, paths, run_id=run_id, source_run_id=source_run_id,
             validation={"qa_error_checks": errors, "scope": "integrated_finance_candidate"})
         os.replace(candidate, live)
         publication.update(published=True, status="succeeded")
@@ -88,8 +96,8 @@ def parser() -> argparse.ArgumentParser:
         "--source", help=(
             "Optionally refresh a general source_id or group. Use local_editions for the "
             "five stored AHS, CDC and HUD-USPS editions. The zillow group selects county "
-            "and ZIP prices and active rents. Existing finance B/C are retained "
-            "automatically while their raw inputs conflict with the append-only policy."
+            "and ZIP prices and active rents. B and C run after the selected refresh "
+            "unless explicitly skipped."
         )
     )
     command.add_argument("--start-date", help="Optional supported-source start date")
@@ -98,8 +106,8 @@ def parser() -> argparse.ArgumentParser:
         "--local-file",
         help="Official local file for a supported manually imported source.",
     )
-    command.add_argument("--skip-version-b", action="store_true")
-    command.add_argument("--skip-version-c", action="store_true")
+    command.add_argument("--skip-version-b", action="store_true", help="Keep the accepted Version B history.")
+    command.add_argument("--skip-version-c", action="store_true", help="Keep existing Version C cutoffs only.")
     inspection = command.add_mutually_exclusive_group()
     inspection.add_argument(
         "--check", action="store_true",
@@ -199,6 +207,43 @@ def _show_local_editions(report: pd.DataFrame | None) -> None:
         print(f"  {row['source_id']} through {through}. {REASONS.get(row['source_id'], '')}")
 
 
+def _source_run_id(report: pd.DataFrame | None) -> str:
+    if report is None or "refresh_run_id" not in report or report.refresh_run_id.nunique() != 1:
+        return ""
+    return str(report.refresh_run_id.iloc[0])
+
+
+def _show_integrated_report(root: Path, report: pd.DataFrame) -> None:
+    """Never associate an older or unrelated finance result with these sources."""
+    path = root / "metadata/system_refresh_run_log.csv"
+    source_run = _source_run_id(report)
+    if path.is_file() and source_run:
+        try:
+            log = pd.read_csv(path, dtype=str, keep_default_na=False)
+        except (OSError, ValueError) as exc:
+            print(f"Cannot read the matching integrated refresh result. {_safe_text(exc)}", file=sys.stderr)
+            return
+        required = {"source_run_id", "status", "version_a_action", "version_b_action",
+                    "version_c_action", "information_cutoff_date"}
+        if required.issubset(log):
+            matching = log.loc[log.source_run_id.eq(source_run)]
+            if len(matching) == 1:
+                row = matching.iloc[0]
+                print(f"Integrated refresh {row['status']}. Version A: {row['version_a_action']}. "
+                      f"Version B: {row['version_b_action']}. Version C: {row['version_c_action']} "
+                      f"(cutoff {row['information_cutoff_date']}).")
+                for version in ("B", "C"):
+                    latest = row.get(f"version_{version.lower()}_latest_la_month")
+                    if latest:
+                        print(f"Version {version}, latest LA County month with any value: {latest}.")
+                if row.get("finance_nmdb_action"):
+                    print(_safe_text(row.finance_nmdb_action))
+                if row.get("error"):
+                    print(_safe_text(row.error))
+                return
+    print("Source checks only. See metadata/system_refresh_run_log.csv for the database refresh result.")
+
+
 def _show_source_report(root: Path) -> int:
     """Read a prior refresh report, including those from older installations."""
     try:
@@ -244,32 +289,63 @@ def _show_source_report(root: Path) -> int:
             report.at[index, "detail"] = f"Missing published months include {months}. See output/coverage/bps_archive_download.csv"
     for line in source_issue_lines(report, report_only=True):
         print(line)
-    print("Source checks only. See metadata/system_refresh_run_log.csv for the database refresh result.")
+    _show_integrated_report(root, report)
     return 0
 
 
-def _finance_history_policy_actions(
-    config: ProjectConfig, arguments: argparse.Namespace,
-) -> dict[str, str]:
-    """Keep B/C fixed until their separate raw-input loader honors accepted history.
+def _prepare_nmdb(root: Path, source_filter: str | None) -> str | None:
+    """Check B's growth indicator separately. Keep a local-only selection offline."""
+    from src.housing_finance_monthly.nmdb import load_nmdb, refresh_nmdb
 
-    Finance B/C currently read whole raw county-ZHVI vintages. Rebuilding them
-    would apply historical provider revisions that the general append-only
-    contract deliberately rejects. A source filter does not change those
-    finance inputs, so this automatic hold applies to any integrated refresh.
-    """
-    if zillow_history_policy(config, "zillow_county_zhvi") != "append_only":
-        return {}
-    return {
-        version: (
-            f"Finance {version}: existing output retained because its raw Zillow "
-            "input loader does not implement the accepted-history append-only policy. "
-            "Rebuilding requires an explicit input-method adaptation; no finance "
-            "values were recomputed."
+    if source_filter is not None:
+        try:
+            load_nmdb(root)
+            return None
+        except FileNotFoundError:
+            if source_filter == GROUP:
+                raise
+    return refresh_nmdb(root)
+
+
+def _validate_stored_cutoff(config: ProjectConfig, cutoff: str) -> None:
+    """Recheck an accepted DuckDB vintage if its local output files are absent."""
+    from src.housing_finance_monthly.pipeline import _assert_qa, _qa_inputs
+    from src.housing_finance_monthly.qa import monthly_finance_qa_results
+
+    settings = yaml.safe_load((config.root / "config/version_c_monthly_rt.yaml").read_text(encoding="utf-8"))
+    dictionary, catalog = _qa_inputs(config.root, settings)
+    with duckdb.connect(str(config.root / config.pipeline["database_path"]), read_only=True) as con:
+        observations, lineage = (
+            con.execute(f"SELECT * FROM {table} WHERE information_cutoff_date = ?::DATE", [cutoff]).df()
+            for table in (VERSION_C_OBSERVATIONS, VERSION_C_LINEAGE)
         )
-        for version, skipped in (("B", arguments.skip_version_b), ("C", arguments.skip_version_c))
-        if not skipped
-    }
+        benchmark = con.execute("SELECT * FROM analytics.housing_finance_benchmark").df()
+    summary, _ = monthly_finance_qa_results(
+        observations, lineage, version="C", dictionary=dictionary,
+        transformation_catalog=catalog, benchmark=benchmark,
+    )
+    _assert_qa(summary)
+
+
+def _finance_coverage(database: Path, cutoff: str, *, include_b: bool, include_c: bool) -> dict[str, str]:
+    """Summarize the published LA series without treating placeholder months as data."""
+    coverage = {}
+    with duckdb.connect(str(database), read_only=True) as con:
+        tables = {row[0] for row in con.execute(
+            "SELECT table_schema || '.' || table_name FROM information_schema.tables"
+        ).fetchall()}
+        for version, table, requested in (
+            ("B", VERSION_B_OBSERVATIONS, include_b), ("C", VERSION_C_OBSERVATIONS, include_c),
+        ):
+            if not requested or table not in tables:
+                continue
+            restriction = " AND information_cutoff_date = ?::DATE" if version == "C" else ""
+            latest = con.execute(
+                f"SELECT max(month)::DATE FROM {table} WHERE county_fips='06037' "
+                f"AND value IS NOT NULL{restriction}", [cutoff] if restriction else [],
+            ).fetchone()[0]
+            coverage[version] = latest.isoformat() if latest else "none"
+    return coverage
 
 
 def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str]:
@@ -295,7 +371,6 @@ def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str
                       "No provider update checked.")
         elif not source.auto_download and not arguments.local_file:
             actions.append(f"{source.source_id}: {source.manual_reason or 'Official manual release check required.'}")
-    actions.extend(_finance_history_policy_actions(config, arguments).values())
     return actions
 
 
@@ -333,10 +408,13 @@ def main(argv: list[str] | None = None) -> int:
     version_c_action = "skipped" if arguments.skip_version_c else "not_started"
     integrated_completed = False
     version_a_action = "not_verified"
+    source_run = ""
+    finance_nmdb_action = ""
+    coverage = {}
+    checkpoint = None
     actions: list[str] = []
     try:
         _preflight(config, arguments)
-        finance_retention = _finance_history_policy_actions(config, arguments)
         version_a_action = "verified_frozen_not_rebuilt"
         print(f"Refreshing configured datasets; Version C information cutoff: {cutoff}.", flush=True)
         general_exit_code = general_pipeline_main(_general_arguments(arguments))
@@ -350,7 +428,9 @@ def main(argv: list[str] | None = None) -> int:
                 "metadata/source_refresh_status.csv and metadata/pipeline_run_log.csv"
             )
         general_completed = True
-        _show_local_editions(read_source_report(config.root, started))
+        report = read_source_report(config.root, started)
+        source_run = _source_run_id(report)
+        _show_local_editions(report)
         actions = _source_actions(config, arguments.source)
         if general_exit_code == 2 and not actions:
             actions.append(
@@ -359,7 +439,6 @@ def main(argv: list[str] | None = None) -> int:
                 "not available; inspect metadata/source_refresh_status.csv and "
                 "metadata/pipeline_run_log.csv before treating all sources as current."
             )
-        actions.extend(finance_retention.values())
         run_id = "integrated_refresh_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         run_dir = config.root / "output/refresh" / run_id
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -367,36 +446,79 @@ def main(argv: list[str] | None = None) -> int:
             # Recheck under the new lock: another run may have committed or
             # stopped after the general phase released its publication lock.
             live = config.root / config.pipeline["database_path"]
-            assert_accepted_audit_mirrors(config.root, live)
+            audit = assert_accepted_audit_mirrors(config.root, live)
             assert_no_pending_finance_checkpoints(config.root, live)
             assert_no_pending_source_checkpoints(config.root, live)
+            if source_run or audit.get("matches_accepted_database"):
+                # Preserve the source report's identity across both publications.
+                with duckdb.connect(str(live), read_only=True) as con:
+                    accepted = con.execute("SELECT source_run_id FROM metadata.transformation_publication").fetchall()
+                if len(accepted) != 1 or not accepted[0][0] or (source_run and accepted[0][0] != source_run):
+                    raise RuntimeError("The accepted source publication changed before the finance stage.")
+                source_run = accepted[0][0]
             with transformation_run(config.root, run_id, run_dir / "audit") as paths:
-                build_b = "B" not in finance_retention and not arguments.skip_version_b
+                build_b = not arguments.skip_version_b
+                if build_b:
+                    try:
+                        warning = _prepare_nmdb(config.root, arguments.source)
+                    except FileNotFoundError as exc:
+                        build_b = False
+                        version_b_action = "missing_nmdb_input"
+                        finance_nmdb_action = _safe_text(f"Finance B was not rebuilt. NMDB growth input unavailable. {exc}")
+                    else:
+                        if warning:
+                            finance_nmdb_action = _safe_text(f"Finance B uses the accepted NMDB growth input. {warning}")
+                    if finance_nmdb_action:
+                        actions.append(finance_nmdb_action)
                 c_stage = None
-                if "C" not in finance_retention and not arguments.skip_version_c:
-                    c_stage = "validate" if _existing_c_cutoff(config.root, cutoff) else "all"
+                append_cutoff = None
+                if not arguments.skip_version_c:
+                    with duckdb.connect(str(live), read_only=True) as con:
+                        stored = has_stored_cutoff(con, cutoff)
+                    if _existing_c_cutoff(config.root, cutoff):
+                        c_stage = "validate"
+                        if stored:
+                            with duckdb.connect(str(live), read_only=True) as con:
+                                verify_stored_cutoff(con, config.root, cutoff)
+                    elif stored:
+                        _validate_stored_cutoff(config, cutoff)
+                        version_c_action = "validated_existing_cutoff"
+                    else:
+                        c_stage = "all"
+                    if not stored:
+                        append_cutoff = cutoff
                 with finance_generated_checkpoint(config.root, run_dir, build_b=build_b,
-                                                  build_c=c_stage == "all", cutoff=cutoff) as checkpoint:
-                    if "B" in finance_retention:
-                        version_b_action = "retained_pending_input_policy"
-                    elif build_b:
+                                                  build_c=append_cutoff is not None, cutoff=cutoff) as checkpoint:
+                    if build_b:
+                        print("Rebuilding Version B monthly history.", flush=True)
+                        version_b_action = "failed"
                         if monthly_finance_main("B", ["--stage", "all"]) != 0:
                             raise RuntimeError("Version B rebuild failed")
                         version_b_rebuilt = True
                         version_b_action = "rebuilt"
-                    if "C" in finance_retention:
-                        version_c_action = "retained_pending_input_policy"
-                    elif c_stage is not None:
+                    if c_stage is not None:
+                        operation = "Validating existing" if c_stage == "validate" else "Building new"
+                        print(f"{operation} Version C cutoff {cutoff}.", flush=True)
+                        version_c_action = "failed"
                         if monthly_finance_main("C", ["--stage", c_stage, "--information-cutoff", cutoff]) != 0:
-                            raise RuntimeError("Version C cutoff build failed")
+                            raise RuntimeError(f"Version C cutoff {cutoff} failed during stage {c_stage}")
                         version_c_action = "validated_existing_cutoff" if c_stage == "validate" else "built_new_cutoff"
 
-                    if version_b_rebuilt or version_c_action == "built_new_cutoff":
-                        _publish_finance_candidate(config, run_dir, run_id, paths, on_commit=checkpoint.mark_committed)
+                    if version_b_rebuilt or append_cutoff:
+                        _publish_finance_candidate(
+                            config, run_dir, run_id, paths, rebuild_b=version_b_rebuilt,
+                            append_cutoff=append_cutoff, source_run_id=source_run, on_commit=checkpoint.mark_committed,
+                        )
                     else:
                         # The general refresh already committed a validated data/audit
                         # snapshot. No subsequent writer should invalidate its mirrors.
                         verify_version_a_freeze(config.root)
+                if not (arguments.skip_version_b and arguments.skip_version_c):
+                    coverage = _finance_coverage(
+                        live, cutoff, include_b=not arguments.skip_version_b, include_c=not arguments.skip_version_c,
+                    )
+                    for version, latest in coverage.items():
+                        print(f"Version {version}, latest LA County month with any value: {latest}.")
         integrated_completed = True
         if actions:
             status = "completed_with_action_required"
@@ -419,6 +541,13 @@ def main(argv: list[str] | None = None) -> int:
         error = f"{type(exc).__name__}: {exc}"
         print(error, file=sys.stderr)
     finally:
+        # Do not report a staged build as accepted after a failed QA or swap.
+        if checkpoint is not None and not checkpoint.committed and status == "failed":
+            if version_b_rebuilt:
+                version_b_action = "rolled_back"
+                version_b_rebuilt = False
+            if version_c_action == "built_new_cutoff":
+                version_c_action = "rolled_back"
         if actions:
             print("Sources and products requiring attention", file=sys.stderr)
             for action in actions:
@@ -440,6 +569,10 @@ def main(argv: list[str] | None = None) -> int:
                     "version_b_action": version_b_action,
                     "version_c_rebuilt": version_c_action == "built_new_cutoff",
                     "version_c_action": version_c_action,
+                    "source_run_id": source_run,
+                    "version_b_latest_la_month": coverage.get("B", ""),
+                    "version_c_latest_la_month": coverage.get("C", ""),
+                    "finance_nmdb_action": finance_nmdb_action,
                     "integrated_completed": integrated_completed,
                     "action_required_count": len(actions),
                     "action_required_detail": " | ".join(actions),

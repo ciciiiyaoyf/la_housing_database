@@ -1,6 +1,6 @@
 database_version: "C. Real-time monthly vintage"
 variable_suffix: "_monthly_rt"
-method_version: "version_c_monthly_rt_v1"
+method_version: "version_c_monthly_rt_v2"
 benchmark_input_path: data/final/housing_finance_benchmark.parquet
 benchmark_freeze_manifest_path: metadata/version_a_freeze_manifest.csv
 output_root: data/final/housing_finance_monthly_rt
@@ -37,11 +37,13 @@ input_sources:
     manifest_path: metadata/raw_file_manifest.csv
     selection: latest_archived_snapshot_available_by_cutoff
   zillow_county_zhvi:
-    manifest_path: metadata/raw_file_manifest.csv
-    selection: latest_archived_snapshot_available_by_cutoff
+    selection: accepted_duckdb_county_months
+    statewide_supplement: verified_archive_append_only_outside_panel
+    role: county monthly owner-value stock update
+    require_retrieval_by_cutoff: true
   freddie_mac_pmms:
     manifest_path: metadata/raw_file_manifest.csv
-    selection: latest_archived_snapshot_available_by_cutoff
+    selection: accepted_monthly_medians_completed_by_retrieval_and_cutoff
     role: explicitly labeled origination-rate debt sensitivity only
 
 methods:

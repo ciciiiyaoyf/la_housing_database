@@ -173,3 +173,21 @@ def test_during_refresh_compare_candidate_to_accepted_database(retained, monkeyp
         con.execute(f"UPDATE clean.{SID} SET value = 99")
         con.execute("UPDATE analytics.fact_housing_observation SET value = 99")
     assert_blocked(config, failures)
+
+
+def test_integrated_finance_qa_and_revalidation_keep_general_source_evidence(retained, monkeypatch):
+    config, failures = retained
+    live = config.root / config.pipeline["database_path"]
+    candidate = copyfile(live, config.root / "candidate.duckdb")
+    working = replace(config, pipeline={
+        **config.pipeline, "database_path": str(candidate), "_accepted_database_path": str(live),
+    })
+    monkeypatch.setattr("src.validation.retained_sources.current_run_id", lambda root: "integrated_refresh_001")
+    errors, warnings = check_raw_inventory(working, failures)
+    assert errors.empty and warnings.source_id.tolist() == [SID]
+    with duckdb.connect(str(live)) as con:
+        con.execute("UPDATE metadata.transformation_publication SET source_run_id = 'other_source_attempt'")
+    assert_blocked(working, failures)
+    monkeypatch.setattr("src.validation.retained_sources.current_run_id", lambda root: None)
+    errors, warnings = check_raw_inventory(working, failures)
+    assert errors.empty and warnings.source_id.tolist() == [SID]

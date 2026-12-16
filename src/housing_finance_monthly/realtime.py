@@ -10,6 +10,7 @@ anchor or a two-sided interpolation endpoint.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from functools import lru_cache
 from hashlib import sha256
 import json
 import math
@@ -195,6 +196,7 @@ def _date_series(frame: pd.DataFrame, column: str) -> pd.Series:
     return values
 
 
+@lru_cache(maxsize=1024, typed=True)
 def _month_end(value: Any) -> pd.Timestamp:
     parsed = pd.to_datetime(value, errors="coerce")
     if pd.isna(parsed):
@@ -308,7 +310,7 @@ def select_latest_eligible_snapshot(
     *,
     source_id: str | None = None,
 ) -> pd.DataFrame:
-    """Return the latest whole archived source snapshot available at cutoff."""
+    """Select an eligible snapshot, preserving individually accepted ZHVI points."""
     cutoff = _as_utc(as_of_date, name="as_of_date")
     work = add_source_availability(frame)
     if source_id is not None:
@@ -316,6 +318,16 @@ def select_latest_eligible_snapshot(
             raise VersionCContractError("snapshot rows require source_id")
         work = work.loc[work["source_id"].astype(str).eq(source_id)]
     eligible = work.loc[work["availability_date"].le(cutoff)].copy()
+    if "accepted_monthly_history" in work:
+        if (not work.accepted_monthly_history.eq(True).all()
+                or not work.source_id.eq("zillow_county_zhvi").all()
+                or work.duplicated(["county_fips", "month"]).any()):
+            raise VersionCContractError("Invalid accepted county ZHVI history")
+        eligible = eligible.loc[
+            _utc_series(eligible.retrieved_at).le(cutoff) & _utc_series(eligible.month).le(cutoff)
+        ]
+        if not eligible.empty:
+            return eligible
     if eligible.empty:
         label = source_id or "requested source"
         raise NoEligibleVintageError(
@@ -386,6 +398,15 @@ def deterministic_vintage_id(
         work = work.loc[work["availability_date"].le(cutoff)]
         for source, group in work.groupby("source_id", dropna=False, sort=True):
             latest = group["availability_date"].max()
+            if "accepted_monthly_history" in group:
+                # Every retained point matters, even if only one month changed.
+                points = select_latest_eligible_snapshot(group, cutoff)
+                identity = points[["county_fips", "month", "source_filename", "source_vintage",
+                                    "checksum_sha256", "retrieved_at"]].sort_values(["county_fips", "month"])
+                assets.append({"source_id": str(source), "history_sha256": sha256(
+                    identity.to_csv(index=False, lineterminator="\n").encode()
+                ).hexdigest()})
+                continue
             latest_rows = group.loc[group["availability_date"].eq(latest)]
             asset_columns = [
                 column
@@ -475,12 +496,11 @@ def _value(row: pd.Series, column: str, default: Any = None) -> Any:
 
 
 def _numeric_value(row: pd.Series, column: str) -> float | None:
-    value = pd.to_numeric(
-        pd.Series([_value(row, column, np.nan)]), errors="coerce"
-    ).iloc[0]
+    value = pd.to_numeric(_value(row, column, np.nan), errors="coerce")
     return None if pd.isna(value) else float(value)
 
 
+@lru_cache(maxsize=1024, typed=True)
 def _timestamp_max(*values: Any, utc: bool = False) -> pd.Timestamp | Any:
     parsed = pd.to_datetime(pd.Series(list(values)), errors="coerce", utc=utc)
     return pd.NaT if parsed.notna().sum() == 0 else parsed.max()
@@ -1892,6 +1912,7 @@ def update_owner_values_with_hpi(
             universe = "mortgaged" if source_id == VALUE_MORTGAGED_BENCHMARK_ID else "all"
             combined_availability = max(
                 pd.Timestamp(anchor["availability_date"]),
+                pd.Timestamp(base_hpi["availability_date"]),
                 pd.Timestamp(target_hpi["availability_date"]),
             )
             rows.append(
@@ -1914,23 +1935,18 @@ def update_owner_values_with_hpi(
                         f"{_value(anchor, 'source_id', '')}|"
                         f"{_value(target_hpi, 'source_id', '')}"
                     ),
-                    "source_vintage": (
-                        f"{_value(anchor, 'source_vintage', '')}|"
-                        f"{_value(target_hpi, 'source_vintage', '')}"
-                    ),
-                    "source_filename": (
-                        f"{_value(anchor, 'source_filename', '')}|"
-                        f"{_value(target_hpi, 'source_filename', '')}"
-                    ),
-                    "checksum_sha256": (
-                        f"{_value(anchor, 'checksum_sha256', '')}|"
-                        f"{_value(target_hpi, 'checksum_sha256', '')}"
-                    ),
+                    **{
+                        field: _composite_text(
+                            _value(anchor, field), _value(base_hpi, field), _value(target_hpi, field)
+                        )
+                        for field in ("source_vintage", "source_filename", "checksum_sha256")
+                    },
                     "source_period_start": anchor["source_period_start"],
                     "source_period_end": anchor["source_period_end"],
                     "reference_date": reference,
                     "release_date": _timestamp_max(
                         _value(anchor, "release_date", pd.NaT),
+                        _value(base_hpi, "release_date", pd.NaT),
                         _value(target_hpi, "release_date", pd.NaT),
                     ),
                     "source_release_dates": _composite_text(
@@ -1950,6 +1966,7 @@ def update_owner_values_with_hpi(
                     ),
                     "retrieved_at": _timestamp_max(
                         _value(anchor, "retrieved_at", pd.NaT),
+                        _value(base_hpi, "retrieved_at", pd.NaT),
                         _value(target_hpi, "retrieved_at", pd.NaT),
                         utc=True,
                     ),
@@ -1990,23 +2007,25 @@ def build_pmms_equity_scenarios(
     values = update_owner_values_with_hpi(
         value_anchors, hpi_rows, months, cutoff, vintage_id=vintage
     )
+    if values.empty:
+        return pd.DataFrame()
+    stocks = {
+        (row["county_fips"], row["month"], row["value_universe"]): row
+        for _, row in values.iterrows()
+    }
     rows: list[dict[str, Any]] = []
     for years, debt_id in PMMS_DEBT_IDS.items():
         debts = debt_scenarios.loc[debt_scenarios["variable_id"].eq(debt_id)]
         for _, debt in debts.iterrows():
             county = str(debt["county_fips"])
             month = _month_end(debt["month"])
-            matched = values.loc[
-                values["county_fips"].eq(county) & values["month"].eq(month)
-            ]
             for universe, output_id in (
                 ("mortgaged", PMMS_EQUITY_MORTGAGED_IDS[years]),
                 ("all", PMMS_EQUITY_ALL_IDS[years]),
             ):
-                stock = matched.loc[matched["value_universe"].eq(universe)]
-                if stock.empty:
+                stock_row = stocks.get((county, month, universe))
+                if stock_row is None:
                     continue
-                stock_row = stock.iloc[-1]
                 debt_value = pd.to_numeric(
                     pd.Series([debt["value"]]), errors="coerce"
                 ).iloc[0]

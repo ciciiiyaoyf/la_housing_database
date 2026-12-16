@@ -108,7 +108,7 @@ def test_integrated_zillow_refresh_forwards_group_and_preserves_finance(tmp_path
         system_refresh, "_existing_c_cutoff",
         lambda *args: pytest.fail("Skipped finance C must not inspect or recreate a cutoff"),
     )
-    for function in ("build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
+    for function in ("stage_monthly_finance", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
         monkeypatch.setattr(system_refresh, function, lambda *args, name=function: calls.append(name))
 
     assert system_refresh.main(["--source", "zillow", "--skip-version-b", "--skip-version-c"]) == 0
@@ -175,7 +175,7 @@ def test_integrated_zillow_date_bounds_fail_in_preflight_before_database_or_down
     calls = []
     for function in (
         "_check_database_access", "verify_version_a_freeze", "general_pipeline_main",
-        "monthly_finance_main", "build_database",
+        "monthly_finance_main", "stage_monthly_finance",
     ):
         monkeypatch.setattr(system_refresh, function, lambda *args, name=function: calls.append(name))
     arguments = [flag, "2026-01-01", "--skip-version-b", "--skip-version-c"]

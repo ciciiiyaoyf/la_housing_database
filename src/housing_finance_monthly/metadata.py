@@ -936,7 +936,7 @@ def _asset_paths(
             if expected_clean and sha256_file(clean) != expected_clean:
                 raise RuntimeError(f"Clean asset checksum mismatch: {clean}")
             paths.append(clean)
-        result[source_id] = paths
+        result.setdefault(source_id, []).extend(paths)
     return result
 
 

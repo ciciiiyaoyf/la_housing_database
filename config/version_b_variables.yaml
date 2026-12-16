@@ -9,6 +9,11 @@ contract:
     rows are modeled historical observations, never nowcasts. Canonical
     targets that lack a method-compliant public input remain explicit nulls;
     proxies and PMMS sensitivities use separate identifiers.
+  county_zhvi: >-
+    Use accepted DuckDB county-month values for the general panel, preserving
+    original retrieval dates and nulls. For other California counties, append
+    later months from verified statewide archives through the panel endpoint.
+  nmdb_growth: Latest verified FHFA state quarterly all-mortgage UPB release.
   output_statuses:
     - canonical_modeled_repeat
     - canonical_null

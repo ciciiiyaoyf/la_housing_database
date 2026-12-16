@@ -7,9 +7,14 @@ import pytest
 import duckdb
 
 from src.common.config import ProjectConfig
-from src.system_refresh import _check_database_access, _existing_c_cutoff, _source_actions, main
+from src.system_refresh import _check_database_access, _prepare_nmdb, main
 from src.common.transformation_log import record_transformations, transformation_run
 from src.common.audit_publication import embed_audit, restore_audit_mirrors, verify_audit_mirrors
+
+
+@pytest.fixture(autouse=True)
+def archived_nmdb(monkeypatch):
+    monkeypatch.setattr("src.housing_finance_monthly.nmdb.refresh_nmdb", lambda root: None)
 
 
 def _config(root: Path) -> ProjectConfig:
@@ -56,8 +61,8 @@ def test_system_refresh_runs_general_then_b_c_and_integrated_publication(
         lambda version, argv: calls.append((version, tuple(argv))) or 0,
     )
     monkeypatch.setattr(
-        "src.system_refresh.build_database",
-        lambda config: calls.append("database"),
+        "src.system_refresh.stage_monthly_finance",
+        lambda *args, **kwargs: calls.append("database"),
     )
     monkeypatch.setattr(
         "src.system_refresh.run_qa", lambda config: calls.append("qa") or pd.DataFrame({"severity": ["error"], "failure_count": [0]})
@@ -136,14 +141,13 @@ def test_integrated_finance_audit_and_database_commit_together(successful_refres
         assert current.read_bytes() == accepted_log
         return 0
 
-    def build(candidate_config):
-        path = candidate_config.root / candidate_config.pipeline["database_path"]
+    def build(path, root, **kwargs):
         assert path != live
         with duckdb.connect(str(path)) as con:
             con.execute("UPDATE fixture_marker SET value=2")
 
     monkeypatch.setattr("src.system_refresh.monthly_finance_main", finance)
-    monkeypatch.setattr("src.system_refresh.build_database", build)
+    monkeypatch.setattr("src.system_refresh.stage_monthly_finance", build)
     monkeypatch.setattr("src.system_refresh.run_qa", lambda actual: pd.DataFrame(
         {"severity": ["error"], "failure_count": [qa_errors]}))
     assert main([]) == (1 if qa_errors else 0)
@@ -168,8 +172,8 @@ def successful_refresh(tmp_path, monkeypatch):
     monkeypatch.setattr("src.system_refresh.load_config", lambda: config)
     monkeypatch.setattr("src.system_refresh.verify_version_a_freeze", lambda root: None)
     monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 0)
-    for name in ("build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
-        monkeypatch.setattr(f"src.system_refresh.{name}", lambda config: None)
+    for name in ("stage_monthly_finance", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
+        monkeypatch.setattr(f"src.system_refresh.{name}", lambda *args, **kwargs: None)
     monkeypatch.setattr("src.system_refresh.run_qa", lambda config: pd.DataFrame({"severity": ["error"], "failure_count": [0]}))
     monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: 0)
     return config
@@ -205,16 +209,81 @@ def test_manual_release_actions_have_nonzero_exit_and_truthful_completion(succes
     assert log.loc[0, "action_required_count"] == 1
 
 
+def test_integrated_finance_keeps_source_identity_and_reports_actual_coverage(successful_refresh, monkeypatch, capsys):
+    root = successful_refresh.root
+    live = root / "database/housing.duckdb"
+    run_id = "refresh_independent_20261201T120000000000Z"
+    def general(argv):
+        with transformation_run(root, run_id, root / "source_audit") as paths:
+            embed_audit(live, paths, run_id=run_id, validation={"qa_error_checks": 0})
+        restore_audit_mirrors(root, live)
+        pd.DataFrame([dict(refresh_run_id=run_id, source_id="fixture", attempted_at=pd.Timestamp.now(tz="UTC").isoformat(),
+                           clean_refresh_status="new_clean_output_verified")]).to_csv(
+            root / "metadata/source_refresh_status.csv", index=False,
+        )
+        return 0
+
+    def build(candidate, root, **kwargs):
+        with duckdb.connect(str(candidate)) as con:
+            con.execute("CREATE SCHEMA analytics")
+            for suffix in ("hist", "rt"):
+                con.execute(f"""
+                    CREATE TABLE analytics.housing_finance_monthly_{suffix} AS
+                    SELECT * FROM (VALUES
+                        ('06037', DATE '2026-12-10', DATE '2026-08-31', 3),
+                        ('06037', DATE '2026-12-10', DATE '2026-09-30', NULL),
+                        ('06001', DATE '2026-12-10', DATE '2026-10-31', 2)
+                    ) AS series(county_fips, information_cutoff_date, month, value)
+                """)
+
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", general)
+    monkeypatch.setattr("src.system_refresh.stage_monthly_finance", build)
+    assert main(["--information-cutoff", "2026-12-10"]) == 0
+    with duckdb.connect(str(live), read_only=True) as con:
+        publication, source = con.execute(
+            "SELECT publication_id, source_run_id FROM metadata.transformation_publication"
+        ).fetchone()
+        assert publication.startswith("integrated_refresh_") and source == run_id
+    capsys.readouterr()
+    assert main(["--report"]) == 0
+    out = capsys.readouterr().out
+    assert "Version B: rebuilt" in out and "Version C: built_new_cutoff" in out
+    assert out.count("2026-08-31") == 2
+    source_report = root / "metadata/source_refresh_status.csv"
+    pd.read_csv(source_report).assign(refresh_run_id="later_general_run").to_csv(source_report, index=False)
+    assert main(["--report"]) == 0
+    assert "Version B: rebuilt" not in capsys.readouterr().out
+
+
+def test_database_only_c_cutoff_rechecked_without_rebuilding(successful_refresh, monkeypatch):
+    config = successful_refresh
+    cutoff = "2026-12-15"
+    with duckdb.connect(str(config.root / config.pipeline["database_path"])) as con:
+        for table in ("analytics.housing_finance_monthly_rt", "metadata.housing_finance_monthly_rt_lineage"):
+            con.execute(f"CREATE SCHEMA {table.split('.')[0]}")
+            con.execute(f"""
+                CREATE TABLE {table} AS SELECT '06037' county_fips, ?::DATE information_cutoff_date,
+                       DATE '2026-11-30' AS month, 1 AS value
+            """, [cutoff])
+    validated = []
+    monkeypatch.setattr("src.system_refresh._validate_stored_cutoff", lambda config, date: validated.append(date))
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Immutable cutoff"))
+    assert main(["--skip-version-b", "--information-cutoff", cutoff]) == 0
+    assert validated == [cutoff]
+    assert not (config.root / "data/final/housing_finance_monthly_rt").exists()
+
+
 def test_failed_existing_c_validation_stops_integrated_publication(successful_refresh, monkeypatch):
     config = successful_refresh
     published = []
     monkeypatch.setattr("src.system_refresh._existing_c_cutoff", lambda *args: True)
     monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda version, argv: 1 if version == "C" else 0)
-    monkeypatch.setattr("src.system_refresh.build_database", lambda config: published.append(True))
+    monkeypatch.setattr("src.system_refresh.stage_monthly_finance", lambda config: published.append(True))
     assert main([]) == 1
     assert published == []
     log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
-    assert bool(log.loc[0, "version_b_rebuilt"])
+    assert not bool(log.loc[0, "version_b_rebuilt"])
+    assert log.loc[0, "version_b_action"] == "rolled_back"
     assert not bool(log.loc[0, "version_c_rebuilt"])
     assert not bool(log.loc[0, "integrated_completed"])
 
@@ -291,7 +360,7 @@ def test_general_action_required_continues_integrated_refresh_and_finance(succes
     monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 2)
     monkeypatch.setattr("src.system_refresh._source_actions", lambda *args: ["held_source: accepted history retained"])
     monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda version, argv: calls.append(version) or 0)
-    monkeypatch.setattr("src.system_refresh.build_database", lambda actual_config: calls.append("database"))
+    monkeypatch.setattr("src.system_refresh.stage_monthly_finance", lambda *args, **kwargs: calls.append("database"))
     assert main([]) == 2
     assert calls == ["B", "C", "database"]
     log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
@@ -316,77 +385,88 @@ def test_general_action_required_without_details_cannot_be_reported_as_success(s
     assert "unresolved updates retained their accepted data" in output.err
 
 
-@pytest.mark.parametrize("skip_flags,expected_b,expected_c,action_count", [
-    ([], "retained_pending_input_policy", "retained_pending_input_policy", 2),
-    (["--skip-version-b"], "skipped", "retained_pending_input_policy", 1),
-    (["--skip-version-c"], "retained_pending_input_policy", "skipped", 1),
-    (["--skip-version-b", "--skip-version-c"], "skipped", "skipped", 0),
+@pytest.mark.parametrize("skip_flags,expected_b,expected_c", [
+    ([], "rebuilt", "built_new_cutoff"),
+    (["--skip-version-b"], "skipped", "built_new_cutoff"),
+    (["--skip-version-c"], "rebuilt", "skipped"),
+    (["--skip-version-b", "--skip-version-c"], "skipped", "skipped"),
 ])
-def test_append_only_zillow_automatically_retains_incompatible_finance_inputs(
-    successful_refresh, monkeypatch, capsys, skip_flags, expected_b, expected_c, action_count,
+def test_append_only_zillow_updates_monthly_finance_unless_explicitly_skipped(
+    successful_refresh, monkeypatch, skip_flags, expected_b, expected_c,
 ):
     config = successful_refresh
     config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
     calls = []
     monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: calls.append("general") or 0)
-    monkeypatch.setattr(
-        "src.system_refresh.monthly_finance_main",
-        lambda *args: pytest.fail("Raw finance loader cannot apply the accepted Zillow history policy"),
-    )
-    monkeypatch.setattr(
-        "src.system_refresh._existing_c_cutoff",
-        lambda *args: pytest.fail("Retained or skipped C must not inspect/rebuild a cutoff"),
-    )
-    for function in ("build_database", "build_catalog_outputs", "refresh_variable_metadata", "run_qa", "export_outputs"):
-        monkeypatch.setattr(f"src.system_refresh.{function}", lambda actual_config, name=function: calls.append(name))
-    assert main(skip_flags) == (2 if action_count else 0)
-    assert calls[0] == "general"
-    if action_count:
-        assert "build_database" not in calls
-    assert calls == ["general"]
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda version, argv: calls.append(version) or 0)
+    monkeypatch.setattr("src.system_refresh.stage_monthly_finance", lambda *args, **kw: calls.append(kw))
+    monkeypatch.setattr("src.housing_finance_monthly.nmdb.refresh_nmdb", lambda root: calls.append("nmdb"))
+    cutoff = "2026-12-15"
+    assert main([*skip_flags, "--information-cutoff", cutoff]) == 0
+    b, c = expected_b == "rebuilt", expected_c == "built_new_cutoff"
+    expected = ["general"]
+    if b:
+        expected.extend(["nmdb", "B"])
+    if c:
+        expected.append("C")
+    if b or c:
+        expected.append(dict(rebuild_b=b, append_cutoff=cutoff if c else None))
+    assert calls == expected
     log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
     assert bool(log.loc[0, "general_completed"]) and bool(log.loc[0, "integrated_completed"])
-    assert not bool(log.loc[0, "version_b_rebuilt"]) and not bool(log.loc[0, "version_c_rebuilt"])
+    assert bool(log.loc[0, "version_b_rebuilt"]) == b
+    assert bool(log.loc[0, "version_c_rebuilt"]) == c
     assert log.loc[0, "version_b_action"] == expected_b
     assert log.loc[0, "version_c_action"] == expected_c
-    assert log.loc[0, "action_required_count"] == action_count
-    output = capsys.readouterr()
-    if action_count:
-        assert "raw Zillow input loader" in output.err
-        assert "retained_pending_input_policy" in output.out
-    else:
-        assert "raw Zillow input loader" not in output.err
+    assert log.loc[0, "action_required_count"] == 0
 
 
-@pytest.mark.parametrize("skip_finance", [False, True])
-def test_preflight_reports_automatic_finance_hold_without_network(successful_refresh, monkeypatch, capsys, skip_finance):
+def test_append_only_preflight_needs_no_network_or_finance_hold(successful_refresh, monkeypatch, capsys):
     config = successful_refresh
     config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
-    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda *args: pytest.fail("Check must not acquire data"))
-    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Check must not rebuild finance"))
-    flags = ["--check"] + (["--skip-version-b", "--skip-version-c"] if skip_finance else [])
-    assert main(flags) == (0 if skip_finance else 2)
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda *args: pytest.fail("No downloads"))
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("No builds"))
+    monkeypatch.setattr("src.system_refresh._prepare_nmdb", lambda *args: pytest.fail("No NMDB downloads"))
+    assert main(["--check"]) == 0
     output = capsys.readouterr()
-    assert ("Finance B: existing output retained" in output.out) is (not skip_finance)
-    assert ("Finance C: existing output retained" in output.out) is (not skip_finance)
+    assert "Action required" not in output.out
     assert "No data downloaded or rebuilt" in output.out
     assert not (config.root / "metadata/system_refresh_run_log.csv").exists()
 
 
-def test_general_retained_sources_and_finance_hold_are_both_reported(successful_refresh, monkeypatch):
-    config = successful_refresh
-    config.pipeline["source_history_update_policies"] = {"zillow_county_zhvi": "append_only"}
-    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda argv: 2)
-    monkeypatch.setattr("src.system_refresh._source_actions", lambda *args: ["redfin_county_monthly: methodology hold remains"])
-    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("Finance is held"))
+@pytest.mark.parametrize("available", [True, False])
+def test_nmdb_provider_failure_only_affects_b(successful_refresh, monkeypatch, available):
+    def refresh(root):
+        if not available:
+            raise FileNotFoundError("Missing California balances")
+        return "FHFA unavailable, retained prior quarterly file."
+    monkeypatch.setattr("src.housing_finance_monthly.nmdb.refresh_nmdb", refresh)
+    calls = []
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda version, argv: calls.append(version) or 0)
     assert main([]) == 2
-    log = pd.read_csv(config.root / "metadata/system_refresh_run_log.csv")
-    assert log.loc[0, "action_required_count"] == 3
-    assert "methodology hold remains" in log.loc[0, "action_required_detail"]
-    assert "Finance B" in log.loc[0, "action_required_detail"]
-    assert "Finance C" in log.loc[0, "action_required_detail"]
-    assert log.loc[0, "general_exit_code"] == 2
-    assert log.loc[0, "version_c_action"] == "retained_pending_input_policy"
+    assert calls == (["B", "C"] if available else ["C"])
+    log = pd.read_csv(successful_refresh.root / "metadata/system_refresh_run_log.csv")
+    assert bool(log.loc[0, "integrated_completed"])
+    assert bool(log.loc[0, "version_b_rebuilt"]) == available
+    assert log.loc[0, "version_c_action"] == "built_new_cutoff"
+    assert "NMDB" in log.loc[0, "action_required_detail"]
+
+
+def test_local_editions_never_contacts_fhfa_even_without_nmdb(successful_refresh, monkeypatch):
+    monkeypatch.setattr("src.housing_finance_monthly.nmdb.refresh_nmdb", lambda root: pytest.fail("No downloads"))
+    with pytest.raises(FileNotFoundError, match="NMDB"):
+        _prepare_nmdb(successful_refresh.root, "local_editions")
+
+
+def test_non_missing_nmdb_failure_blocks_finance(successful_refresh, monkeypatch):
+    def refresh(root):
+        raise ValueError("Incomplete NMDB inventory")
+    monkeypatch.setattr("src.housing_finance_monthly.nmdb.refresh_nmdb", refresh)
+    monkeypatch.setattr("src.system_refresh.monthly_finance_main", lambda *args: pytest.fail("No builds"))
+    assert main([]) == 1
+    log = pd.read_csv(successful_refresh.root / "metadata/system_refresh_run_log.csv")
+    assert not bool(log.loc[0, "integrated_completed"])
+    assert "Incomplete NMDB inventory" in log.loc[0, "error"]
 
 
 @pytest.mark.parametrize("intervening_state", ["pending_finance", "stale_audit_mirror"])

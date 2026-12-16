@@ -173,8 +173,10 @@ For M5–M7, consult the separate
 [financing freshness table](../output/forecasting/current/financing_data_freshness.csv).
 The M7 monthly label must not conceal its annual survey basis, older mortgage
 rate vintage, or limited fitted sample. Calibrated debt/equity candidates have
-no nonmissing values in the relevant 56-month panel. Refreshing a general rate
-series does not rebuild the held finance construction automatically.
+no nonmissing values in the relevant 56-month panel. The
+[integrated refresh](housing_finance_versions.md#routine-refresh) now rebuilds
+B and adds or validates a C cutoff. Refreshing data leaves the reported model
+fits unchanged until a new forecasting run.
 
 ## 4. Will newer data be available soon?
 

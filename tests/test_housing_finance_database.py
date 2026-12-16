@@ -23,6 +23,9 @@ from src.database.housing_finance import (
     VERSION_C_LINEAGE,
     VERSION_C_OBSERVATIONS,
     register_housing_finance_versions,
+    has_stored_cutoff,
+    stage_monthly_finance,
+    retain_accepted_finance,
 )
 
 
@@ -325,6 +328,62 @@ def test_reregistration_picks_up_new_append_only_c_partition(
         assert connection.execute(
             f"SELECT value FROM {VERSION_C_LATEST_VIEW}"
         ).fetchall() == [(110.0,)]
+
+
+def test_integrated_append_keeps_fileless_prior_cutoffs_lineage_and_skipped_b(tmp_path):
+    database = tmp_path / "housing.duckdb"
+    final = tmp_path / "data/final"
+    first, second = "2026-01-15", "2026-02-15"
+    with duckdb.connect(str(database)) as con:
+        _create_version_a_objects(con)
+        benchmark = _version_a_hash(con)
+        con.execute("CREATE SCHEMA metadata")
+        con.execute(f"CREATE TABLE {VERSION_B_OBSERVATIONS} AS SELECT '06037' county_fips, 1 AS value")
+        con.execute(f"CREATE TABLE {VERSION_B_LINEAGE} AS SELECT 'original' AS lineage_id")
+    files = _write_c_partition(final, first, value=100.0)
+    stage_monthly_finance(database, tmp_path, rebuild_b=False, append_cutoff=first)
+    for path in files:
+        path.unlink()
+    _write_c_partition(final, second, value=110.0)
+    stage_monthly_finance(database, tmp_path, rebuild_b=False, append_cutoff=second)
+    with pytest.raises(ValueError, match="Cannot overwrite"):
+        stage_monthly_finance(database, tmp_path, rebuild_b=False, append_cutoff=second)
+    with duckdb.connect(str(database), read_only=True) as con:
+        assert _version_a_hash(con) == benchmark
+        assert con.execute(f"SELECT value FROM {VERSION_B_OBSERVATIONS}").fetchone() == (1,)
+        assert con.execute(f"SELECT lineage_id FROM {VERSION_B_LINEAGE}").fetchone() == ("original",)
+        assert has_stored_cutoff(con, first) and has_stored_cutoff(con, second)
+        assert con.execute(f"SELECT value FROM {VERSION_C_LATEST_LA_VIEW}").fetchall() == [(110.0,)]
+    # The next general build sees only the local second cutoff, then restores
+    # both accepted pairs from DuckDB before its own publication.
+    next_database = tmp_path / "next.duckdb"
+    with duckdb.connect(str(next_database)) as con:
+        register_housing_finance_versions(con, tmp_path)
+        assert not has_stored_cutoff(con, first)
+    retain_accepted_finance(database, next_database)
+    with duckdb.connect(str(next_database), read_only=True) as con:
+        assert con.execute(f"SELECT value FROM {VERSION_C_OBSERVATIONS} ORDER BY value").fetchall() == [(100.0,), (110.0,)]
+        assert con.execute(f"SELECT lineage_id FROM {VERSION_C_LINEAGE} ORDER BY 1").fetchall() == [(f"c-{first}",), (f"c-{second}",)]
+
+
+@pytest.mark.parametrize("failure", ["checksum", "wrong_cutoff", "missing_pair"])
+def test_invalid_c_pair_cannot_enter_finance_candidate(tmp_path, failure):
+    database = tmp_path / "housing.duckdb"
+    cutoff = "2026-01-15"
+    obs, lineage, marker = _write_c_partition(tmp_path / "data/final", cutoff, value=100.0)
+    if failure == "checksum":
+        marker.write_text("{}", encoding="utf-8")
+    elif failure == "missing_pair":
+        lineage.unlink()
+    else:
+        frame = pd.read_parquet(lineage)
+        frame["information_cutoff_date"] = pd.Timestamp("2026-02-15")
+        frame.to_parquet(lineage, index=False)
+        _write_c_completion_marker(tmp_path, obs, lineage, cutoff=cutoff)
+    with pytest.raises(ValueError, match="cutoff|checksum"):
+        stage_monthly_finance(database, tmp_path, rebuild_b=False, append_cutoff=cutoff)
+    with duckdb.connect(str(database), read_only=True) as con:
+        assert not has_stored_cutoff(con, cutoff)
 
 
 def test_unmarked_invalid_and_half_written_c_partitions_are_ignored(

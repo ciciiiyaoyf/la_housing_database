@@ -1,6 +1,6 @@
 database_version: "B. Retrospective monthly"
 variable_suffix: "_monthly_hist"
-method_version: "version_b_monthly_hist_v1"
+method_version: "version_b_monthly_hist_v2"
 benchmark_input_path: data/final/housing_finance_benchmark.parquet
 benchmark_freeze_manifest_path: metadata/version_a_freeze_manifest.csv
 output_path: data/final/housing_finance_monthly_hist.parquet
@@ -27,15 +27,16 @@ input_sources:
     selection: frozen_file_exact_hash
   redfin_county_monthly:
     manifest_path: metadata/raw_file_manifest.csv
-    selection: latest_unique_checksum
+    selection: latest_accepted_redfin_bundle
     role: county monthly homes-sold and median-sale-price proxy weights
   zillow_county_zhvi:
-    manifest_path: metadata/raw_file_manifest.csv
-    selection: latest_unique_checksum
+    selection: accepted_duckdb_county_months
+    statewide_supplement: verified_archive_append_only_outside_panel
     role: county monthly owner-value stock update
   fhfa_nmdb_ca_upb:
-    manifest_path: metadata/version_a_raw_file_manifest.csv
-    selection: latest_archived
+    archive: data/raw/version_b/fhfa_nmdb_ca_upb
+    legacy_manifest_path: metadata/version_a_raw_file_manifest.csv
+    selection: latest_verified_quarterly_release
     role: all-mortgage California growth indicator only; never a calibration level
 
 methods:

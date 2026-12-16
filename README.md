@@ -38,7 +38,7 @@ before updating or fitting. Run each block from the project root.
 cd ~/Downloads/la_housing_database
 git pull --ff-only origin main
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/repair_workspace.py --apply --refresh-available
+.venv/bin/python run_system_refresh.py
 echo $?
 ```
 
@@ -50,8 +50,15 @@ and dates in `metadata/source_refresh_status.csv` before interpreting results.
 Git delivers code and reviewed evidence. The refresh contacts configured
 providers for available releases and preserves approved historical coverage.
 An existing licensed HUD–USPS series can stay at its accepted vintage without
-an API token. The project does not grant new rights to that data. Version B/C
-finance inputs stay fixed while the Zillow history policy requires it.
+an API token. The project does not grant new rights to that data.
+
+**Finance runs by default.** The refresh verifies frozen Version A, rebuilds
+the retrospective monthly history in B and creates C for today's UTC cutoff.
+If that cutoff already exists, the refresh validates it and keeps it unchanged.
+The [finance guide](docs/housing_finance_versions.md#routine-refresh)
+explains how to check coverage and which inputs can change each result.
+Use `scripts/repair_workspace.py --apply --refresh-available` only when
+recovering a workspace with missing generated products.
 
 To see which sources were skipped or failed and why, run this after checking
 the exit code. It reads the latest source report without repeating the refresh.
@@ -60,7 +67,10 @@ the exit code. It reads the latest source report without repeating the refresh.
 .venv/bin/python run_system_refresh.py --report
 ```
 
-The report counts verified sources, failed updates with retained data and
+When the latest source report matches an integrated run, check for `rebuilt`
+for B and `built_new_cutoff` or `validated_existing_cutoff` for C. The dates
+show the last LA month with any value in each layer. Individual series can
+end earlier. The report counts verified sources, failed updates with retained data and
 skipped sources with retained data. It shows the last available dates and
 groups matching Census ACS key errors. A successful workspace validation
 can coexist with these pending updates. See `metadata/source_refresh_status.csv`
@@ -828,10 +838,11 @@ eligible sources from updating. The combined database must pass validation.
 `run_pipeline.py --stage refresh` is the narrower choice for general data only;
 it does not recompute finance B/C. The maintainer chooses one workflow.
 
-Under the current Zillow append-only policy, the integrated command also retains
-finance B/C automatically and reports the outstanding finance-input policy work.
-Their raw-file loader must be adapted before those products can follow the same
-history-preservation rule. Frozen Version A remains unchanged.
+After the general data pass validation, the integrated command rebuilds B and
+adds or validates a C cutoff. The [finance calculations](docs/housing_finance_versions.md#routine-refresh)
+preserve the accepted county Zillow history and use the verified, frozen
+Version A benchmark. New months depend on supporting inputs. For example,
+the latest quarterly California mortgage balance can limit B's debt estimates.
 
 **Zillow refresh preserves accepted history.** For county and postal-ZIP ZHVI
 and smoothed, seasonally adjusted ZORI, existing live DuckDB observations,
@@ -860,15 +871,9 @@ filters could truncate accepted history; filter queries or exports afterward.
 
 If using the integrated command instead, run
 `run_system_refresh.py --source zillow --skip-version-b --skip-version-c` with
-the same Python executable. Those flags explicitly skip finance B/C; without
-them, the current preservation-policy hold retains B/C and reports the reason.
-The unfiltered command already includes Zillow alongside the other sources.
-
-The append-only Zillow update uses the general-data workflow and does not rebuild
-finance B/C. Their current county-Zillow loader reads a selected raw snapshot
-directly, so rebuilding those products would not implement this preservation
-policy. The whole-project command therefore retains B/C while this policy is
-active; adapting finance inputs and lineage requires a separate methodology change.
+the same Python executable for a general Zillow-only update. Omit those two
+flags to run the finance steps as well. The unfiltered command already
+includes Zillow alongside the other sources.
 
 The whole-project command requires a **fully provisioned research workspace**:
 installed packages, existing source archives, permitted
@@ -904,7 +909,7 @@ the command for the matching operating system and waits for the prompt to return
 .venv/bin/python run_system_refresh.py
 ```
 
-When a finance C build is eligible, its default information cutoff is **today's UTC date**. To choose a
+Version C's default information cutoff is **today's UTC date**. To choose a
 specific cutoff, the maintainer uses the guide's `--information-cutoff` instructions. Existing
 C vintages and frozen A remain preserved. Fixed source editions are checked within
 their configured scope; this command does not silently replace them with newer

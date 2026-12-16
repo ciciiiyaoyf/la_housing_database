@@ -9,6 +9,12 @@ contract:
     observation is keyed by an as-of cutoff and a deterministic vintage ID, and
     no transformation may use a source availability date after that cutoff or a
     future interpolation endpoint.
+  county_zhvi: >-
+    Use accepted DuckDB county-month values for the general panel, preserving
+    original retrieval dates and nulls. For other California counties, append
+    later months from verified statewide archives through the panel endpoint.
+    Require both HPI points to be available by the information cutoff.
+  pmms_rate: Use the last eligible monthly median completed by retrieval and cutoff.
   output_statuses:
     - canonical_modeled_carry
     - canonical_null

@@ -65,8 +65,10 @@ clean verification, rejection of date bounds that would truncate accepted
 history, and intentional preservation of finance B/C with both skip flags.
 `test_refresh_sources_isolated.py` covers independent all-source refresh,
 restoration after source failures, retention of accepted inputs, and the complete
-source report. Integrated refresh tests also cover automatic finance B/C retention
-under the configured append-only Zillow policy and truthful code-2 completion.
+source report. Integrated refresh tests cover automatic B/C updates with
+append-only Zillow history, explicit skips and code-2 completion with pending
+actions. `test_finance_nmdb.py` checks official quarterly coverage, immutable
+archiving, offline fallback and checksum failures for B's NMDB input.
 
 The Week 1 forecasting tests verify calendar and provenance checks, recursive
 forecasts, common evaluation samples, validation-only selection, and agreement

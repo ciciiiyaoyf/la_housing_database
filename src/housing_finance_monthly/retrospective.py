@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -166,6 +167,7 @@ def redfin_proxy_id(benchmark_id: str) -> str:
     )
 
 
+@lru_cache(maxsize=1024, typed=True)
 def _month_end(value: Any) -> pd.Timestamp:
     parsed = pd.to_datetime(value, errors="coerce")
     if pd.isna(parsed):
@@ -177,10 +179,15 @@ def _month_end(value: Any) -> pd.Timestamp:
 
 
 def _number(value: Any) -> float:
-    parsed = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
-    if pd.isna(parsed):
+    # Inputs are already normalized. Avoid constructing millions of one-row
+    # Series for monthly amounts, scenario bounds and explicit missing values.
+    if value is None or value is pd.NA or value is pd.NaT:
         return math.nan
-    result = float(parsed)
+    if not isinstance(value, (int, float, np.integer, np.floating)):
+        value = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+        if pd.isna(value):
+            return math.nan
+    result = float(value)
     return result if math.isfinite(result) else math.nan
 
 
@@ -211,6 +218,22 @@ def _quality(*values: Any) -> str:
     return _pipe(values) or "modeled_version_b"
 
 
+@lru_cache(maxsize=256)
+def _parse_source_date(value: str, utc: bool) -> pd.Timestamp:
+    """Provider timestamps are shared by every row of an archived vintage."""
+    return pd.to_datetime(value, errors="coerce", utc=utc)
+
+
+def _source_date(value: Any, utc: bool = False) -> pd.Timestamp:
+    if isinstance(value, str):
+        return _parse_source_date(value, utc)
+    if value is None or value is pd.NA or value is pd.NaT:
+        return pd.NaT
+    if isinstance(value, pd.Timestamp) and (not utc or value.tzinfo is not None):
+        return value.tz_convert("UTC") if utc else value
+    return pd.to_datetime(value, errors="coerce", utc=utc)
+
+
 def _release_audit(rows: Sequence[Mapping[str, Any] | pd.Series]) -> str:
     audit: dict[str, str] = {}
     for row in rows:
@@ -219,7 +242,7 @@ def _release_audit(rows: Sequence[Mapping[str, Any] | pd.Series]) -> str:
             source_id, separator, raw_date = token.partition("=")
             if separator and source_id.strip():
                 audit.setdefault(source_id.strip(), raw_date.strip() or "unavailable")
-        release = pd.to_datetime(row.get("release_date"), errors="coerce")
+        release = _source_date(row.get("release_date"))
         release_text = (
             "unavailable"
             if pd.isna(release)
@@ -233,7 +256,7 @@ def _release_audit(rows: Sequence[Mapping[str, Any] | pd.Series]) -> str:
 def _max_date(
     rows: Sequence[Mapping[str, Any] | pd.Series], column: str, *, utc: bool = False
 ) -> pd.Timestamp | pd.NaT:
-    values = [pd.to_datetime(row.get(column), errors="coerce", utc=utc) for row in rows]
+    values = [_source_date(row.get(column), utc) for row in rows]
     known = [pd.Timestamp(value) for value in values if not pd.isna(value)]
     return max(known) if known else pd.NaT
 
@@ -484,7 +507,7 @@ def repeat_reference_year_payments(
     work = _benchmark(benchmark)
     anchors = work.loc[work["variable_id"].isin(PAYMENT_BENCHMARK_IDS)]
     rows: list[dict[str, Any]] = []
-    for _, anchor in anchors.iterrows():
+    for anchor in anchors.to_dict("records"):
         reference = pd.to_datetime(anchor["reference_date"], errors="coerce")
         if pd.isna(reference):
             raise VersionBContractError("payment anchor requires reference_date")
@@ -531,7 +554,7 @@ def repeat_hmda_rates(
         )
     ]
     rows: list[dict[str, Any]] = []
-    for _, anchor in anchors.iterrows():
+    for anchor in anchors.to_dict("records"):
         start = pd.to_datetime(anchor["source_period_start"], errors="coerce")
         if pd.isna(start):
             raise VersionBContractError("HMDA rate anchor requires source_period_start")
@@ -608,7 +631,7 @@ def build_hmda_monthly_flows(
     indicator = _prepare_redfin(redfin)
     anchors = work.loc[work["variable_id"].isin(HMDA_FLOW_BENCHMARK_IDS)]
     rows: list[dict[str, Any]] = []
-    for _, anchor in anchors.iterrows():
+    for anchor in anchors.to_dict("records"):
         start = pd.to_datetime(anchor["source_period_start"], errors="coerce")
         if pd.isna(start):
             raise VersionBContractError("HMDA flow anchor requires source_period_start")
@@ -792,10 +815,10 @@ def _build_single_anchor_nmdb_redfin_debt(
     if not expected:
         return pd.DataFrame(columns=MONTHLY_FINANCE_COLUMNS)
     domain = _debt_month_domain(monthly_nmdb, indicator, config)
-    nmdb_by_month = monthly_nmdb.set_index("month")
+    nmdb_by_month = monthly_nmdb.set_index("month").to_dict("index")
     redfin_lookup = {
         (str(row["county_fips"]), pd.Timestamp(row["month"])): row
-        for _, row in indicator.iterrows()
+        for row in indicator.to_dict("records")
     }
 
     # Shares are either computed over the complete expected county set or null
@@ -814,24 +837,22 @@ def _build_single_anchor_nmdb_redfin_debt(
         )
         if complete:
             denominator = math.fsum(one_month["homes_sold"].astype(float).tolist())
-            for _, row in one_month.iterrows():
-                shares[(str(row["county_fips"]), month)] = float(
-                    row["homes_sold"] / denominator
-                )
+            for county, sold in zip(one_month["county_fips"], one_month["homes_sold"], strict=True):
+                shares[(str(county), month)] = float(sold / denominator)
 
     rows: list[dict[str, Any]] = []
-    for _, anchor in anchors.iterrows():
+    for anchor in anchors.to_dict("records"):
         county = str(anchor["county_fips"])
         anchor_month = _month_end(anchor["reference_date"])
         anchor_nmdb = (
-            _number(nmdb_by_month.loc[anchor_month, "nmdb_ca_all_mortgages_upb"])
-            if anchor_month in nmdb_by_month.index
+            _number(nmdb_by_month[anchor_month]["nmdb_ca_all_mortgages_upb"])
+            if anchor_month in nmdb_by_month
             else math.nan
         )
         anchor_share = shares.get((county, anchor_month), math.nan)
         output_id = monthly_hist_id(str(anchor["variable_id"]))
         for month in domain:
-            nmdb_row = nmdb_by_month.loc[month]
+            nmdb_row = nmdb_by_month[month]
             redfin_row = redfin_lookup.get((county, month))
             current_share = shares.get((county, month), math.nan)
             ratio = math.nan
@@ -955,7 +976,7 @@ def _canonical_null_rows(
     work = _benchmark(benchmark)
     anchors = work.loc[work["variable_id"].isin(benchmark_ids)]
     rows: list[dict[str, Any]] = []
-    for _, anchor in anchors.iterrows():
+    for anchor in anchors.to_dict("records"):
         output_id = monthly_hist_id(str(anchor["variable_id"]))
         for month in months:
             rows.append(
@@ -1008,19 +1029,19 @@ def build_pmms_equity_scenarios(
         raise VersionBContractError(
             "HPI value update requires one Version A owner-value anchor per universe"
         )
-    value_lookup = value_anchors.set_index(["county_fips", "variable_id"])
+    value_lookup = value_anchors.set_index(["county_fips", "variable_id"]).to_dict("index")
     debt_lookup = {
-        (str(county), str(variable_id)): group.sort_values("month")
+        (str(county), str(variable_id)): group.sort_values("month").to_dict("records")
         for (county, variable_id), group in debt.groupby(
             ["county_fips", "variable_id"], sort=False
         )
     }
     hpi_lookup = {
-        str(county): group.set_index("month").sort_index()
+        str(county): group.set_index("month").to_dict("index")
         for county, group in hpi.groupby("county_fips", sort=False)
     }
     rows: list[dict[str, Any]] = []
-    for _, equity_anchor in equity_anchors.iterrows():
+    for equity_anchor in equity_anchors.to_dict("records"):
         benchmark_id = str(equity_anchor["variable_id"])
         years = next(
             term
@@ -1037,22 +1058,19 @@ def build_pmms_equity_scenarios(
             (county, VALUE_MORTGAGED_BENCHMARK_ID),
             (county, VALUE_NO_MORTGAGE_BENCHMARK_ID),
         ]
-        if any(key not in value_lookup.index for key in keys):
+        if any(key not in value_lookup for key in keys):
             continue
-        mort_anchor = value_lookup.loc[keys[0]]
-        free_anchor = value_lookup.loc[keys[1]]
+        mort_anchor = value_lookup[keys[0]]
+        free_anchor = value_lookup[keys[1]]
         anchor_month = _month_end(mort_anchor["reference_date"])
         county_hpi = hpi_lookup.get(county)
         if county_hpi is None:
             continue
-        anchor_hpi = (
-            _number(county_hpi.loc[anchor_month, "zhvi"])
-            if anchor_month in county_hpi.index
-            else math.nan
-        )
-        for _, debt_row in county_debt.iterrows():
+        anchor_hpi_row = county_hpi.get(anchor_month)
+        anchor_hpi = _number(anchor_hpi_row["zhvi"]) if anchor_hpi_row is not None else math.nan
+        for debt_row in county_debt:
             month = _month_end(debt_row["month"])
-            hpi_row = county_hpi.loc[month] if month in county_hpi.index else None
+            hpi_row = county_hpi.get(month)
             ratio = (
                 _number(hpi_row["zhvi"]) / anchor_hpi
                 if hpi_row is not None and not math.isnan(anchor_hpi) and anchor_hpi > 0
@@ -1102,6 +1120,8 @@ def build_pmms_equity_scenarios(
                 free_anchor,
                 debt_row,
             ]
+            if anchor_hpi_row is not None:
+                extras.append(anchor_hpi_row)
             if hpi_row is not None:
                 extras.append(hpi_row)
             equity_row = _model_row(

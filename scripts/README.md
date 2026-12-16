@@ -47,11 +47,11 @@ lineage stays inside DuckDB. The missing files remain visible in the report.
 The tool never exports those detail tables. A partial or inconsistent set
 blocks the update. A workspace with only a verified long series and no detail
 tables keeps the series and reports the unavailable detail as a warning.
-An unfiltered refresh without HUD credentials retains the
-accepted series and reports the hold. Under the append-only Zillow policy,
-the general refresh preserves accepted finance B/C observations and lineage
-together even when local finance partitions are absent. These holds do not
-establish current provider coverage. Exit 2 means validated with pending
+An unfiltered refresh without HUD credentials verifies the local edition and
+reports its coverage. The general refresh preserves accepted finance B/C
+observations and lineage together. The integrated refresh then rebuilds B
+and creates or validates a C cutoff using [eligible inputs](../docs/housing_finance_versions.md#routine-refresh).
+Version A remains frozen. Exit 2 means validated with pending
 actions, 1 means stop, and 0 means validated without pending actions.
 
 ### Run forecasts after a validated refresh
