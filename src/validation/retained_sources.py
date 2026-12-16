@@ -16,6 +16,8 @@ from src.common.transformation_log import current_run_id
 HUD = "hud_usps_ncwm_quarterly"
 ABSENT = {"raw_snapshot_present", "manifest_present", "checksum_present", "retrieval_timestamp_present"}
 RETAINED = {"failed_retained_previous", "retained_previous_not_refreshed"}
+LOCAL_STATUS = "verified_local_edition"
+UNSELECTED_STATUS = "retained_outside_selection"
 
 
 def _signature(con, relation, args=()):
@@ -31,7 +33,7 @@ def _signature(con, relation, args=()):
     """, args).fetchone()
 
 
-def _verify_lineage(con, sid):
+def _verify_lineage(con, sid, *, original_allowed=False):
     # A filename or the presence of a clean table alone cannot prove origin.
     bad = con.execute(f"""
         WITH origins AS (
@@ -43,19 +45,33 @@ def _verify_lineage(con, sid):
               USING (source_id, data_vintage, retrieved_at, source_filename, checksum_sha256)
             GROUP BY ALL
             HAVING count(m.source_id) <> 1
-                OR count(*) FILTER (WHERE m.ingestion_status='retained_from_accepted_database') <> 1
+                OR count(*) FILTER (WHERE m.ingestion_status='retained_from_accepted_database'
+                    OR (? AND m.ingestion_status IN ('downloaded', 'manually_imported'))) <> 1
                 OR o.source_id <> ? OR trim(o.source_filename)='' OR trim(o.data_vintage)=''
                 OR try_cast(o.retrieved_at AS TIMESTAMPTZ) IS NULL
                 OR NOT regexp_full_match(o.checksum_sha256, '[a-fA-F0-9]{{64}}')
         )
-    """, [sid]).fetchone()[0]
+    """, [original_allowed, sid]).fetchone()[0]
     if bad:
         raise ValueError("Missing, invalid or ambiguous retained file identities in DuckDB")
 
 
+def require_physical_tables(con, sid):
+    physical = con.execute("""
+        SELECT count(*) FROM information_schema.tables WHERE table_catalog=current_database()
+        AND table_type='BASE TABLE' AND ((table_schema='clean' AND table_name=?)
+        OR (table_schema='analytics' AND table_name='fact_housing_observation'))
+    """, [sid]).fetchone()[0]
+    if physical != 2:
+        raise ValueError("Physical clean and fact tables required")
+
+
 def _verify_copy(config, con, prior, sid, row):
     rel = f"data/clean/{sid}.parquet"
-    if row.get("clean_refresh_status") not in RETAINED or any(
+    status = row.get("clean_refresh_status")
+    local = (status == LOCAL_STATUS and sid in config.pipeline.get("source_groups", {}).get("local_editions", ()))
+    unselected = status == UNSELECTED_STATUS and sid.startswith("census_acs_5year_")
+    if not (local or unselected or status in RETAINED) or any(
         row.get(k) for k in ("latest_raw_path", "latest_checksum_sha256", "latest_retrieved_at")
     ) or str(row.get("archive_verified")).lower() != "false":
         raise ValueError("Source was not retained with absent local archives")
@@ -63,13 +79,7 @@ def _verify_copy(config, con, prior, sid, row):
         raise ValueError("Invalid source identifier")
     table = f'clean."{sid}"'
     for db in (con,) if con is prior else (con, prior):
-        physical = db.execute("""
-            SELECT count(*) FROM information_schema.tables WHERE table_catalog=current_database()
-            AND table_type='BASE TABLE' AND ((table_schema='clean' AND table_name=?)
-            OR (table_schema='analytics' AND table_name='fact_housing_observation'))
-        """, [sid]).fetchone()[0]
-        if physical != 2:
-            raise ValueError("Physical clean and fact tables required")
+        require_physical_tables(db, sid)
     expected = _signature(prior, table)
     if not expected[0] or expected[3] is None:
         raise ValueError("Empty or undated accepted observations")

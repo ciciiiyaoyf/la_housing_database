@@ -9,6 +9,7 @@ import pandas as pd
 import requests
 
 from src.common.config import ProjectConfig
+from src.validation.local_editions import REASONS, use_local
 
 
 def discover_sources(
@@ -23,7 +24,10 @@ def discover_sources(
         status = "configured"
         detail = source.manual_reason
         checked_at = datetime.now(timezone.utc).isoformat()
-        if not offline:
+        if use_local(config, source.source_id, source_filter):
+            status = "local_edition"
+            detail = REASONS[source.source_id] + " No provider update checked."
+        elif not offline:
             try:
                 response = requests.head(
                     source.download_url,

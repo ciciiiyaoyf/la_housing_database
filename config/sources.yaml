@@ -887,7 +887,7 @@ sources:
   - ahs_ca_reported_case_primary_mortgage_outstanding_principal_proxy
   enabled: true
   auto_download: false
-  manual_reason: Export the official 2023 California Table 14A CSV from AHS Table Creator with margins of error enabled, then import it unchanged with --local-file.
+  manual_reason: Routine refreshes verify the accepted 2023 California Table 14A. To replace it, export the official CSV from AHS Table Creator with margins of error and import it unchanged with --local-file.
   manual_filename: AHS TABLE14A 8_10_2026 (1).csv
   expected_columns:
   - Characteristics
@@ -977,8 +977,7 @@ sources:
   - cdc_wonder_live_births_annual
   enabled: true
   auto_download: false
-  manual_reason: CDC WONDER's public web export is protected against direct headless
-    requests; archive the official CSV export without editing it.
+  manual_reason: CDC WONDER excludes county birth and death counts from its API. Routine refreshes verify the accepted edition. A new edition requires an official county export.
   selected_start_date: '2007-01-01'
   selected_end_date: '2024-12-31'
   license_or_use_notes: CDC WONDER/NCHS public-use data; use only for statistical
@@ -999,8 +998,7 @@ sources:
   - cdc_wonder_deaths_annual
   enabled: true
   auto_download: false
-  manual_reason: CDC WONDER's public web export is protected against direct headless
-    requests; archive the official CSV export without editing it.
+  manual_reason: CDC WONDER excludes county birth and death counts from its API. Routine refreshes verify the accepted edition. A new edition requires an official county export.
   selected_start_date: '2007-01-01'
   selected_end_date: '2017-12-31'
   license_or_use_notes: CDC WONDER/NCHS public-use mortality data; use only for
@@ -1021,8 +1019,7 @@ sources:
   - cdc_wonder_deaths_annual
   enabled: true
   auto_download: false
-  manual_reason: CDC WONDER's public web export is protected against direct headless
-    requests; archive the official CSV export without editing it.
+  manual_reason: CDC WONDER excludes county birth and death counts from its API. Routine refreshes verify the accepted edition. A new edition requires an official county export.
   selected_start_date: '2018-01-01'
   selected_end_date: '2024-12-31'
   license_or_use_notes: CDC WONDER/NCHS public-use mortality data; use only for
@@ -1798,9 +1795,8 @@ sources:
   auto_download: true
   provenance_status: official_raw_archive_rebuilt
   manual_reason: >-
-    A signed-in HUD User personal access token in HUDUSER_API_TOKEN is required only
-    when an authenticated official response is not already present in the verified
-    local archive.
+    Routine refreshes without a token verify the existing licensed local edition.
+    Checking a new release requires an authorized HUDUSER_API_TOKEN.
   methodology_notes: >-
     The source-specific downloader bypasses generic data/raw/<raw_subdir> routing and
     stores the licensed official archive under data/restricted/hud_usps/raw/. The

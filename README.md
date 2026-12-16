@@ -90,6 +90,25 @@ Check that the refresh itself succeeded and that the report shows
 The targeted command keeps the finance products in place. See the
 [file coverage and comparison](docs/database_build_and_refresh.md#bls-bulk-files).
 
+**Five sources can reuse verified editions in an existing DuckDB project.**
+The usual refresh checks California AHS Table 14A and three CDC WONDER
+series locally. It also checks previously authorized HUD–USPS data locally
+when no HUD token is set. This step needs no account or manual download.
+The report lists the dates separately from provider updates. A newer
+edition still requires official access or an export by a maintainer.
+
+To check and rebuild just these editions on a Mac with the working database
+already provisioned, close its readers and run the following in the project.
+
+```bash
+.venv/bin/python run_system_refresh.py --source local_editions --skip-version-b --skip-version-c
+.venv/bin/python run_system_refresh.py --report
+```
+
+This command restores absent clean files from matching stored tables.
+It leaves conflicting files untouched and blocks publication if verification
+fails. See [local coverage and limitations](docs/database_build_and_refresh.md#local-editions).
+
 Monthly Census building permit downloads reuse verified history and retry
 interrupted transfers or temporary server failures up to three attempts per
 file. Every required month must be accounted for before the series can

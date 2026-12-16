@@ -4255,7 +4255,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4281,7 +4281,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4307,7 +4307,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4333,7 +4333,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4359,7 +4359,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4385,7 +4385,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4411,7 +4411,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4437,7 +4437,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4463,7 +4463,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4489,7 +4489,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4515,7 +4515,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4541,7 +4541,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4567,7 +4567,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4593,7 +4593,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4619,7 +4619,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4645,7 +4645,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4671,7 +4671,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4697,7 +4697,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4723,7 +4723,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4749,7 +4749,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4775,7 +4775,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4801,7 +4801,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4827,7 +4827,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4853,7 +4853,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4879,7 +4879,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4905,7 +4905,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4931,7 +4931,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4957,7 +4957,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -4983,7 +4983,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5009,7 +5009,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5035,7 +5035,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5061,7 +5061,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5087,7 +5087,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5113,7 +5113,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5139,7 +5139,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5165,7 +5165,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5191,7 +5191,7 @@ variables:
   seasonal_adjustment: not applicable
   smoothing: none
   missing_value_policy: fail on missing, suppressed, nonnumeric, reordered, or unreconciled required Table Creator cells
-  revision_policy: rebuild from each immutable checksummed official export
+  revision_policy: rebuild from each immutable checksummed official export. Verify and reuse the accepted 2023 Table 14A values during routine refreshes.
   source_geography: California
   source_frequency: biennial_survey_year
   model_frequency: annual
@@ -5340,7 +5340,7 @@ variables:
   smoothing: none
   transformation: Normalize official CDC WONDER CSV export and retain Los Angeles County FIPS 06037.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: archive every retrieval. Verify and reuse accepted annual county observations within the configured WONDER periods.
   methodological_notes: Annual observed vital-statistics count; not interpolated in the clean fact table.
   observed_constructed_proxy_or_scenario: observed
   is_observed: true
@@ -5359,7 +5359,7 @@ variables:
   smoothing: none
   transformation: Normalize official CDC WONDER mortality CSV exports and retain Los Angeles County FIPS 06037.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: archive every retrieval. Verify and reuse accepted annual county observations within the configured WONDER periods.
   methodological_notes: Uses the 1999-2020 database for 2007-2017 and the 2018-2024 single-race database for 2018-2024.
   observed_constructed_proxy_or_scenario: observed
   is_observed: true
@@ -6135,7 +6135,7 @@ variables:
   smoothing: none
   transformation: Sum standardized 2020-tract counts before calculating any aggregate rate; modeled ZIP-part values use a versioned residential-address crosswalk.
   missing_value_policy: preserve null; never substitute another geography or period
-  revision_policy: archive every authorized raw response and crosswalk vintage
+  revision_policy: archive every authorized raw response and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active all-residential administrative address count rebuilt from the verified
     official archive. Tract component values are direct HUD-USPS fields; California
@@ -6166,7 +6166,7 @@ variables:
   smoothing: none
   transformation: Preserve the source count; aggregate by summing counts before rate calculation.
   missing_value_policy: preserve null; never infer from total or another component
-  revision_policy: archive every authorized raw response and crosswalk vintage
+  revision_policy: archive every authorized raw response and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active source administrative component rebuilt from the verified official
     archive. Tract values are direct; California county values are constructed from
@@ -6196,7 +6196,7 @@ variables:
   smoothing: none
   transformation: Preserve the source count; aggregate by summing counts before rate calculation.
   missing_value_policy: preserve null; never infer from total or another component
-  revision_policy: archive every authorized raw response and crosswalk vintage
+  revision_policy: archive every authorized raw response and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active source administrative component rebuilt from the verified official
     archive. Tract values are direct; California county values are constructed from
@@ -6226,7 +6226,7 @@ variables:
   smoothing: none
   transformation: Add short-term and long-term residential vacancy counts only; no-stat is excluded.
   missing_value_policy: null if either vacancy component is missing
-  revision_policy: rebuild from each archived source vintage
+  revision_policy: rebuild from each archived source vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active constructed all-residential administrative vacancy proxy numerator; not
     rental-listing inventory. It is derived from direct tract components, then
@@ -6257,7 +6257,7 @@ variables:
   smoothing: none
   transformation: Preserve no-stat separately; never add it to the vacancy numerator.
   missing_value_policy: preserve null
-  revision_policy: archive every authorized raw response and crosswalk vintage
+  revision_policy: archive every authorized raw response and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     No-stat can reflect construction, rural-route status, or addresses unlikely to
     become active soon. It is an active separate diagnostic, not vacancy. Tract
@@ -6288,7 +6288,7 @@ variables:
   smoothing: none
   transformation: Preserve the source component and validate total equals active plus vacant plus no-stat.
   missing_value_policy: preserve null; never infer when a required component is missing
-  revision_policy: archive every authorized raw response and crosswalk vintage
+  revision_policy: archive every authorized raw response and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active administrative mail-delivery status, not occupied rental inventory. Tract
     values are direct; California county values are constructed from complete tract
@@ -6318,7 +6318,7 @@ variables:
   smoothing: none
   transformation: Sum address counts to the target geography before dividing; never average tract percentages and never include no-stat.
   missing_value_policy: null when the denominator is zero or any required component is missing
-  revision_policy: rebuild from each archived source and crosswalk vintage
+  revision_policy: rebuild from each archived source and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active quarterly all-residential administrative address-vacancy proxy; not
     renter-only and not true rental-listing inventory. It is constructed after
@@ -6350,7 +6350,7 @@ variables:
   smoothing: none
   transformation: Divide no-stat residential addresses by total residential addresses after geography aggregation.
   missing_value_policy: null when the denominator is zero or a required component is missing
-  revision_policy: rebuild from each archived source and crosswalk vintage
+  revision_policy: rebuild from each archived source and crosswalk vintage. Without a token, verify the approved local edition through 2026 Q1 and retain its vintage.
   methodological_notes: >-
     Active separate diagnostic; never combine with the vacancy numerator. It is
     constructed after complete component aggregation: direct tract inputs,

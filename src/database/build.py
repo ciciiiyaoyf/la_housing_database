@@ -396,6 +396,7 @@ def _hud_usps_restricted_clean_tables(
 def retained_hud_usps_tables(
     connection: duckdb.DuckDBPyConnection, config: ProjectConfig,
     *, restricted_files: list[tuple[str, Path]] | None = None,
+    staged_clean: Path | None = None,
 ) -> tuple[str, ...]:
     """Allow a complete, matching set of stored HUD details to stay inside DuckDB.
 
@@ -411,7 +412,8 @@ def retained_hud_usps_tables(
         "SELECT table_name, table_type FROM information_schema.tables "
         "WHERE table_catalog = current_database() AND table_schema = 'clean'"
     ).fetchall())
-    clean_path = config.root / "data" / "clean" / f"{HUD_USPS_SOURCE_ID}.parquet"
+    # Recovery checks the temporary file before it becomes a working input.
+    clean_path = staged_clean or config.root / "data" / "clean" / f"{HUD_USPS_SOURCE_ID}.parquet"
     if (restricted_files or HUD_USPS_SOURCE_ID in stored) and not clean_path.is_file():
         raise FileNotFoundError("Missing HUD-USPS clean observations. Rebuild would discard stored data.")
     if restricted_files:

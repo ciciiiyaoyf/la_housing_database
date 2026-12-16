@@ -99,6 +99,7 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
                 raise FileExistsError(f"Candidate already exists; inspect the prior attempt: {candidate}")
             publication.update(run_id=summary.run_id, audit_run_id=run_id, status="building",
                 accepted_sources=list(summary.accepted_ids), sources_requiring_action=list(summary.action_ids),
+                verified_local_editions=list(getattr(summary, "local_ids", ())),
                 failed_sources_retained=list(summary.failed_ids))
             if source_filter is not None and summary.action_ids:
                 raise RuntimeError(
@@ -106,8 +107,8 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
                     + ", ".join(summary.action_ids)
                 )
             verified = len(set(summary.accepted_ids) - set(summary.action_ids))
-            logger.info("Rebuilding from %s verified sources and %s sources with retained inputs.",
-                        verified, len(summary.action_ids))
+            logger.info("Rebuilding from %s verified sources, %s verified local editions and %s pending actions.",
+                        verified, len(publication["verified_local_editions"]), len(summary.action_ids))
             # Source request bounds must never truncate unrelated accepted
             # history in the combined database rebuild.
             build_analytical_outputs(config)
@@ -147,9 +148,9 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
             publication["status"] = (
                 "completed_with_action_required" if summary.action_ids else "succeeded"
             )
-            logger.info("Database refresh %s: %s sources verified; %s retained pending action. "
+            logger.info("Database refresh %s: %s sources verified; %s local editions verified; %s retained pending action. "
                         "See metadata/source_refresh_status.csv.", publication["status"],
-                        verified, len(summary.action_ids))
+                        verified, len(publication["verified_local_editions"]), len(summary.action_ids))
     except BaseException as exc:
         publication["status"] = "published_audit_mirror_recovery_required" if publication["published"] else "failed"
         publication["error"] = f"{type(exc).__name__}: {exc}"

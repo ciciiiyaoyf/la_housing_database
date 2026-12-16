@@ -49,6 +49,8 @@ def _reason(row: dict, status: str, clean: str) -> str:
     action, detail, error = (
         _safe_text(row.get(field)) for field in ("action_required", "detail", "clean_refresh_detail")
     )
+    if status == "local_verification_failed":
+        return shorten(detail or error or action, width=250, placeholder="...")
     if clean == "accepted_data_unavailable":
         # Keep the provider failure and the separate missing/corrupt file visible.
         cause = detail.partition("No readable accepted source product")[0].strip()

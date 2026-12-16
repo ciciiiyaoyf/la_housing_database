@@ -27,6 +27,8 @@ from src.common.refresh_summary import read_source_report, source_issue_lines
 from src.database import build_database
 from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
 from src.ingestion import bls_bulk
+from src.validation.local_editions import GROUP, REASONS, use_local, verify_local_edition
+from src.validation.retained_sources import LOCAL_STATUS, UNSELECTED_STATUS
 from src.ingestion.bps_archive import previous_bps_failures
 from src.housing_finance_monthly.pipeline import (
     main as monthly_finance_main,
@@ -84,7 +86,8 @@ def parser() -> argparse.ArgumentParser:
     )
     command.add_argument(
         "--source", help=(
-            "Optionally refresh a general source_id or group; zillow selects county "
+            "Optionally refresh a general source_id or group. Use local_editions for the "
+            "five stored AHS, CDC and HUD-USPS editions. The zillow group selects county "
             "and ZIP prices and active rents. Existing finance B/C are retained "
             "automatically while their raw inputs conflict with the append-only policy."
         )
@@ -184,6 +187,18 @@ def _source_actions(config: ProjectConfig, source_filter: str | None) -> list[st
     return actions
 
 
+def _show_local_editions(report: pd.DataFrame | None) -> None:
+    if report is None or "clean_refresh_status" not in report:
+        return
+    local = report.loc[report.clean_refresh_status.eq(LOCAL_STATUS)]
+    if local.empty:
+        return
+    print(f"{len(local)} local editions verified. No newer provider releases checked for these sources.")
+    for row in local.to_dict("records"):
+        through = str(row.get("refreshed_clean_latest_observation", ""))[:10]
+        print(f"  {row['source_id']} through {through}. {REASONS.get(row['source_id'], '')}")
+
+
 def _show_source_report(root: Path) -> int:
     """Read a prior refresh report, including those from older installations."""
     try:
@@ -203,8 +218,15 @@ def _show_source_report(root: Path) -> int:
     attempted = report.iloc[0].get("attempted_at", "")
     print(f"Previous refresh attempt {attempted}".rstrip() + " | No downloads performed by --report.")
     suffix = f" | {partial} updated with retained history" if partial else ""
-    print(f"{verified} of {len(report)} verified | {failed} retained after failure | {skipped} skipped and retained{suffix}.")
-    acs = report.source_id.str.fullmatch(r"census_acs_5year_b\d{5}")
+    local = statuses.eq(LOCAL_STATUS)
+    unselected = statuses.eq(UNSELECTED_STATUS)
+    providers = len(report) - local.sum() - unselected.sum()
+    if providers:
+        print(f"{verified} of {providers} verified | {failed} retained after failure | {skipped} skipped and retained{suffix}.")
+    _show_local_editions(report)
+    if unselected.any():
+        print(f"{unselected.sum()} unselected ACS tables retained. No provider update checked.")
+    acs = report.source_id.str.fullmatch(r"census_acs_5year_b\d{5}") & ~unselected
     if acs.any() and "access_method" in report:
         matched = report.loc[acs & success]
         downloaded = matched.access_method.eq(ACS_SUMMARY_METHOD).sum()
@@ -259,11 +281,18 @@ def _preflight(config: ProjectConfig, arguments: argparse.Namespace) -> list[str
     assert_no_pending_source_checkpoints(config.root, config.root / config.pipeline["database_path"])
     verify_version_a_freeze(config.root)
     selected = config.selected_sources(arguments.source)
+    if arguments.source == GROUP and (arguments.start_date or arguments.end_date or arguments.local_file):
+        raise ValueError("Local editions have fixed date ranges and do not accept a local file.")
     holds = config.pipeline.get("source_refresh_review_holds", {})
     actions = []
     for source in selected:
         if source.source_id in holds:
             actions.append(f"{source.source_id}: {holds[source.source_id]}")
+        elif use_local(config, source.source_id, arguments.source):
+            if arguments.check:
+                verify_local_edition(config, source)
+                print(f"Verified local {source.source_id} through {source.selected_end_date}. "
+                      "No provider update checked.")
         elif not source.auto_download and not arguments.local_file:
             actions.append(f"{source.source_id}: {source.manual_reason or 'Official manual release check required.'}")
     actions.extend(_finance_history_policy_actions(config, arguments).values())
@@ -321,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
                 "metadata/source_refresh_status.csv and metadata/pipeline_run_log.csv"
             )
         general_completed = True
+        _show_local_editions(read_source_report(config.root, started))
         actions = _source_actions(config, arguments.source)
         if general_exit_code == 2 and not actions:
             actions.append(

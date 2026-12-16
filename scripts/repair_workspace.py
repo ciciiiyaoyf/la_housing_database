@@ -16,7 +16,6 @@ from pathlib import Path
 import re
 import sys
 import traceback
-from uuid import uuid4
 
 import duckdb
 import pandas as pd
@@ -27,6 +26,7 @@ if str(ROOT) not in sys.path:
 
 from src.common.audit_publication import publication_lock
 from src.common.config import load_config
+from src.common.stored_parquet import quoted, restore as restore_parquet, signature
 from src.common.finance_checkpoint import _inside, assert_no_pending_finance_checkpoints
 from src.common.source_checkpoint import assert_no_pending_source_checkpoints
 
@@ -80,36 +80,8 @@ def products(config):
     return result
 
 
-def quoted(table):
-    if not re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*", table):
-        raise ValueError(f"Unexpected table identifier: {table}")
-    return ".".join('"' + part + '"' for part in table.split("."))
-
-
-def signature(con, source, parameters=None):
-    parameters = parameters or []
-    schema = [row[:2] for row in con.execute("DESCRIBE SELECT * FROM " + source, parameters).fetchall()]
-    stats = con.execute("SELECT count(*), bit_xor(hash(t)), sum(hash(t)::HUGEINT) FROM " + source + " t", parameters).fetchone()
-    return {"schema": schema, "rows": stats[0], "row_hash_xor": stats[1], "row_hash_sum": stats[2]}
-
-
 def restore(con, root, relative, table, expected):
-    destination = _inside(root, root / relative)
-    if not relative.startswith(("data/final/", "data/clean/", "data/interim/")) or destination.suffix != ".parquet":
-        raise ValueError("Restoration destination is not an allowed generated Parquet")
-    if destination.exists():
-        raise FileExistsError(f"Existing file preserved: {relative}")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = _inside(root, destination.with_name("." + destination.name + "." + uuid4().hex + ".tmp"))
-    try:
-        con.execute(f"COPY {quoted(table)} TO ? (FORMAT PARQUET)", [str(temporary)])
-        if signature(con, "read_parquet(?)", [str(temporary)]) != expected:
-            raise ValueError("Restored schema, row count or logical row fingerprints differ")
-        # Same-directory hard link atomically refuses an existing destination.
-        os.link(temporary, destination)
-        return hashlib.sha256(destination.read_bytes()).hexdigest()
-    finally:
-        temporary.unlink(missing_ok=True)
+    return restore_parquet(con, root, relative, table, expected, fingerprint=signature)
 
 
 def supporting_inputs(config):

@@ -21,7 +21,9 @@ from src.cleaning.zillow_history import zillow_history_policy
 from src.common.config import ProjectConfig
 from src.common.source_checkpoint import SourceCheckpoint, SourceCheckpointError, assert_no_pending_source_checkpoints
 from src.common.transformation_log import current_run_id, transformation_paths
-from src.ingestion.download import LOCAL_FILE_SOURCE_IDS
+from src.ingestion.download import ACS_HISTORICAL_TABLES, LOCAL_FILE_SOURCE_IDS
+from src.validation.local_editions import GROUP, REASONS, use_local, verify_local_edition
+from src.validation.retained_sources import LOCAL_STATUS, UNSELECTED_STATUS
 from src.ingestion.refresh import (
     REFRESH_STATUS_COLUMNS, _archive_status, _clean_path, _clean_signature,
     _latest_records, _provider_review_holds, _signature_fields,
@@ -37,6 +39,7 @@ class SourceRefreshSummary:
     report: pd.DataFrame
     run_id: str
     retained_county_months: tuple[str, ...] = ()
+    local_ids: tuple[str, ...] = ()
 
 
 class AcceptedSourceUnavailable(RuntimeError):
@@ -187,9 +190,9 @@ def refresh_sources_independently(
     database = config.root / config.pipeline.get("database_path", "database/housing.duckdb")
     assert_no_pending_source_checkpoints(config.root, database)
     selected = config.selected_sources(source_filter)
-    holds = _provider_review_holds(config)
-    # Only an unfiltered refresh can retain accepted inputs. Explicit HUD
-    # requests still require the provider's authenticated freshness check.
+    review_holds = _provider_review_holds(config)
+    holds = review_holds.copy()
+    # A direct HUD request still requires the authenticated freshness check.
     if source_filter is None and not os.getenv("HUDUSER_API_TOKEN", "").strip():
         holds.setdefault("hud_usps_ncwm_quarterly",
                          "No token configured to check a newer HUD-USPS release.")
@@ -203,6 +206,30 @@ def refresh_sources_independently(
         "refresh_independent_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     )
     latest = _latest_records(config.root)
+    if source_filter == GROUP and (start_date or end_date):
+        raise ValueError("Local editions have fixed date ranges.")
+    local = {s.source_id for s in selected if use_local(config, s.source_id, source_filter)}
+    unselected = set()
+    if source_filter is not None:
+        # A filtered rebuild needs its own evidence for unselected editions
+        # whose provider files are absent. Never re-use another run's report.
+        ids = {s.source_id for s in selected}
+        eligible_acs = ACS_HISTORICAL_TABLES.intersection(config.pipeline.get("retained_observation_sources", ()))
+        for other in config.selected_sources():
+            sid = other.source_id
+            if sid in ids or sid in latest:
+                continue
+            if use_local(config, sid, GROUP):
+                local.add(sid)
+            elif sid in eligible_acs:
+                # A Mac without API archives may run --source local_editions
+                # before its first ACS Summary File refresh. Keep the original
+                # ACS observations subject to the same candidate QA as usual.
+                unselected.add(sid)
+            else:
+                continue
+            selected += (other,)
+    verified_local = []
     rows = {
         source.source_id: _initial_row(config, source, run_id, attempted_at, latest.get(source.source_id))
         for source in selected
@@ -242,6 +269,37 @@ def refresh_sources_independently(
         sid = source.source_id
         row = rows[sid]
         try:
+            if sid in unselected:
+                row.update(refresh_status=UNSELECTED_STATUS, clean_refresh_status=UNSELECTED_STATUS,
+                           is_blocking=False, action_required="", detail="Outside this refresh selection.")
+                require_retained(sid, row)
+                continue
+            if sid in local and sid not in review_holds:
+                try:
+                    if row["latest_raw_path"] and not row["archive_verified"]:
+                        raise ValueError("Recorded local archive is missing or its checksum changed.")
+                    missing = not _clean_path(config.root, sid).exists()
+                    verify_local_edition(config, source, restore_missing=True)
+                    signature = _clean_signature(config.root, sid)
+                    if missing:
+                        # The verified table in the accepted database supplies
+                        # the prior coverage when the generated copy was absent.
+                        row.update(_signature_fields("prior", signature))
+                        row["clean_refresh_detail"] = "Restored missing clean Parquet from accepted DuckDB."
+                    row.update(
+                        refresh_status=LOCAL_STATUS, clean_refresh_status=LOCAL_STATUS,
+                        is_blocking=False, action_required="",
+                        detail=REASONS[sid] + " Local edition verified. No provider update checked.",
+                        **_signature_fields("refreshed", signature),
+                    )
+                    verified_local.append(sid)
+                except Exception as exc:
+                    reason = f"Local verification failed for {sid}: {exc}"
+                    row.update(refresh_status="local_verification_failed", is_blocking=True,
+                               clean_refresh_status="accepted_data_unavailable",
+                               detail=reason, action_required=reason, clean_refresh_detail=reason)
+                    unavailable.append(sid)
+                continue
             if sid in holds or (not source.auto_download and not local_file):
                 row.update(
                     refresh_status="provider_release_review_required" if sid in holds else "manual_release_check_required",
@@ -327,4 +385,5 @@ def refresh_sources_independently(
         accepted_ids=tuple(accepted), action_ids=tuple(dict.fromkeys(actions)),
         failed_ids=tuple(failed), report=report, run_id=run_id,
         retained_county_months=retained_county_months,
+        local_ids=tuple(verified_local),
     )

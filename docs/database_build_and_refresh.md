@@ -372,6 +372,43 @@ and the candidate passes structural QA. Checkpoint failures, interrupts and
 unsafe preflight conditions stop immediately. Explicit source selections
 still require every selected source to pass before publication.
 
+### Local editions
+
+The regular refresh uses the following editions already held in the writable
+project. It checks original file identities, dates, geography, variables and
+values against stored clean and fact tables. A missing generated clean Parquet
+can be restored from its matching physical table. A conflicting file or
+incomplete database blocks publication. The check preserves recorded retrieval
+dates and original provenance. It never creates a provider archive.
+
+| Source | Stored period | What limits newer data |
+|---|---|---|
+| California AHS Table 14A | 2023 | [Census Table Creator uses a private API](https://www.census.gov/programs-surveys/ahs/tech-documentation/user-notes/ahs-table-creator-release-notes.html). The approved edition includes 18 estimates, 18 margins and one derived value. |
+| Los Angeles County births | 2007–2024 | The [2025 birth release](https://wonder.cdc.gov/natality-current.html) is outside the accepted edition. The [WONDER API](https://wonder.cdc.gov/wonder/help/wonder-api.html) excludes county birth and death queries. |
+| Los Angeles County historical deaths | 2007–2017 | The older mortality series ends here to avoid overlap with the next edition. |
+| Los Angeles County recent deaths | 2018–2024 | A new annual county export and a review of coverage are required to extend the series. |
+| HUD–USPS address vacancies | 2008 Q1–2026 Q1 | [HUD requires authorized access](https://www.huduser.gov/portal/datasets/usps.html). The project also fixes the ZIP crosswalk at 2026 Q1. Existing restrictions remain in force. |
+
+On a Mac, close database readers and use the following command to check the
+five editions without contacting providers or writing generated files.
+
+```bash
+.venv/bin/python run_system_refresh.py --check --source local_editions --skip-version-b --skip-version-c
+```
+
+Omit `--check` to restore missing clean files and rebuild the general database
+from existing inputs, with full QA. The same local checks run in a normal
+all-source refresh. A configured HUD token enables the usual authenticated
+HUD freshness check during that full refresh. An explicit HUD-only request
+still requires authorization.
+
+The `--report` command distinguishes `verified_local_edition` from online
+checks. For a filtered rebuild, ACS tables without local archives can appear
+as `retained_outside_selection`. Their original observations must still match
+the accepted database, working files and rebuilt candidate. Neither status
+establishes provider freshness. Git supplies code and configuration. A new
+checkout still needs a provisioned working database and supporting inputs.
+
 ### Recheck retained data after a refresh
 
 Run `.venv/bin/python scripts/repair_workspace.py --validate` on macOS or
@@ -476,14 +513,15 @@ A recent successful download is not proof that a provider published new observat
 
 ### When a refresh does not add newer observations
 
-**These datasets require a manual action to obtain or accept an update.** Use the
-trigger column to distinguish an action needed now from an edition change needed
+**The following actions are for obtaining or accepting new editions.** Routine
+use of verified [local editions](#local-editions) requires no manual download.
+Use the trigger column to distinguish an action needed now from an edition change needed
 when the provider publishes a successor. The detailed source sections below give
 the update commands and import instructions.
 
 | Dataset requiring manual action | When action is needed | Manual action required |
 |---|---|---|
-| HUD-USPS quarterly vacancies (`hud_usps_ncwm_quarterly`) | Authorized access has not been configured, or coverage must extend beyond the approved 2026 Q1 scope. | Supply an authorized token locally. A maintainer must validate new quarters and extend both acquisition and cleaning, separating the observation end date from the ZIP-crosswalk vintage. Keep the approved weights fixed or publish a new allocation-method version; changing the end date alone is insufficient. See [HUD-USPS source access and geography](source_definitions_and_methods.md#hud-usps-vacancy). |
+| HUD-USPS quarterly vacancies (`hud_usps_ncwm_quarterly`) | A newer release needs checking or coverage must extend beyond 2026 Q1. | Supply an authorized token locally. A maintainer must validate new quarters and extend both acquisition and cleaning, separating the observation end date from the ZIP-crosswalk vintage. Keep the approved weights fixed or publish a new allocation-method version. See [HUD-USPS source access and geography](source_definitions_and_methods.md#hud-usps-vacancy). |
 | AHS California mortgage characteristics (`census_ahs_2023_ca_table14a`) | An updated official table is needed. | Manually export Table 14A from the official Table Creator with margins of error, then import the unchanged CSV. A different survey year also requires configuration and coverage review. See [wealth and debt surveys](#wealth-and-debt-surveys). |
 | CDC WONDER natality and current mortality (`cdc_wonder_natality_county`, `cdc_wonder_ucd_2018_2024_county`) | A new final annual release is needed. | Manually export the official county tables and follow the source-specific provenance and archiving workflow. Preserve suppression markers. No generic local-file importer is implemented. See [population and migration](#population-and-migration). |
 | NMDB California unpaid principal balance (`fhfa_nmdb_ca_upb`) | An updated official parameter file is available and needed for finance B. | Obtain the official file and use the finance importer with explicit start year, release date, and local-file path. The unified refresh does not download this input. See [separate finance inputs](#separate-finance-inputs). |

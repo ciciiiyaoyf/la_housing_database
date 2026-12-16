@@ -57,7 +57,9 @@ def _quarter_inventory(config: ProjectConfig) -> pd.DataFrame:
     return quarters
 
 
-def verify_retained_hud(connection: duckdb.DuckDBPyConnection, config: ProjectConfig) -> None:
+def verify_retained_hud(
+    connection: duckdb.DuckDBPyConnection, config: ProjectConfig, *, staged_clean: Path | None = None,
+) -> None:
     """Require all eight measures and exact source identities for every native quarter."""
     try:
         quarters = _quarter_inventory(config)
@@ -78,7 +80,7 @@ def verify_retained_hud(connection: duckdb.DuckDBPyConnection, config: ProjectCo
         # Check the stored detail even when all three generated files exist.
         # Long-only projects may have neither files nor detail tables.
         files = _hud_usps_restricted_clean_tables(config)
-        retained = retained_hud_usps_tables(connection, config, restricted_files=[])
+        retained = retained_hud_usps_tables(connection, config, restricted_files=[], staged_clean=staged_clean)
         if files and not retained:
             raise ValueError("HUD-USPS detail files have no matching stored detail tables.")
     except (OSError, duckdb.Error) as exc:

@@ -44,6 +44,13 @@ extreme_mom_threshold: 0.25
 extreme_yoy_threshold: 0.60
 market_tightness_min_components: 3
 source_groups:
+  # Existing project editions with no anonymous provider download.
+  local_editions:
+    - census_ahs_2023_ca_table14a
+    - cdc_wonder_natality_county
+    - cdc_wonder_ucd_1999_2020_la_county
+    - cdc_wonder_ucd_2018_2024_county
+    - hud_usps_ncwm_quarterly
   bls_labor:
     - bls_ces_ca_la_industry_earnings
     - bls_laus_la_county
