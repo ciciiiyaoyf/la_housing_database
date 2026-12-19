@@ -162,7 +162,9 @@ def test_adopted_zip_jobs_join_native_current_selection_map(tmp_path):
     from src.forecasting.interpolation_run import assemble
     out = tmp_path/'delivery'
     _native_adopted_fixture(out)
-    assemble(tmp_path, out)
+    manifest = assemble(tmp_path, out)
+    assert '2025-12' in manifest['current_output_scope']
+    assert 'five-step' not in manifest['current_output_scope']
     jobs = pd.read_csv(out/'stata_input/forecast_jobs.csv', keep_default_na=False)
     selected = pd.read_csv(out/'stata_input/selected_models.csv')
     assert jobs.source_phase.eq('').all()

@@ -1,4 +1,4 @@
-"""Mixed-vintage county inputs must remain exact across integrated B and C builds."""
+"""Current finance ratios use one verified statewide ZHVI release."""
 from types import SimpleNamespace
 
 import duckdb
@@ -12,7 +12,9 @@ from src.housing_finance_monthly import accepted_zhvi
 from src.housing_finance_monthly.pipeline import (
     _asset_lineage_rows, _completed_pmms_rates, _inclusive_cutoff, _manifest_asset,
 )
-from src.housing_finance_monthly.realtime import deterministic_vintage_id, select_latest_eligible_snapshot
+from src.housing_finance_monthly.realtime import (
+    NoEligibleVintageError, deterministic_vintage_id, select_latest_eligible_snapshot,
+)
 from src.housing_finance_monthly.sources import CALIFORNIA_COUNTY_NAME_TO_FIPS
 
 
@@ -29,17 +31,19 @@ def workspace(tmp_path, monkeypatch):
         raw["2026-01-31"] = 999 if i else 100
         if i:
             raw[date] = 120
+            raw.loc[raw.RegionName.isin(["Orange County", "Alpine County"]), "2026-01-31"] = None
         raw.to_csv(path, index=False)
         source = dict(source_id=accepted_zhvi.SOURCE, retrieved_at=received + "T11:00:00+00:00",
                       source_filename=path.name, checksum_sha256=sha256_file(path))
         records.append(dict(source, data_vintage=received, ingestion_status="downloaded",
                             relative_path=path.relative_to(tmp_path).as_posix()))
-        for county in COMPARABLE_COUNTY_FIPS:
+    # The main refresh has accepted the second release for its eight counties.
+    for name, county in CALIFORNIA_COUNTY_NAME_TO_FIPS.items():
+        if county not in COMPARABLE_COUNTY_FIPS:
+            continue
+        for date in ("2026-01-31", "2026-02-28"):
             point = pd.Timestamp(date)
-            # Different historical values in the database. Even a null is final.
-            value = 90.0 if i == 0 else 120.0
-            if county == "06059" and not i:
-                value = None
+            value = raw.loc[raw.RegionName.eq(name), date].item()
             rows.append(dict(source, observation_date=point, source_observation_date=point,
                              period_end=point, period_start=point.replace(day=1), variable_id="zhvi",
                              county_fips=county, state_fips="06", geo_id="COUNTY_" + county, value=value,
@@ -58,31 +62,37 @@ def workspace(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_statewide_append_does_not_backfill_or_revise_panel(workspace):
+def test_statewide_release_revises_both_groups_and_keeps_latest_nulls(workspace):
     history, assets = accepted_zhvi.load_finance_zhvi(workspace, None)
     assert len(history) == 116
-    assert len(assets) == 3  # accepted clean input and both statewide vintages
-    assert history.loc[history.county_fips.eq("06037"), "zhvi"].tolist() == [90.0, 120.0]
-    assert history.loc[history.county_fips.eq("06059"), "zhvi"].isna().sum() == 1
-    assert history.loc[history.county_fips.eq("06003"), "zhvi"].tolist() == [100.0, 120.0]
+    assert set(assets) == {"zillow"}
+    assert assets["zillow"]["source_filename"] == "provider1.csv"
+    assert assets["zillow"]["_clean_checksum_sha256"] == sha256_file(
+        workspace / "data/clean/zillow_county_zhvi.parquet"
+    )
+    assert history.source_filename.eq("provider1.csv").all()
+    for county in ["06037", "06009"]:
+        assert history.loc[history.county_fips.eq(county), "zhvi"].tolist() == [999.0, 120.0]
+    for county in ["06059", "06003"]:
+        assert history.loc[history.county_fips.eq(county), "zhvi"].isna().sum() == 1
 
 
-def test_c_keeps_older_eligible_points_and_distinguishes_mixed_vintages(workspace):
+def test_c_excludes_later_releases_and_uses_one_eligible_vintage(workspace):
     cutoff = _inclusive_cutoff("2026-02-28")
-    early, records = accepted_zhvi.load_finance_zhvi(workspace, cutoff)
-    assert len(early) == 58 and early.source_filename.eq("provider0.csv").all()
-    assert len(records) == 2
-    history, _ = accepted_zhvi.load_finance_zhvi(workspace, None)
-    assert len(select_latest_eligible_snapshot(history, cutoff)) == 58
+    with pytest.raises(ValueError, match="retrieved after"):
+        accepted_zhvi.load_finance_zhvi(workspace, cutoff)
     latest = _inclusive_cutoff("2026-03-05")
+    history, _ = accepted_zhvi.load_finance_zhvi(workspace, latest)
+    with pytest.raises(NoEligibleVintageError):
+        select_latest_eligible_snapshot(history, cutoff)
     assert len(select_latest_eligible_snapshot(history, latest)) == 116
     before = deterministic_vintage_id(latest, history)
-    history.loc[history.month.eq("2026-01-31"), "checksum_sha256"] = "f" * 64
+    history["checksum_sha256"] = "f" * 64
     assert deterministic_vintage_id(latest, history) != before
     assert deterministic_vintage_id(latest, history.sample(frac=1)) == deterministic_vintage_id(latest, history)
 
 
-def test_lineage_resolves_anchor_and_target_from_different_files(workspace):
+def test_lineage_resolves_anchor_and_target_from_same_file(workspace):
     history, assets = accepted_zhvi.load_finance_zhvi(workspace, None)
     requests = [
         dict(lineage_id="a" * 64, database_version="C", information_cutoff_date="2026-03-05",
@@ -92,8 +102,8 @@ def test_lineage_resolves_anchor_and_target_from_different_files(workspace):
         for role, date in [("anchor", "2026-01-31"), ("target", "2026-02-28")]
     ]
     result = _asset_lineage_rows(requests, frame=history, record=assets["zillow"], source_frequency="monthly")
-    assert result.source_filename.tolist() == ["provider0.csv", "provider1.csv"]
-    assert result.retrieved_at.dt.month.tolist() == [2, 3]
+    assert result.source_filename.tolist() == ["provider1.csv", "provider1.csv"]
+    assert result.retrieved_at.dt.month.tolist() == [3, 3]
     requests[1]["reference_date"] = "2025-12-31"
     with pytest.raises(ValueError, match="Missing county ZHVI point"):
         _asset_lineage_rows(requests, frame=history, record=assets["zillow"], source_frequency="monthly")
@@ -104,6 +114,32 @@ def test_refuse_mismatched_working_file(workspace):
         con.execute("UPDATE analytics.fact_housing_observation SET value=123 WHERE county_fips='06037'")
     with pytest.raises(ValueError, match="clean working file"):
         accepted_zhvi.load_finance_zhvi(workspace, None)
+
+
+@pytest.mark.parametrize(
+    ("edit", "error"),
+    [
+        ("source_filename='provider0.csv'", "one accepted release"),
+        ("value=100", "differs from the statewide release"),
+        ("value=NULL", "differs from the statewide release"),
+    ],
+)
+def test_refuse_mixed_or_divergent_history_even_if_clean_agrees(workspace, edit, error):
+    with duckdb.connect(str(workspace / "test.duckdb")) as con:
+        con.execute(f"UPDATE analytics.fact_housing_observation SET {edit} WHERE county_fips='06037'")
+        frame = con.execute("SELECT * FROM analytics.fact_housing_observation").df()
+    frame.to_parquet(workspace / "data/clean/zillow_county_zhvi.parquet", index=False)
+    with pytest.raises(ValueError, match=error):
+        accepted_zhvi.load_finance_zhvi(workspace, None)
+
+
+def test_later_unaccepted_manifest_entry_cannot_change_supplemental_counties(workspace):
+    path = workspace / "metadata/raw_file_manifest.csv"
+    records = pd.read_csv(path, dtype=str)
+    future = records.iloc[[0]].assign(retrieved_at="2026-03-15T12:30:00+00:00")
+    pd.concat([records, future], ignore_index=True).to_csv(path, index=False)
+    history, _ = accepted_zhvi.load_finance_zhvi(workspace, None)
+    assert history.source_filename.eq("provider1.csv").all()
 
 
 def test_newer_unaccepted_archive_is_not_used_for_single_snapshot_sources(workspace):

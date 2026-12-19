@@ -97,11 +97,13 @@ The existing commands remain the normal entry points:
 .\.venv\Scripts\python.exe run_system_refresh.py
 ```
 
-All general refresh selections now use the candidate workflow, including Zillow
-and individual sources. Each source retains its configured history policy:
-append-only Zillow remains append-only; this audit change does not revise source
-observations or waive source-specific checks. Date restrictions and manual-source
-requirements remain explicit.
+After a complete Zillow replacement, only the new cleaning method is current
+for that feed. Earlier events and published audit records remain available.
+The general build checkpoints the analytical Parquets as well as each source's
+generated files. A failed candidate restores this run's files in reverse order
+before releasing the publication lock. If the process exits abruptly, inspect
+the pending checkpoint and use the documented recovery workflow. Recovery
+never rolls back a committed publication or an archived raw file.
 
 The integrated runner retains the validated general snapshot when finance B/C
 are held or skipped; it no longer rewrites audit mirrors through an unnecessary

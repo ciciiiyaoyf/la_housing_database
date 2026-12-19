@@ -48,9 +48,9 @@ from src.cleaning.redfin_county import (
 from src.cleaning.redfin_zip import clean_redfin_zip_key_metrics
 from src.cleaning.sipp import SOURCE_IDS as SIPP_SOURCE_IDS
 from src.cleaning.sipp import clean_sipp_state_sensitivity
-from src.cleaning.zillow import clean_zillow
+from src.cleaning.zillow import ZILLOW_SOURCE_IDS, ZillowHistoryGuards, clean_zillow
 from src.cleaning.zillow_history import (
-    ZILLOW_APPEND_SOURCES, load_accepted_zillow_history, zillow_history_policy,
+    ZILLOW_HISTORY_POLICIES, load_accepted_zillow_history, zillow_history_policy,
 )
 from src.cleaning.macro_rates import RATE_SERIES, clean_macro_rates
 from src.cleaning.macro_labor import clean_macro_labor
@@ -522,15 +522,16 @@ def clean_sources(
                     history_policy = zillow_history_policy(config, source.source_id)
                     accepted_history = None
                     approved_geo_ids = None
-                    if history_policy == "append_only":
+                    if history_policy in ZILLOW_HISTORY_POLICIES:
                         if vintage is not None:
-                            raise ValueError("A historical-vintage clean cannot replace append-only accepted Zillow history")
+                            raise ValueError("A historical-vintage clean cannot replace active Zillow history")
                         accepted_history, approved_geo_ids = load_accepted_zillow_history(config, source.source_id)
                     frame = clean_zillow(
                         path, record, source.source_id, output_path,
                         accepted_history=accepted_history,
                         update_strategy=history_policy,
                         approved_geo_ids=approved_geo_ids,
+                        history_guards=ZillowHistoryGuards(**config.pipeline.get("zillow_history_guards", {})),
                     )
                 elif source.source_id == "redfin_zip_monthly":
                     frame = clean_redfin_zip_key_metrics(
@@ -655,8 +656,8 @@ def clean_sources(
             except Exception as exc:
                 logger.error("Cleaning failed for %s: %s", source.source_id, exc)
                 if strict or (
-                    (source.source_id in ZILLOW_APPEND_SOURCES
-                     and zillow_history_policy(config, source.source_id) == "append_only")
+                    (source.source_id in ZILLOW_SOURCE_IDS
+                     and zillow_history_policy(config, source.source_id) in ZILLOW_HISTORY_POLICIES)
                     or
                     source.source_id.startswith("census_acs_")
                     or source.source_id in REQUIRED_PAUSED_VARIABLE_SOURCE_IDS
@@ -700,6 +701,7 @@ def clean_sources(
             )
             lineage = hud_lineage or bps_annual_lineage
             append_diagnostics = frame.attrs.get("append_diagnostics")
+            history_diagnostics = frame.attrs.get("history_diagnostics")
             log_frame = frame
             acs_summary = frame.attrs.get("acs_summary")
             if acs_summary is not None:
@@ -748,12 +750,16 @@ def clean_sources(
                         "executed_at": pd.Timestamp.now(tz="UTC").isoformat(),
                     })
                 log_frame = frame.loc[~frame.observation_date.dt.strftime("%Y-%m").isin(retained)]
-            if append_diagnostics is not None:
-                coverage_path = config.root / "output" / "coverage" / f"{source.source_id}_append_only.json"
+            if history_diagnostics is not None or append_diagnostics is not None:
+                strategy = "latest_verified_history" if history_diagnostics is not None else "append_only"
+                coverage_path = config.root / "output" / "coverage" / f"{source.source_id}_{strategy}.json"
                 coverage_path.parent.mkdir(parents=True, exist_ok=True)
-                coverage_path.write_text(
-                    json.dumps(append_diagnostics, indent=2, default=str), encoding="utf-8"
+                pending = coverage_path.with_suffix(".json.tmp")
+                pending.write_text(
+                    json.dumps(history_diagnostics or append_diagnostics, indent=2, default=str), encoding="utf-8"
                 )
+                pending.replace(coverage_path)
+            if append_diagnostics is not None:
                 # The merge contract retains accepted rows first, then additions.
                 # Never attribute retained observations to today's downloaded file.
                 log_frame = frame.iloc[append_diagnostics["accepted_rows_preserved"]:]
@@ -769,6 +775,19 @@ def clean_sources(
                             "Preserve source nulls and use validated vintage-specific B25127 cells."
                         ),
                         "code_module": "src.cleaning.acs",
+                        "source_filename": record["source_filename"],
+                        "checksum_sha256": record["checksum_sha256"],
+                        "retrieved_at": record["retrieved_at"],
+                    }
+                elif history_diagnostics is not None:
+                    macro_details = {
+                        "description": (
+                            "Reshape every in-scope geography and month of one verified Zillow release. "
+                            "Replace the full active series, including revised values, backfills and "
+                            "published nulls. Audit dates and geography coverage against the prior "
+                            "DuckDB facts. Never carry forward omitted observations or splice releases."
+                        ),
+                        "code_module": "src.cleaning.zillow",
                         "source_filename": record["source_filename"],
                         "checksum_sha256": record["checksum_sha256"],
                         "retrieved_at": record["retrieved_at"],
@@ -967,13 +986,17 @@ def clean_sources(
             if (
                 source_filter == HUD_USPS_SOURCE_ID
                 or source.source_id in REQUIRED_PAUSED_VARIABLE_SOURCE_IDS
-                or (source.source_id in ZILLOW_APPEND_SOURCES
-                    and zillow_history_policy(config, source.source_id) == "append_only")
+                or (source.source_id in ZILLOW_SOURCE_IDS
+                    and zillow_history_policy(config, source.source_id) in ZILLOW_HISTORY_POLICIES)
             ):
                 raise
             if strict:
                 raise
     if transformations:
-        record_transformations(config.root, transformations, "cleaning",
-                               active_source_ids={source.source_id for source in config.sources} | {"multiple"})
+        record_transformations(
+            config.root, transformations, "cleaning",
+            active_source_ids={source.source_id for source in config.sources} | {"multiple"},
+            replaced_source_ids={sid for sid, policy in config.pipeline.get("source_history_update_policies", {}).items()
+                                 if policy == "latest_verified_history" and sid in ZILLOW_SOURCE_IDS},
+        )
     return cleaned, transformations

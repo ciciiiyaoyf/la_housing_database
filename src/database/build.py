@@ -27,6 +27,40 @@ from src.database.housing_finance import (
 )
 
 
+PARQUET_TABLES = {
+    "analytics.fact_housing_observation": "fact_housing_observation.parquet",
+    "analytics.county_monthly_panel": "county_monthly_panel.parquet",
+    "analytics.zip_monthly_panel": "zip_monthly_panel.parquet",
+    "analytics.homebuying_cost_scenarios": "homebuying_cost_scenarios.parquet",
+    "analytics.metro_monthly_controls": "metro_monthly_controls.parquet",
+    "analytics.state_monthly_controls": "state_monthly_controls.parquet",
+    "analytics.state_quarterly_panel": "state_quarterly_panel.parquet",
+    "analytics.state_annual_controls": "state_annual_controls.parquet",
+    "analytics.metro_quarterly_panel": "metro_quarterly_panel.parquet",
+    "analytics.metro_quarterly_controls": "metro_quarterly_controls.parquet",
+    "analytics.county_annual_controls": "county_annual_controls.parquet",
+    "analytics.zcta_annual_controls": "zcta_annual_controls.parquet",
+    "analytics.coc_annual_controls": "coc_annual_controls.parquet",
+    "analytics.county_quarterly_controls": "county_quarterly_controls.parquet",
+}
+OPTIONAL_PARQUET_TABLES = {
+    "analytics.nine_constructions": "nine_constructions.parquet",
+    "analytics.macro_financial_monthly": "macro_financial_monthly.parquet",
+    "analytics.comparable_county_monthly_analytics": (
+        "comparable_county_monthly_analytics.parquet"
+    ),
+    "analytics.zip_market_regime_quarterly": (
+        "zip_market_regime_quarterly.parquet"
+    ),
+    "analytics.la_zip_market_regime_summary_quarterly": (
+        "la_zip_market_regime_summary_quarterly.parquet"
+    ),
+    "analytics.la_zip_market_regime_transitions_quarterly": (
+        "la_zip_market_regime_transitions_quarterly.parquet"
+    ),
+}
+
+
 UNION_CLEAN_TABLES = {
     "clean.fhfa_hpi",
     "clean.census_hvs_rental_vacancy",
@@ -669,43 +703,12 @@ def build_database(
     connection.execute(
         "CREATE OR REPLACE TABLE metadata.geography AS SELECT * FROM geography_frame"
     )
-    parquet_tables = {
-        "analytics.fact_housing_observation": "fact_housing_observation.parquet",
-        "analytics.county_monthly_panel": "county_monthly_panel.parquet",
-        "analytics.zip_monthly_panel": "zip_monthly_panel.parquet",
-        "analytics.homebuying_cost_scenarios": "homebuying_cost_scenarios.parquet",
-        "analytics.metro_monthly_controls": "metro_monthly_controls.parquet",
-        "analytics.state_monthly_controls": "state_monthly_controls.parquet",
-        "analytics.state_quarterly_panel": "state_quarterly_panel.parquet",
-        "analytics.state_annual_controls": "state_annual_controls.parquet",
-        "analytics.metro_quarterly_panel": "metro_quarterly_panel.parquet",
-        "analytics.metro_quarterly_controls": "metro_quarterly_controls.parquet",
-        "analytics.county_annual_controls": "county_annual_controls.parquet",
-        "analytics.zcta_annual_controls": "zcta_annual_controls.parquet",
-        "analytics.coc_annual_controls": "coc_annual_controls.parquet",
-        "analytics.county_quarterly_controls": "county_quarterly_controls.parquet",
-    }
-    optional_parquet_tables = {
-        "analytics.nine_constructions": "nine_constructions.parquet",
-        "analytics.macro_financial_monthly": "macro_financial_monthly.parquet",
-        "analytics.comparable_county_monthly_analytics": (
-            "comparable_county_monthly_analytics.parquet"
-        ),
-        "analytics.zip_market_regime_quarterly": (
-            "zip_market_regime_quarterly.parquet"
-        ),
-        "analytics.la_zip_market_regime_summary_quarterly": (
-            "la_zip_market_regime_summary_quarterly.parquet"
-        ),
-        "analytics.la_zip_market_regime_transitions_quarterly": (
-            "la_zip_market_regime_transitions_quarterly.parquet"
-        ),
-    }
+    parquet_tables = PARQUET_TABLES.copy()
     final_dir = config.root / "data" / "final"
     parquet_tables.update(
         {
             table: filename
-            for table, filename in optional_parquet_tables.items()
+            for table, filename in OPTIONAL_PARQUET_TABLES.items()
             if (final_dir / filename).exists()
         }
     )

@@ -541,7 +541,7 @@ def test_corrupt_backup_blocks_whole_run_before_any_restore(tmp_path):
 
 
 @pytest.mark.parametrize("qa_fails", [False, True])
-def test_actual_all_source_publication_proves_or_blocks_checkpoint_reuse(tmp_path, monkeypatch, qa_fails):
+def test_actual_all_source_publication_commits_or_restores_checkpoints(tmp_path, monkeypatch, qa_fails):
     from src import refresh_all
 
     config = _config(tmp_path, _source("normal"))
@@ -572,21 +572,18 @@ def test_actual_all_source_publication_proves_or_blocks_checkpoint_reuse(tmp_pat
             refresh_all.refresh_all_sources(config)
     else:
         summary = refresh_all.refresh_all_sources(config)
-    receipt_path = next((tmp_path/"output/refresh/checkpoints").glob("source_*/receipt.json"))
-    receipt = json.loads(receipt_path.read_text())
-    run_id = receipt["run_id"]
-    assert receipt["status"] == "source_completed_pending_publication"
-    assert pd.read_parquet(clean).value.iloc[0] == 20.0
+    receipts = [json.loads(p.read_text()) for p in (tmp_path/"output/refresh/checkpoints").glob("source_*/receipt.json")]
+    assert {r["source_id"] for r in receipts} == {"normal", "_analytical_parquets"}
+    run_id, = {r["run_id"] for r in receipts}
+    assert {r["status"] for r in receipts} == {
+        "recovered_uncommitted_run" if qa_fails else "source_completed_pending_publication"
+    }
+    assert pd.read_parquet(clean).value.iloc[0] == (10.0 if qa_fails else 20.0)
     with duckdb.connect(str(live), read_only=True) as connection:
         assert connection.execute("SELECT value FROM marker").fetchone()[0] == (10.0 if qa_fails else 20.0)
     if qa_fails:
-        calls.clear()
-        with pytest.raises(SourceCheckpointError, match="Pending source checkpoints"):
-            refresh_all.refresh_all_sources(config)
-        assert calls == []
-        recover_source_run(tmp_path, live, run_id, apply=True)
-        assert pd.read_parquet(clean).value.iloc[0] == 10.0
         assert_no_pending_source_checkpoints(tmp_path, live)
+        assert recover_source_run(tmp_path, live, run_id)["pending_checkpoint_count"] == 0
     else:
         assert summary.run_id == run_id
         assert assert_no_pending_source_checkpoints(tmp_path, live)["pending_source_runs_proven_committed"] == [run_id]

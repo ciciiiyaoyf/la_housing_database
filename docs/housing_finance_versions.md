@@ -55,15 +55,16 @@ ORDER BY layer, variable_id;
 
 ### What determines coverage
 
-- **Both versions** start from the checksum-frozen A benchmark. The eight general
-  counties use their accepted monthly Zillow ZHVI facts in DuckDB, including
-  nulls and point-specific source identities. The working clean file must agree.
-  The other 50 California counties use the first verified statewide Zillow
-  file in the local archive followed by later months per county, capped at
-  the accepted general history endpoint. Different archive start dates can
-  produce different historical levels for those supplemental counties.
-  Neither path replaces prior months with a revised download. Both versions
-  also need the official Redfin county archive and matching local manifest.
+- **Both versions** start from the checksum-frozen A benchmark. Each new build
+  uses one accepted monthly Zillow ZHVI release across California. The eight
+  comparison counties come from DuckDB and must agree with the clean Parquet.
+  The statewide loader verifies the archived file against the accepted filename,
+  vintage, retrieval time and SHA-256 checksum. It checks every overlapping
+  county-month against DuckDB, including missing values, and takes the other
+  50 counties from that same file. This keeps the anchor and target of each
+  home-value ratio on the same revision. An older release cannot fill a gap
+  in the current release. Both versions also need the official Redfin county
+  archive and matching local manifest.
 - **B** uses the latest verified [FHFA NMDB state quarterly release](https://www.fhfa.gov/data/nmdb)
   for the growth of California all-mortgage balances. A full refresh checks
   the published release date, validates the unsuppressed quarterly `TOT_UPB`
@@ -76,7 +77,9 @@ ORDER BY layer, variable_id;
   selection stays offline. Quarterly balance releases can revise prior B
   estimates and limit the last month of the debt series.
 - **C** uses only inputs available by the selected cutoff, including eligible
-  county ZHVI observations, Redfin sales and Freddie Mac PMMS rates.
+  county ZHVI observations, Redfin sales and Freddie Mac PMMS rates. A new
+  cutoff requires the accepted Zillow release to have been retrieved by then.
+  Only observation months ending by the cutoff are eligible.
   For mortgage rates it uses the latest eligible monthly median whose month
   ended by the retrieval date. A partial month remains excluded even if the
   cutoff later passes the month-end shown on the original download. An

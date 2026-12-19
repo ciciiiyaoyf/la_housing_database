@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from src.common.config import ProjectConfig, SourceConfig
+from src.cleaning.macro_rates import FRED_XLSX_METHOD
 from src.common.io import latest_manifest_rows, sha256_file
 from src.ingestion.acs_summary import METHOD as ACS_SUMMARY_METHOD
 from src.ingestion.download import LOCAL_FILE_SOURCE_IDS, download_sources
@@ -394,6 +396,9 @@ def refresh_latest_sources(
         if is_blocking:
             blocking_ids.append(source.source_id)
         summary_file = (completed_row or {}).get("retrieval_method") == ACS_SUMMARY_METHOD
+        fred_workbook = (completed_row or {}).get("retrieval_method") == FRED_XLSX_METHOD
+        if fred_workbook and not is_blocking:
+            detail = "Official same-series FRED Excel export verified after the public CSV returned HTTP 403."
         if summary_file and not is_blocking:
             detail = (
                 f"Official ACS Summary Files for {completed_row['summary_first_year']}"
@@ -409,9 +414,9 @@ def refresh_latest_sources(
                 "native_frequency": source.native_frequency,
                 "geography_levels": "|".join(source.geography_levels),
                 "auto_download": bool(source.auto_download),
-                "access_method": ACS_SUMMARY_METHOD if summary_file else source.access_method,
+                "access_method": completed_row["retrieval_method"] if summary_file or fred_workbook else source.access_method,
                 "source_page_url": source.source_page_url,
-                "download_url": completed_row["download_url"] if summary_file else source.download_url,
+                "download_url": completed_row["download_url"] if summary_file or fred_workbook else source.download_url,
                 "refresh_status": status,
                 "is_blocking": is_blocking,
                 "action_required": action_required,
@@ -462,6 +467,23 @@ def refresh_latest_sources(
     return completed, issues, report
 
 
+def _verified_zillow_history(root: Path, source_id: str, source_checksum: str,
+                             current: dict[str, object]) -> dict:
+    """Only a guarded, whole-release replacement can retract Zillow coverage.
+
+    Bind the cleaner's coverage decision to both files. An old receipt cannot
+    authorize a subsequent truncated clean, even for a byte-identical download.
+    """
+    receipt = root / "output/coverage" / f"{source_id}_latest_verified_history.json"
+    audit = json.loads(receipt.read_text(encoding="utf-8"))
+    if (audit["source_id"] != source_id or audit["strategy"] != "latest_verified_history"
+            or not source_checksum or audit["checksum_sha256"] != source_checksum
+            or audit["incoming_rows"] != current["row_count"]
+            or audit["clean_checksum_sha256"] != sha256_file(_clean_path(root, source_id))):
+        raise ValueError(f"Zillow history audit does not match source and clean files for {source_id}")
+    return audit
+
+
 def verify_refreshed_clean_outputs(
     config: ProjectConfig,
     *,
@@ -473,8 +495,8 @@ def verify_refreshed_clean_outputs(
     Refresh acquisition records the pre-clean signature in
     ``source_refresh_status.csv``.  This check runs only in the strict refresh
     workflow, after cleaning and before harmonization.  A provider revision may
-    legitimately remove history, but it must be reviewed explicitly rather than
-    silently becoming the active endpoint.
+    legitimately remove history. Only the guarded Zillow method can retract
+    ZIPs or starting months. No method can move the latest date backwards.
 
     This stage cannot clear an acquisition/provider-release hold. The hold must
     be resolved in configuration and a successful acquisition rerun must replace
@@ -527,18 +549,26 @@ def verify_refreshed_clean_outputs(
             continue
 
         failures: list[str] = []
+        zillow_audit = None
         if current["error"]:
             failures.append(f"clean Parquet is unreadable: {current['error']}")
         elif not current["exists"]:
             failures.append("strict cleaning did not produce the configured clean table")
         else:
+            if config.pipeline.get("source_history_update_policies", {}).get(source_id) == "latest_verified_history":
+                try:
+                    zillow_audit = _verified_zillow_history(
+                        config.root, source_id, report.at[index, "latest_checksum_sha256"], current,
+                    )
+                except (KeyError, OSError, ValueError, TypeError) as exc:
+                    failures.append(f"Zillow history verification failed: {exc}")
             prior_rows = pd.to_numeric(
                 pd.Series([report.at[index, "prior_clean_row_count"]]),
                 errors="coerce",
             ).iloc[0]
             current_rows = current["row_count"]
             if pd.notna(prior_rows) and current_rows is not None:
-                if int(current_rows) < int(prior_rows):
+                if int(current_rows) < int(prior_rows) and zillow_audit is None:
                     failures.append(
                         f"row count regressed from {int(prior_rows)} to "
                         f"{int(current_rows)}"
@@ -562,7 +592,7 @@ def verify_refreshed_clean_outputs(
             )
             if pd.notna(prior_first) and pd.isna(current_first):
                 failures.append("clean output lost its observation-date coverage")
-            elif pd.notna(prior_first) and current_first > prior_first:
+            elif pd.notna(prior_first) and current_first > prior_first and zillow_audit is None:
                 failures.append(
                     "earliest observation advanced from "
                     f"{prior_first.date()} to {current_first.date()}"
@@ -601,6 +631,15 @@ def verify_refreshed_clean_outputs(
                 else "new_clean_output_verified"
             )
             report.at[index, "clean_refresh_detail"] = ""
+            if zillow_audit is not None:
+                report.at[index, "clean_refresh_detail"] = (
+                    f"Verified full release through {current_latest.date()}. "
+                    f"{zillow_audit['overlapping_value_revisions']:,} numeric revisions, "
+                    f"{zillow_audit['overlapping_revised_to_null']:,} newly missing, "
+                    f"{zillow_audit['overlapping_revised_from_null']:,} backfilled, "
+                    f"{len(zillow_audit['new_geographies'])} geographies added, "
+                    f"{len(zillow_audit['missing_incoming_geographies'])} omitted."
+                )
             if acquisition_status == "partial_archive_pending_verification":
                 if source_id != "census_bps_county" or not bps_history:
                     raise SourceRefreshBlocked("County archive retention requires a verified clean result.")

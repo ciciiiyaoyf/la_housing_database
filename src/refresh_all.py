@@ -16,12 +16,12 @@ from src.common.config import ProjectConfig
 from src.common.audit_publication import assert_accepted_audit_mirrors, embed_audit, publication_lock, restore_audit_mirrors
 from src.common.transformation_log import transformation_run
 from src.common.finance_checkpoint import assert_no_pending_finance_checkpoints
-from src.common.source_checkpoint import assert_no_pending_source_checkpoints
+from src.common.source_checkpoint import assert_no_pending_source_checkpoints, recover_source_run
 from src.database import build_database
 from src.database.housing_finance import retain_accepted_finance
 from src.harmonization import build_analytical_outputs
 from src.ingestion.discover import discover_sources
-from src.refresh_sources import refresh_sources_independently
+from src.refresh_sources import _Checkpoint, refresh_sources_independently
 from src.reporting import build_catalog_outputs, export_outputs
 from src.reporting.variable_metadata import refresh_variable_metadata
 from src.validation import run_qa
@@ -60,11 +60,9 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
     audit_preflight = assert_accepted_audit_mirrors(config.root, live)
     finance_checkpoint_preflight = assert_no_pending_finance_checkpoints(config.root, live)
     source_checkpoint_preflight = assert_no_pending_source_checkpoints(config.root, live)
-    # A readable clean file cannot substitute for a missing authoritative
-    # append-only history. Fail before acquisition instead of treating that
-    # provisioning problem as a provider failure with a clean-file fallback.
+    # Compare coverage to the approved DuckDB history before any download.
     for source in config.selected_sources(source_filter):
-        if zillow_history_policy(config, source.source_id) == "append_only":
+        if zillow_history_policy(config, source.source_id) in {"append_only", "latest_verified_history"}:
             load_accepted_zillow_history(config, source.source_id)
 
     run_id = "refresh_independent_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -111,20 +109,21 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
                         verified, len(publication["verified_local_editions"]), len(summary.action_ids))
             # Source request bounds must never truncate unrelated accepted
             # history in the combined database rebuild.
-            build_analytical_outputs(config)
-            shutil.copy2(live, candidate)
-            candidate_config = replace(config, pipeline={
-                **config.pipeline, "database_path": str(candidate),
-                "_accepted_database_path": str(live),
-            })
-            build_database(candidate_config)
+            with _Checkpoint(config.root, "_analytical_parquets", run_id=run_id):
+                build_analytical_outputs(config)
+                shutil.copy2(live, candidate)
+                candidate_config = replace(config, pipeline={
+                    **config.pipeline, "database_path": str(candidate),
+                    "_accepted_database_path": str(live),
+                })
+                build_database(candidate_config)
             for period in getattr(summary, "retained_county_months", ()):
                 from src.cleaning.bps_history import load_accepted_county_month
                 original = load_accepted_county_month(config, period)
                 rebuilt = load_accepted_county_month(candidate_config, period)
                 if not rebuilt.equals(original):
                     raise RuntimeError(f"Retained county permits changed during rebuild for {period}")
-            if zillow_history_policy(config, "zillow_county_zhvi") == "append_only":
+            if zillow_history_policy(config, "zillow_county_zhvi") in {"append_only", "latest_verified_history"}:
                 publication["retained_finance_rows"] = retain_accepted_finance(live, candidate)
             qa = run_qa(candidate_config)
             publication["qa_error_checks"] = int(((qa.severity == "error") & (qa.failure_count > 0)).sum())
@@ -154,6 +153,12 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
     except BaseException as exc:
         publication["status"] = "published_audit_mirror_recovery_required" if publication["published"] else "failed"
         publication["error"] = f"{type(exc).__name__}: {exc}"
+        if not publication["published"]:
+            # Under the publication lock, undo only preparations from this run.
+            # The recovery code also checks the durable DuckDB commit history.
+            publication["recovery"] = recover_source_run(
+                config.root, live, run_id, apply=True, allow_empty=True,
+            )
         raise
     finally:
         publication["finished_at"] = datetime.now(timezone.utc).isoformat()

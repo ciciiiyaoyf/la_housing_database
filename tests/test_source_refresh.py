@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from argparse import Namespace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -200,6 +201,38 @@ def test_strict_clean_verification_blocks_endpoint_regression(
     assert "latest observation regressed" in report.loc[
         0, "clean_refresh_detail"
     ]
+
+
+@pytest.mark.parametrize("case", ["verified", "stale_download", "changed_clean", "missing_receipt", "older_end"])
+def test_zillow_coverage_retraction_requires_verified_release(tmp_path, monkeypatch, case):
+    sid = "zillow_zip_zori_smoothed_sa"
+    config = _config(tmp_path, _source(sid))
+    config.pipeline["source_history_update_policies"] = {sid: "latest_verified_history"}
+    raw = _archive(tmp_path, sid, retrieved_at="2026-08-01T00:00:00+00:00")
+    _clean(tmp_path, sid, ["2026-04-30", "2026-05-31", "2026-06-30"])
+    monkeypatch.setattr("src.ingestion.refresh.download_sources", lambda *args, **kwargs: ([], []))
+    refresh_latest_sources(config)
+    dates = ["2026-04-30", "2026-05-31"] if case == "older_end" else ["2026-05-31", "2026-06-30"]
+    clean = _clean(tmp_path, sid, dates)
+    receipt = tmp_path / "output/coverage" / f"{sid}_latest_verified_history.json"
+    receipt.parent.mkdir(parents=True)
+    if case != "missing_receipt":
+        receipt.write_text(json.dumps({
+            "source_id": sid, "strategy": "latest_verified_history", "incoming_rows": 2,
+            "overlapping_value_revisions": 1, "overlapping_revised_to_null": 0,
+            "overlapping_revised_from_null": 0, "new_geographies": [], "missing_incoming_geographies": [],
+            "checksum_sha256": "a" * 64 if case == "stale_download" else raw["checksum_sha256"],
+            "clean_checksum_sha256": hashlib.sha256(clean.read_bytes()).hexdigest(),
+        }))
+    if case == "changed_clean":
+        frame = pd.read_parquet(clean)
+        frame["value"] += 1
+        frame.to_parquet(clean, index=False)
+    if case == "verified":
+        assert "Verified full release" in verify_refreshed_clean_outputs(config).loc[0, "clean_refresh_detail"]
+    else:
+        with pytest.raises(SourceRefreshBlocked, match=sid):
+            verify_refreshed_clean_outputs(config)
 
 
 def test_strict_clean_verification_blocks_left_truncation(

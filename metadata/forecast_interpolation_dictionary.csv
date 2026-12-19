@@ -1,4 +1,5 @@
 field_or_concept,definition
+rent_join_review_flag,"True if consecutive observed ZIP rent months in the training window differ in source ID or SHA-256 checksum. Each post-gap origin uses its own window. The comparison reports whether any origin for that ZIP, outcome and horizon was flagged."
 scope,"Nine October 2025 cells only: unemployment_rate in the eight configured counties and cpi_u_all_items_la_nsa in METRO_31080; no housing targets or other missing months are interpolated."
 derived_table,"analytics.forecast_input_imputations is a separate modeling-input layer. Canonical facts and clean tables retain official missing values."
 imputed_value,"Arithmetic mean of the September and November 2025 monthly LEVELS for the same variable and geography; unemployment remains percentage points and CPI remains index units."

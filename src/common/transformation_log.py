@@ -214,12 +214,15 @@ def transformation_run(root: str | Path, run_id: str, directory: str | Path | No
 
 
 def record_transformations(root: str | Path, rows: Iterable[dict] | pd.DataFrame,
-                           stage: str, *, active_source_ids: Iterable[str] | None = None) -> pd.DataFrame:
+                           stage: str, *, active_source_ids: Iterable[str] | None = None,
+                           replaced_source_ids: Iterable[str] = ()) -> pd.DataFrame:
     """Append distinct immutable events and advance only their stage-owned keys.
 
     Exact replay preserves the original event/run record. ``active_source_ids``
     can retire unconfigured sources from this stage's CURRENT view only; history
-    and every other stage are retained. A standalone call has an explicit new
+    and every other stage are retained. A complete replacement can retire obsolete
+    method IDs for sources explicitly represented in this batch.
+    A standalone call has an explicit new
     operation ID but makes no assertion of accepted database publication.
     """
     incoming = rows.to_dict("records") if isinstance(rows, pd.DataFrame) else list(rows)
@@ -249,8 +252,10 @@ def record_transformations(root: str | Path, rows: Iterable[dict] | pd.DataFrame
             additions.append(row)
         keys = {tuple(row.get(column, "") for column in CURRENT_KEY) for row in additions}
         active = set(active_source_ids) if active_source_ids is not None else None
+        replaced = set(replaced_source_ids).intersection(row.get("source_id") for row in additions)
         current = [row for row in current
                    if tuple(row.get(column, "") for column in CURRENT_KEY) not in keys
+                   and not (row["stage"] == stage and row.get("source_id") in replaced)
                    and not (active is not None and row["stage"] == stage and row.get("source_id", "") not in active)]
         last_additions = {tuple(row.get(column, "") for column in CURRENT_KEY): row for row in additions}
         current.extend(last_additions.values())

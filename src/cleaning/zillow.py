@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 import tempfile
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pandas as pd
 
 from src.cleaning.common import OBSERVATION_COLUMNS, finalize, metadata_fields, month_end
+from src.common.io import sha256_file
 from src.geography.comparable_counties import (
     COMPARABLE_COUNTY_FIPS,
     comparable_county_fips,
@@ -16,6 +18,7 @@ from src.geography.comparable_counties import (
 
 DATE_COLUMN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ZILLOW_APPEND_TRANSFORMATION_ID = "zillow_preserve_history_append_new_months_v1"
+ZILLOW_HISTORY_TRANSFORMATION_ID = "zillow_latest_verified_history_v1"
 ZILLOW_SOURCE_IDS = frozenset({
     "zillow_county_zhvi", "zillow_zip_zhvi",
     "zillow_county_zori_smoothed_sa", "zillow_zip_zori_smoothed_sa",
@@ -38,8 +41,8 @@ def _validate_new_geographies(
         raise ValueError(f"Zillow incoming new geographies outside approved live registry: {unregistered}")
 
 
-def _validate_append_frame(frame: pd.DataFrame, source_id: str, label: str) -> None:
-    """Reject incompatible observations before preserving or appending them."""
+def validate_zillow_frame(frame: pd.DataFrame, source_id: str, label: str) -> None:
+    """Check the active Zillow observation contract and source provenance."""
     missing = set(OBSERVATION_COLUMNS) - set(frame.columns)
     if missing:
         raise ValueError(f"Zillow {label} missing observation columns: {sorted(missing)}")
@@ -88,6 +91,106 @@ def _validate_append_frame(frame: pd.DataFrame, source_id: str, label: str) -> N
         raise ValueError(f"Zillow {label} contains nonfinite values")
 
 
+@dataclass(frozen=True)
+class ZillowHistoryGuards:
+    minimum_geography_share: float = 0.90
+    minimum_nonmissing_share: float = 0.90
+    maximum_start_shift_months: int = 12
+    maximum_lost_values_per_geography: int = 36
+
+    def __post_init__(self) -> None:
+        for share in (self.minimum_geography_share, self.minimum_nonmissing_share):
+            if not 0 < share <= 1:
+                raise ValueError("Zillow history coverage shares must be in (0, 1]")
+        for count in (self.maximum_start_shift_months, self.maximum_lost_values_per_geography):
+            if not isinstance(count, int) or count < 0:
+                raise ValueError("Zillow history loss limits must be nonnegative integers")
+
+
+def _history_diagnostics(
+    accepted: pd.DataFrame, incoming: pd.DataFrame, guards: ZillowHistoryGuards,
+) -> dict[str, object]:
+    """Measure changes against old keys only. Never splice older rents into the release."""
+    source = incoming.iloc[0]
+    for key in ("source_filename", "source_vintage", "retrieved_at", "checksum_sha256"):
+        if incoming[key].nunique() != 1:
+            raise ValueError(f"Zillow release mixes {key} values")
+    prior_retrieval = pd.to_datetime(accepted.retrieved_at, utc=True, format="mixed").max()
+    retrieval = pd.to_datetime(source.retrieved_at, utc=True)
+    if retrieval < prior_retrieval:
+        raise ValueError("Zillow incoming archive predates the accepted release")
+    old_dates = pd.to_datetime(accepted.observation_date)
+    dates = incoming.observation_date.dt.to_period("M")
+    prior_start, prior_end = old_dates.min(), old_dates.max()
+    start, end = incoming.observation_date.min(), incoming.observation_date.max()
+    if end < prior_end:
+        raise ValueError("Zillow latest observation regressed")
+    if end.to_period("M") > retrieval.tz_localize(None).to_period("M"):
+        raise ValueError("Zillow observation month is after retrieval")
+    if start > prior_start + pd.offsets.MonthEnd(guards.maximum_start_shift_months):
+        raise ValueError("Zillow release lost too many early months")
+    old_geos = set(accepted.geo_id)
+    geos = set(incoming.geo_id)
+    if len(old_geos & geos) < guards.minimum_geography_share * len(old_geos):
+        raise ValueError("Zillow release lost too many geographies")
+    months = pd.period_range(dates.min(), dates.max(), freq="M")
+    # Duplicate keys are already rejected, so the full grid proves that each
+    # series includes every calendar month, including explicit provider nulls.
+    if len(incoming) != len(months) * len(geos):
+        raise ValueError("Zillow release has missing calendar months")
+    if incoming.groupby("observation_date").value.count().eq(0).any():
+        raise ValueError("Zillow release has a calendar month without any values")
+    if incoming.value.le(0).any():
+        raise ValueError("Zillow rent and home values must be positive when present")
+
+    prior = accepted.assign(observation_date=old_dates).set_index(_OBSERVATION_KEYS).value
+    latest = incoming.set_index(_OBSERVATION_KEYS).value
+    overlap = latest.reindex(prior.index)
+    lost = prior.notna() & overlap.isna()
+    remaining = int(prior.count() - lost.sum())
+    if remaining < guards.minimum_nonmissing_share * prior.count():
+        raise ValueError("Zillow release lost too many prior nonmissing values")
+    loss_by_geo = lost[lost].groupby(level="geo_id").size()
+    excessive = loss_by_geo[loss_by_geo.index.isin(geos) &
+                            (loss_by_geo > guards.maximum_lost_values_per_geography)]
+    if not excessive.empty:
+        raise ValueError(f"Zillow per-geography loss exceeds limit: {excessive.to_dict()}")
+    # New columns have no prior keys. A sparse release could otherwise pass
+    # the overall history check on the strength of years of unchanged data.
+    baseline = set(accepted.loc[old_dates.eq(prior_end) & accepted.value.notna(), "geo_id"])
+    recent = incoming.loc[incoming.observation_date.ge(prior_end)]
+    coverage = (recent.geo_id.isin(baseline) & recent.value.notna()).groupby(recent.observation_date).sum()
+    sparse = coverage[coverage < guards.minimum_nonmissing_share * len(baseline)]
+    if not sparse.empty:
+        raise ValueError(f"Zillow incomplete recent month coverage: {sparse.to_dict()}")
+    shared = prior.index.isin(latest.index)
+    revised = prior.notna() & overlap.notna() & prior.ne(overlap)
+    return {
+        "strategy": "latest_verified_history",
+        "transformation_id": ZILLOW_HISTORY_TRANSFORMATION_ID,
+        "source_id": source.source_id,
+        "source_filename": source.source_filename,
+        "checksum_sha256": source.checksum_sha256,
+        "source_vintage": source.source_vintage,
+        "retrieved_at": source.retrieved_at,
+        "prior_rows": len(accepted), "incoming_rows": len(incoming),
+        "prior_nonmissing": int(prior.count()), "incoming_nonmissing": int(latest.count()),
+        "prior_source_start": prior_start.date().isoformat(),
+        "incoming_source_start": start.date().isoformat(),
+        "prior_source_endpoint": prior_end.date().isoformat(),
+        "incoming_source_endpoint": end.date().isoformat(),
+        "new_geographies": sorted(geos - old_geos),
+        "missing_incoming_geographies": sorted(old_geos - geos),
+        "lost_nonmissing_by_geography": loss_by_geo.to_dict(),
+        "overlapping_value_revisions": int(revised.sum()),
+        "overlapping_revised_to_null": int((lost & shared).sum()),
+        "overlapping_revised_from_null": int((prior.isna() & overlap.notna()).sum()),
+        "omitted_prior_keys": int((~shared).sum()),
+        "added_keys": len(incoming) - int(shared.sum()),
+        "guards": asdict(guards),
+    }
+
+
 def merge_zillow_append_only(
     accepted_history: pd.DataFrame,
     incoming: pd.DataFrame,
@@ -105,8 +208,8 @@ def merge_zillow_append_only(
     """
     if source_id not in ZILLOW_SOURCE_IDS:
         raise ValueError(f"Unsupported Zillow append source: {source_id}")
-    _validate_append_frame(accepted_history, source_id, "accepted history")
-    _validate_append_frame(incoming, source_id, "incoming history")
+    validate_zillow_frame(accepted_history, source_id, "accepted history")
+    validate_zillow_frame(incoming, source_id, "incoming history")
     _validate_new_geographies(accepted_history, incoming, approved_geo_ids)
     if set(accepted_history.columns) != set(incoming.columns):
         raise ValueError("Zillow append frames must have matching observation columns")
@@ -142,7 +245,7 @@ def merge_zillow_append_only(
         | (overlap["value_old"].isna() & overlap["value_new"].isna())
     )
     merged = pd.concat([old, additions], ignore_index=True)
-    _validate_append_frame(merged, source_id, "merged history")
+    validate_zillow_frame(merged, source_id, "merged history")
     diagnostics: dict[str, object] = {
         "strategy": "append_only",
         "transformation_id": ZILLOW_APPEND_TRANSFORMATION_ID,
@@ -166,7 +269,7 @@ def _la_rows(path: Path, geography: str) -> pd.DataFrame:
     """Select eight comparison counties or LA postal ZIPs from a national file."""
 
     selected: list[pd.DataFrame] = []
-    for chunk in pd.read_csv(path, chunksize=2500, low_memory=False):
+    for chunk in pd.read_csv(path, chunksize=2500, low_memory=False, dtype={"RegionName": "string"}):
         if geography == "county":
             name = chunk.get("RegionName", pd.Series(index=chunk.index, dtype=str))
             state = chunk.get(
@@ -203,11 +306,17 @@ def clean_zillow(
     accepted_history: pd.DataFrame | None = None,
     update_strategy: str = "replace",
     approved_geo_ids: set[str] | None = None,
+    history_guards: ZillowHistoryGuards = ZillowHistoryGuards(),
 ) -> pd.DataFrame:
-    if update_strategy not in {"replace", "append_only"}:
+    if update_strategy not in {"replace", "append_only", "latest_verified_history"}:
         raise ValueError(f"Unsupported Zillow update strategy: {update_strategy}")
-    if update_strategy == "append_only" and accepted_history is None:
-        raise ValueError("Zillow append_only requires accepted history from the live database")
+    if update_strategy != "replace" and accepted_history is None:
+        raise ValueError(f"Zillow {update_strategy} requires accepted history from the live database")
+    if update_strategy == "latest_verified_history":
+        if source_id not in ZILLOW_SOURCE_IDS or accepted_history.empty:
+            raise ValueError(f"Zillow history validation needs an accepted active source: {source_id}")
+        if path.name != record["source_filename"] or sha256_file(path) != record["checksum_sha256"]:
+            raise ValueError("Zillow source filename or checksum does not match the archive manifest")
     geography = "zip" if "_zip_" in source_id else "county"
     if "_zori_" in source_id:
         if not source_id.endswith("_zori_smoothed_sa"):
@@ -219,6 +328,11 @@ def clean_zillow(
     if source.empty:
         scope = "configured comparison counties" if geography == "county" else "Los Angeles County ZIPs"
         raise ValueError(f"No {scope} found in {path.name}")
+    if update_strategy == "latest_verified_history":
+        if "RegionType" not in source or not source.RegionType.eq(geography).fillna(False).all():
+            raise ValueError(f"Expected Zillow RegionType {geography}")
+        if any(re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", str(c)) for c in source.columns):
+            raise ValueError("Zillow release has duplicate calendar columns")
     if geography == "county":
         observed_counties = set(source["_county_fips"].dropna().astype(str))
         missing_counties = sorted(set(COMPARABLE_COUNTY_FIPS) - observed_counties)
@@ -278,15 +392,24 @@ def clean_zillow(
         return finalize(long, output_path)
     # Reject malformed values before finalize's ordinary numeric normalization
     # could coerce them to missing values.
-    _validate_append_frame(accepted_history, source_id, "accepted history")
-    _validate_append_frame(long.reindex(columns=OBSERVATION_COLUMNS), source_id, "incoming history")
+    validate_zillow_frame(accepted_history, source_id, "accepted history")
+    validate_zillow_frame(long.reindex(columns=OBSERVATION_COLUMNS), source_id, "incoming history")
     # Check registration before even writing the normalized staging file.
     _validate_new_geographies(accepted_history, long, approved_geo_ids)
     # Stage both normalization and merge validation away from the active output.
     # A malformed new vintage must not replace the accepted clean file.
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".zillow_append_", dir=output_path.parent) as staging:
+    with tempfile.TemporaryDirectory(prefix=".zillow_clean_", dir=output_path.parent) as staging:
         staged = Path(staging)
+        if update_strategy == "latest_verified_history":
+            long["transformation_id"] = ZILLOW_HISTORY_TRANSFORMATION_ID
+            candidate = staged / "latest.parquet"
+            incoming = finalize(long, candidate)
+            diagnostics = _history_diagnostics(accepted_history, incoming, history_guards)
+            diagnostics["clean_checksum_sha256"] = sha256_file(candidate)
+            candidate.replace(output_path)
+            incoming.attrs["history_diagnostics"] = diagnostics
+            return incoming
         incoming = finalize(long, staged / "incoming.parquet")
         merged, diagnostics = merge_zillow_append_only(
             accepted_history, incoming, source_id=source_id,

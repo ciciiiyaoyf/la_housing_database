@@ -65,8 +65,8 @@ clean verification, rejection of date bounds that would truncate accepted
 history, and intentional preservation of finance B/C with both skip flags.
 `test_refresh_sources_isolated.py` covers independent all-source refresh,
 restoration after source failures, retention of accepted inputs, and the complete
-source report. Integrated refresh tests cover automatic B/C updates with
-append-only Zillow history, explicit skips and code-2 completion with pending
+source report. Integrated refresh tests cover automatic B/C updates,
+explicit skips and code-2 completion with pending
 actions. `test_finance_nmdb.py` checks official quarterly coverage, immutable
 archiving, offline fallback and checksum failures for B's NMDB input.
 
@@ -117,17 +117,14 @@ cover ZIP CSV and county gzip/TSV inputs, absent dates, empty archives, and erro
 notes for missing or corrupt files; partial reads cannot become successful
 coverage reports. This changes memory use, not the archived bytes or observations.
 
-`test_zillow_append_only.py` checks preservation of accepted values, nulls,
-omitted early months, missing geographies, and original row provenance while
-appending only later calendar observations. It also covers the source-wide
-endpoint for new approved geographies, ignored overlapping revisions, duplicate
-and incompatible-input rejection, repeat-run idempotence, and output preservation
-on cleaning failure. The production loader requires accepted history from the
-live DuckDB; a missing baseline is a provisioning failure, not permission to
-replace history with the latest CSV. Synthetic fixtures establish behavior;
-before/after live-data comparisons and normal structural QA establish the actual
-refresh result. Finance B/C's separate raw-input methodology is not changed by
-these tests or by the general Zillow refresh.
+`test_zillow_latest_history.py` checks that the four active Zillow sources
+replace every in-scope month with values and provenance from one verified
+release. It covers revisions, backfills, published nulls, ZIP additions and
+omissions, archive checksums, coverage limits, transformation events, and
+Parquet round trips. Rejected releases must leave the prior file intact.
+`test_zillow_history.py` covers the DuckDB baseline and approved geography
+registry. The append-only tests exercise legacy compatibility for older
+configurations. The current project selects `latest_verified_history`.
 
 Run from the project root:
 

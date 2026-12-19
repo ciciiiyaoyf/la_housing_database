@@ -195,7 +195,8 @@ class SourceCheckpoint:
         return False
 
 
-def recover_source_run(root: Path, database: Path, run_id: str, *, apply: bool = False) -> dict:
+def recover_source_run(root: Path, database: Path, run_id: str, *, apply: bool = False,
+                       allow_empty: bool = False) -> dict:
     """Plan or restore a complete uncommitted run in reverse execution order.
 
     The apply caller holds publication_lock. Every backup is verified before any
@@ -205,6 +206,8 @@ def recover_source_run(root: Path, database: Path, run_id: str, *, apply: bool =
     if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", run_id):
         raise ValueError("Invalid source checkpoint run ID")
     rows = [(path, row) for path, row in _read_receipts(root) if row["run_id"] == run_id]
+    if not rows and allow_empty:
+        return {"run_id": run_id, "applied": False, "checkpoint_count": 0}
     if not rows:
         raise SourceCheckpointError("Unknown source run or legacy checkpoints without durable receipts; no automatic recovery is allowed")
     if run_id in _committed_runs(database):

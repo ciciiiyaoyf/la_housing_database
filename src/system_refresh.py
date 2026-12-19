@@ -268,6 +268,11 @@ def _show_source_report(root: Path) -> int:
     providers = len(report) - local.sum() - unselected.sum()
     if providers:
         print(f"{verified} of {providers} verified | {failed} retained after failure | {skipped} skipped and retained{suffix}.")
+    if "clean_refresh_detail" in report:
+        zillow = success & report.source_id.str.startswith("zillow_")
+        for row in report.loc[zillow].itertuples():
+            if str(row.clean_refresh_detail).startswith("Verified full release"):
+                print(f"  {_safe_text(row.source_id)}  {_safe_text(row.clean_refresh_detail)}")
     _show_local_editions(report)
     if unselected.any():
         print(f"{unselected.sum()} unselected ACS tables retained. No provider update checked.")

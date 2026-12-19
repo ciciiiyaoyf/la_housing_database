@@ -36,10 +36,19 @@ transformation_audit:
   current_policy: stage_owned_pointers
   publication_policy: embedded_with_validated_database
 source_history_update_policies:
-  zillow_county_zhvi: append_only
-  zillow_zip_zhvi: append_only
-  zillow_county_zori_smoothed_sa: append_only
-  zillow_zip_zori_smoothed_sa: append_only
+  zillow_county_zhvi: latest_verified_history
+  zillow_zip_zhvi: latest_verified_history
+  zillow_county_zori_smoothed_sa: latest_verified_history
+  zillow_zip_zori_smoothed_sa: latest_verified_history
+# Reject truncated releases before replacing any Zillow clean file. Compute
+# shares against prior DuckDB keys so additions cannot offset missing history.
+zillow_history_guards:
+  minimum_geography_share: 0.90
+  # Also require this share of previously reporting geographies at the
+  # prior endpoint and in each new month.
+  minimum_nonmissing_share: 0.90
+  maximum_start_shift_months: 12
+  maximum_lost_values_per_geography: 36
 extreme_mom_threshold: 0.25
 extreme_yoy_threshold: 0.60
 market_tightness_min_components: 3

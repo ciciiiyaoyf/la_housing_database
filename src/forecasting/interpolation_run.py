@@ -115,12 +115,18 @@ def assemble(root, out):
     reference.to_csv(destination / 'python_reference_forecasts.csv', index=False)
     selections.to_csv(destination / 'selected_models.csv', index=False)
     contract.to_csv(destination / 'data/variable_contract.csv', index=False)
+    zip_origins = job.loc[job.geo_level.eq('zip'), 'origin_month']
+    scope = ("Native current_forecasts.csv reports selected horizons. Native all_forecasts.csv also "
+             "includes the example target jobs. Python current_forecasts.csv keeps those jobs by policy.")
+    if not zip_origins.empty:
+        scope += (f" ZIP forecast origins range from {zip_origins.min()} to {zip_origins.max()}. "
+                  "Each job's horizon is the number of months from its own origin to its target.")
     manifest = dict(as_of=AS_OF, exported_at_utc=datetime.now(timezone.utc).isoformat(),
         source='Canonical live DuckDB plus separately validated analytics.forecast_input_imputations; original observations unchanged',
         csv_sha256={p.relative_to(destination).as_posix(): sha(p) for p in destination.rglob('*.csv')},
         job_count=len(job), point_reference_count=len(reference), stata_execution_verified=False,
         current_job_role='Adopted current policy only; source_phase is ordinary current for native selected-map joins; upstream_source_phase preserves original export lineage',
-        current_output_scope='Native current_forecasts.csv contains selected 3/6/12-month jobs; all_forecasts.csv also contains unique March five-step jobs. Python current_forecasts.csv retains the policy-specific March expansion.',
+        current_output_scope=scope,
         interpolation='Only October 2025 county unemployment and LA metro CPI; arithmetic mean of adjacent monthly levels',
         uncertainty='Point forecasts condition on imputed values; imputation uncertainty is not integrated into posterior bands',
         historical_vintages='Not reconstructed; post-gap comparisons are revised-history assessments')

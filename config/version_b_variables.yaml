@@ -336,6 +336,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: acs_implied_owner_occupied_home_equity_all_pmms_20y_scenario_monthly_hist
     benchmark_variable_id: acs_implied_owner_occupied_home_equity_all_pmms_20y_scenario_benchmark
@@ -349,6 +350,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: acs_implied_owner_occupied_home_equity_mortgaged_pmms_25y_scenario_monthly_hist
     benchmark_variable_id: acs_implied_owner_occupied_home_equity_mortgaged_pmms_25y_scenario_benchmark
@@ -362,6 +364,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: acs_implied_owner_occupied_home_equity_all_pmms_25y_scenario_monthly_hist
     benchmark_variable_id: acs_implied_owner_occupied_home_equity_all_pmms_25y_scenario_benchmark
@@ -375,6 +378,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: acs_implied_owner_occupied_home_equity_mortgaged_pmms_30y_scenario_monthly_hist
     benchmark_variable_id: acs_implied_owner_occupied_home_equity_mortgaged_pmms_30y_scenario_benchmark
@@ -388,6 +392,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: acs_implied_owner_occupied_home_equity_all_pmms_30y_scenario_monthly_hist
     benchmark_variable_id: acs_implied_owner_occupied_home_equity_all_pmms_30y_scenario_benchmark
@@ -401,6 +406,7 @@ variables:
     scenario: true
     expected_value_policy: populated_when_matched_values_hpi_and_scenario_debt_exist
     transformation_id: version_b_hpi_updated_pmms_equity_v1
+    methodological_notes: Both ZHVI endpoints use the same accepted statewide release. Version B incorporates historical revisions.
 
   - variable_id: hmda_share_downpayment_below_3pct_monthly_hist
     benchmark_variable_id: hmda_share_downpayment_below_3pct_benchmark

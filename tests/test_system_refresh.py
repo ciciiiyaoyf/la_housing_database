@@ -296,6 +296,22 @@ def test_check_does_not_download_or_rebuild(successful_refresh, monkeypatch):
     assert not (successful_refresh.root / "metadata/system_refresh_run_log.csv").exists()
 
 
+def test_report_shows_zillow_revisions_from_this_attempt_only(successful_refresh, monkeypatch, capsys):
+    path = successful_refresh.root / "metadata/source_refresh_status.csv"
+    path.parent.mkdir(exist_ok=True)
+    pd.DataFrame([
+        dict(source_id="zillow_zip_zhvi", clean_refresh_status="verified_no_endpoint_regression",
+             clean_refresh_detail="Verified full release through 2026-11-30. 14 numeric revisions."),
+        dict(source_id="zillow_county_zhvi", clean_refresh_status="failed_retained_previous",
+             refresh_status="automatic_refresh_failed", action_required="Provider unreachable",
+             detail="Provider unreachable", clean_refresh_detail="Verified full release from an old run"),
+    ]).to_csv(path, index=False)
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", lambda *a: pytest.fail("No downloads"))
+    assert main(["--report"]) == 0
+    out = capsys.readouterr().out
+    assert "14 numeric revisions" in out and "from an old run" not in out
+
+
 def test_report_shows_only_problem_sources_and_opens_no_database(successful_refresh, monkeypatch, capsys):
     root = successful_refresh.root
     monkeypatch.setattr("src.system_refresh._preflight", lambda *a: pytest.fail("No database access"))

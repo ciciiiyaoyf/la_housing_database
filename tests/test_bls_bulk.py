@@ -13,6 +13,7 @@ from src.cleaning.bls import clean_bls
 from src.cleaning.macro_labor import clean_macro_labor
 from src.cleaning.runner import _macro_transformation_details
 from src.common.config import load_config
+from src.geography.comparable_counties import PRIMARY_LAUS_SERIES_IDS
 from src.ingestion.bls_bulk import CES, FILES, LAUS, METHOD, read_series
 from src.ingestion.download import download_source
 from src.system_refresh import _show_source_report
@@ -132,6 +133,58 @@ def test_bulk_cache_respects_year_bounds_and_keeps_previous_vintage(config, tmp_
     assert partial["response_observation_count"] == str(12 * 12)
     assert partial["response_latest_observation"] == "2007-12-31"
     assert sha256((tmp_path / full["relative_path"]).read_bytes()).hexdigest() == full["checksum_sha256"]
+
+
+def test_laus_keeps_preliminary_la_month_before_peers(config, tmp_path, monkeypatch):
+    source, = config.selected_sources(LAUS)
+    files = _files(source)
+    name, = files
+    files[name] += b"".join(_row(s, 1990, "M04", "14", "P") for s in PRIMARY_LAUS_SERIES_IDS)
+    _install(monkeypatch, files)
+    record = _download(replace(config, root=tmp_path), source)
+    assert record["response_latest_observation"] == "1990-04-30"
+    frame = clean_bls(tmp_path / record["relative_path"], record, tmp_path / "out.parquet")
+    assert len(frame) == 32 * 3 + 4
+    assert frame.value.isna().sum() == 32  # Only the provider's explicit missing cells.
+    latest = frame.loc[frame.observation_date.eq("1990-04-30")]
+    assert latest.county_fips.eq("06037").all()
+    assert latest.quality_flag.eq("P").all()
+    assert latest.variable_id.nunique() == 4
+
+
+@pytest.mark.parametrize("fault", [
+    "partial_la", "partial_peers", "wrong_county", "two_months", "missing_middle",
+    "missing_la_value", "final_la_value", "unmarked_peer",
+])
+def test_laus_rejects_other_incomplete_release_patterns(config, tmp_path, monkeypatch, fault):
+    source, = config.selected_sources(LAUS)
+    files = _files(source)
+    name, = files
+    la = PRIMARY_LAUS_SERIES_IDS
+    peers = [s for s in source.series_ids if s not in la]
+    extra = b"".join(_row(s, 1990, "M04", "14", "P") for s in la)
+    if fault == "partial_la":
+        extra = extra.replace(_row(la[0], 1990, "M04", "14", "P"), b"")
+    elif fault == "partial_peers":
+        extra += _row(peers[0], 1990, "M04", "14", "P")
+    elif fault == "wrong_county":
+        extra = b"".join(_row(s, 1990, "M04", "14", "P") for s in peers[:4])
+    elif fault == "two_months":
+        extra += b"".join(_row(s, 1990, "M05", "15", "P") for s in la)
+    elif fault == "missing_middle":
+        files[name] = files[name].replace(_row(peers[0], 1990, "M02", "-", "X"), b"")
+    elif fault == "missing_la_value":
+        extra = extra.replace(_row(la[0], 1990, "M04", "14", "P"), _row(la[0], 1990, "M04", "-", "P"))
+    elif fault == "final_la_value":
+        extra = extra.replace(_row(la[0], 1990, "M04", "14", "P"), _row(la[0], 1990, "M04", "14"))
+    elif fault == "unmarked_peer":
+        files[name] = files[name].replace(_row(peers[0], 1990, "M03", "13.0", "P"),
+                                          _row(peers[0], 1990, "M03", "13.0"))
+    files[name] += extra
+    _install(monkeypatch, files)
+    with pytest.raises(ValueError, match="Incomplete BLS monthly coverage"):
+        _download(replace(config, root=tmp_path), source)
+    assert not (tmp_path / "metadata/raw_file_manifest.csv").exists()
 
 
 @pytest.mark.parametrize("fault", ["header", "duplicate", "missing_month", "invalid_number",

@@ -14,7 +14,7 @@ general setup and validation. Raw archives and detailed licensed data remain loc
 - [Noncontrolled rental exposure](#noncontrolled-rental-exposure)
 - [Eviction estimates](#eviction-estimates)
 - [Homelessness supplemental sources](#homelessness-supplemental-sources)
-- [Zillow accepted history and append-only refresh](#zillow-accepted-history-and-append-only-refresh)
+- [Zillow full-history refresh](#zillow-full-history-refresh)
 
 ## Redfin county successor history
 
@@ -30,7 +30,7 @@ append revised levels to the legacy series. Fixed-reference tightness and heat u
 the [frozen v2 county parameters](../metadata/comparable_county_reference_parameters_v2.json).
 See the [full county contract](database_build_and_refresh.md#county-download-method-and-history-policy).
 
-## Zillow accepted history and append-only refresh
+## Zillow full-history refresh
 
 The active county and postal-ZIP sources are `zillow_county_zhvi`,
 `zillow_zip_zhvi`, `zillow_county_zori_smoothed_sa`, and
@@ -39,73 +39,60 @@ smoothed, seasonally adjusted definition. The sole active rent product is
 smoothed, seasonally adjusted ZORI for all homes plus multifamily; archived NSA
 rent products remain excluded. Postal ZIPs remain distinct from Census ZCTAs.
 
-As adopted December 9, 2026, `source_history_update_policies` in
-`config/pipeline.yaml` sets all four sources to `append_only`. This is a project
-acceptance rule, not a claim that Zillow never revises its published history.
-Each official download is retained as an immutable raw vintage. The accepted
-history comes from `analytics.fact_housing_observation` in the live DuckDB,
-with every observation-contract column retained, including values, nulls,
-source vintage, retrieval timestamp, checksum, source filename, geography,
-dates, flags, and transformation lineage.
+The default `run_system_refresh.py` command applies `latest_verified_history`
+to each of these four feeds. It uses one verified file per feed for the entire
+calendar, including historical corrections, new backfills and explicit nulls.
+It never copies a prior value into a missing cell or substitutes county data for
+a ZIP. Each source may have its own final observation month.
 
-For an existing source/variable/geography series, an incoming observation is
-eligible only when its calendar date is later than that series' greatest stored
-date. The endpoint includes stored null observations; it is not the last
-nonmissing date. Provider corrections, newly filled historical nulls, and other
-backfills at or before that endpoint are not applied. A geography newly appearing
-in the source must already be approved in the live geography registry and can
-contribute only dates after the greatest accepted date for the source as a whole.
-It does not bring its historical raw-file observations into the accepted series.
-Geographies absent from a newer download retain their earlier rows and endpoint.
-No observations are interpolated or copied between county and ZIP geographies.
+### Why the full history matters
 
-For example, if accepted ZIP history ends in August, a September/October file
-adds those months while retaining earlier accepted values and nulls. If it omits
-that ZIP entirely, the ZIP remains available through its prior endpoint. If it
-adds a registered ZIP that was previously absent from the source, only dates
-after the source-wide accepted endpoint are eligible. A latest file starting in
-March 2000 therefore does not delete accepted January-February 2000 observations.
+A revision to the earlier level changes the denominator of any growth rate.
+For example, the December 16, 2026 ZIP ZORI release reports August rent of
+$4,332.43 and November rent of $4,600 for 91011. Using unrounded observations,
+400 × ln(November / August) gives +23.97%. The September 22 file had August
+at $6,746.81, which produced −153.21% when paired with the new November rent.
+A short revision window can leave the same problem in annual changes.
 
-New rows retain the incoming vintage's provenance and the append transformation
-`zillow_preserve_history_append_new_months_v1`; preserved rows keep their original
-provenance. The resulting accepted series can contain different vintages at
-different dates, with one observation per logical date/source/variable/geography
-key. Source-history preservation is checked across all retained columns, not just
-row counts. Derived general housing growth, valuation and regime inputs are
-recomputed from these accepted observations, so formulas can span a boundary
-between accepted vintages. They do not silently adopt a provider's revised
-overlapping history. This tradeoff preserves the chosen historical values rather
-than reproducing a single current provider snapshot.
+### Coverage and provenance
 
-A change across that vintage boundary can reflect revised provider levels as
-well as economic movement. It must not automatically be interpreted as an actual
-month-to-month price or rent change. For example, retained August 2026 ZIP ZORI
-joined to newly appended September gives +47.93% for 90265, +26.35% for 90290,
-+29.56% for 90604, and -27.97% for 91011. Comparing August and September within
-the same new provider file instead gives +0.38%, +3.60%, +0.95%, and +0.33%,
-respectively. These diagnostic comparisons do not overwrite accepted history;
-the [current model choices](../output/forecasting/current/current_model_choices.csv)
-retain the affected rent-vintage flags. Detailed local boundary evidence is
-`output/refresh/zillow_append_2026_12_09/zip_rent_append_boundary_review.csv`.
-Review these flags before interpreting affected growth measures or forecasts.
+The cleaner compares the new release with existing DuckDB facts. It accepts
+only registered additions, a complete month grid and positive reported values.
+A missing end month, duplicate key, invalid identity, missing comparison county
+or unverified archive blocks the source. The default `zillow_history_guards`
+in `config/pipeline.yaml` require at least 90% of prior geographies and 90%
+of previously populated keys to remain. New observations do not offset losses.
+At the prior endpoint and in each new month, at least 90% of the geographies
+with values at that prior endpoint must still report. Months after retrieval
+are rejected. If a download fails, a retained Zillow Parquet must match the
+accepted DuckDB facts, including values and provenance.
+The first month can move forward by at most 12 months. A continuing geography
+can lose at most 36 previously reported values. These are project safeguards,
+not provider guarantees. Investigate larger changes before accepting them.
 
-Cleaning requires the existing accepted database. If the database or a source's
-accepted history is missing, it stops with an explicit provisioning/restoration
-error. Git does not supply ignored working data. Provision or restore the
-accepted working state with matching provenance before a rebuild; neither the
-latest raw file nor a replay of arbitrary vintages establishes the accepted
-baseline. Raw archives must never be edited to manufacture continuity.
+For each release, review `output/coverage/<source_id>_latest_verified_history.json`
+for revised values, conversions to and from null, added or omitted geographies,
+dates and checksums. Omitted ZIPs remain in immutable historical archives.
+The current facts use `zillow_latest_verified_history_v1` and retain the source
+filename, retrieval time, vintage and SHA-256. The QA check
+`zillow_single_release_and_parquet_consistency` rejects mixed identities or
+a mismatch between the clean files, final facts and DuckDB. An older mixed
+history must pass through a full refresh before it can pass this check.
 
-The integrated refresh uses accepted county ZHVI facts directly for the eight
-general counties in finance B/C. These facts must reconcile to the working
-clean file. The statewide finance estimates also require 50 other California
-counties. They start with the first eligible verified statewide archive in
-the working project and append only later months for each county through the
-accepted general endpoint. Their histories can differ across projects with
-different archive coverage. No statewide file can fill a gap or replace an
-accepted value for the eight general counties. C requires observations and
-retrievals eligible by its cutoff. See the [finance guide](housing_finance_versions.md#routine-refresh)
-for other inputs and coverage checks.
+### Derived products and cutoffs
+
+The refresh rebuilds current series, associated controls, price-to-rent ratios,
+yields, momentum, relative measures, regime assignments and nine constructions.
+Quarterly regime file lists summarize the ZIP inputs to the whole build.
+For month-specific lineage, query `analytics.fact_housing_observation` using
+the source ID, geography and exact month end. Reference parameters and regime
+centers remain frozen. Published forecast runs are historical results.
+Generate new forecasts separately from the validated database.
+
+For [finance B/C](housing_finance_versions.md#routine-refresh), the statewide
+ZHVI file must match the eight general counties in the accepted database.
+All 58 counties then use that release. A new C cutoff excludes later information.
+Version A and prior C partitions stay unchanged.
 
 ## ACS rental availability
 

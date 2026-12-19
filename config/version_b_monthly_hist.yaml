@@ -1,6 +1,6 @@
 database_version: "B. Retrospective monthly"
 variable_suffix: "_monthly_hist"
-method_version: "version_b_monthly_hist_v2"
+method_version: "version_b_monthly_hist_v3"
 benchmark_input_path: data/final/housing_finance_benchmark.parquet
 benchmark_freeze_manifest_path: metadata/version_a_freeze_manifest.csv
 output_path: data/final/housing_finance_monthly_hist.parquet
@@ -30,8 +30,8 @@ input_sources:
     selection: latest_accepted_redfin_bundle
     role: county monthly homes-sold and median-sale-price proxy weights
   zillow_county_zhvi:
-    selection: accepted_duckdb_county_months
-    statewide_supplement: verified_archive_append_only_outside_panel
+    selection: latest_verified_history
+    statewide_supplement: same_release_as_accepted_duckdb_counties
     role: county monthly owner-value stock update
   fhfa_nmdb_ca_upb:
     archive: data/raw/version_b/fhfa_nmdb_ca_upb

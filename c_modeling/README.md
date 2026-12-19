@@ -42,6 +42,12 @@ Wait for `completed.json` before using the results. Start with
 [ZIP 90001 example](../docs/forecasting_walkthrough.md#5-read-one-forecast-and-its-errors).
 See the [output map](../output/README.md) for the other studies.
 
+For ZIP rent forecasts, `rent_join_review_flag` indicates that two consecutive
+observed rent months within the training window came from different sources
+or different file contents. The check uses the live DuckDB source IDs and
+checksums. Downloading the same file twice leaves the flag clear. Earlier
+forecast folders retain the flags recorded when those studies ran.
+
 If a stage fails, correct the reported issue and launch C0 again in a fresh
 folder. Each launch runs from the beginning. Source refreshes and the optional
 [native Stata comparison](../stata/README.md#stata-and-python-file-map) are

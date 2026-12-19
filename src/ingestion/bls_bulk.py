@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
+import logging
 import math
 import re
 from datetime import date
@@ -14,6 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import requests
 
 from src.common.config import SourceConfig
+from src.geography.comparable_counties import COMPARABLE_LAUS_SERIES_IDS, PRIMARY_LAUS_SERIES_IDS
 
 METHOD = "official_bls_bulk"
 LAUS = "bls_laus_la_county"
@@ -80,6 +82,21 @@ def _collect(raw, name: str, series: dict, first: int, last: int) -> None:
         raise ValueError(f"No configured BLS series in {name}")
 
 
+def _laus_la_leads(series: dict, latest: int) -> bool:
+    """The LA model-based release can precede the seven peer counties by one month."""
+    if set(series) != set(COMPARABLE_LAUS_SERIES_IDS):
+        return False
+    for sid, rows in series.items():
+        end = latest if sid in PRIMARY_LAUS_SERIES_IDS else latest - 1
+        if not rows or max(rows) != end:
+            return False
+        # Every county must have all four preliminary measures at its endpoint.
+        point = rows[end]
+        if point["value"] == "-" or not any(note["code"] == "P" for note in point["footnotes"]):
+            return False
+    return True
+
+
 def read_series(path: Path, source_id: str, series_ids: tuple[str, ...]) -> list[dict]:
     """Verify member provenance and parse monthly rows without synthesizing API responses."""
     series = {sid: {} for sid in series_ids}
@@ -100,17 +117,25 @@ def read_series(path: Path, source_id: str, series_ids: tuple[str, ...]) -> list
                     raise ValueError(f"BLS file identity or checksum mismatch for {name}")
             with archive.open(name) as raw:
                 _collect(raw, name, series, first, last)
-    # An omitted cell and a published '-' have different meanings. All series
-    # in each of these two releases share one reporting month.
+    # A published '-' is a real provider row. Require an uninterrupted
+    # calendar up to each release endpoint, without inventing the next month.
     latest = max((max(rows) for rows in series.values() if rows), default=-1)
+    la_leads = source_id == LAUS and _laus_la_leads(series, latest)
     result = []
     for sid, rows in series.items():
         start = max(first, 2007 if source_id == CES and sid.endswith("0500000003") else 1990)
+        end = latest - 1 if la_leads and sid not in PRIMARY_LAUS_SERIES_IDS else latest
         if not rows or not any(item["value"] != "-" for item in rows.values()):
             raise ValueError(f"Missing numeric monthly observations for {sid}")
-        if min(rows) != start * 12 or len(rows) != latest - start * 12 + 1:
-            raise ValueError(f"Incomplete BLS monthly coverage for {sid} starting in {start}")
+        if min(rows) != start * 12 or max(rows) != end or len(rows) != end - start * 12 + 1:
+            raise ValueError(f"Incomplete BLS monthly coverage for {sid} from {start}-01 "
+                             f"through {end // 12}-{end % 12 + 1:02d}")
         result.append({"seriesID": sid, "data": [rows[key] for key in sorted(rows)]})
+    if la_leads:
+        logging.getLogger("la_housing.download").info(
+            "BLS LAUS preliminary estimates through %d-%02d in LA County and %d-%02d in the seven peers.",
+            latest // 12, latest % 12 + 1, (latest - 1) // 12, (latest - 1) % 12 + 1,
+        )
     return result
 
 

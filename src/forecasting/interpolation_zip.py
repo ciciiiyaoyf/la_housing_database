@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 
 from .final_core import benchmark, fit
-from .final_operational import (CurrentEvaluator, FAMILIES, RENT_JOIN_FLAGS,
-                                choose_available, load_live_panels, ranked_candidates)
+from .final_operational import (CurrentEvaluator, FAMILIES, choose_available, crosses_rent_release,
+                                load_live_panels, ranked_candidates, rent_release_boundaries)
 from .final_zip import ALIASES, VALIDATION, sha
 from .payment_bvar import iterate
 
@@ -32,6 +32,13 @@ def postgap_origins(latest_actual, horizon):
     """Only origins after the right interpolation anchor; no invented actuals."""
     end = pd.Period(latest_actual, "M") - int(horizon)
     return list(pd.period_range(FIRST_POSTGAP, end, freq="M")) if end >= FIRST_POSTGAP else []
+
+
+def postgap_description(metrics, target_limit):
+    pairs = int(metrics.loc[metrics.horizon.eq(12), "paired_origins"].sum())
+    return (f"Origins begin in {FIRST_POSTGAP}. Only observed targets through {target_limit} are eligible. "
+            f"The comparison includes {pairs} matched 12-month {'pair' if pairs == 1 else 'pairs'} across ZIPs and outcomes. "
+            "Each pair compares the same origin and target using the current fixed fallback.")
 
 
 def _candidate(original, spec_id, estimator):
@@ -96,7 +103,8 @@ def paired_metrics(rows, requested):
                     selection_horizon=requested_row.horizon, horizon=requested_row.horizon,
                     imputed_spec_id=requested_row.source_spec_id, expected_origins=0,
                     paired_origins=0, comparison_status="no_realized_postgap_targets",
-                    rent_join_review_flag=requested_row.geo_id in RENT_JOIN_FLAGS and requested_row.outcome == "r")
+                    rent_join_review_flag=bool(requested_row.outcome == "r" and not cell.empty
+                                              and cell.rent_join_review_flag.any()))
         if cell.empty:
             result.append(base)
             continue
@@ -182,6 +190,7 @@ def run(database, source, output, layer=None, *, as_of="2026-12-10", example_tar
                  source/"model_panel.csv", previous_folder/"operational_selected_models.csv",
                  previous_folder/"current_forecasts.csv"]}
     panels, original_flat, provenance, reconciled = load_live_panels(database, source, sorted(frozen.geo_id.unique()), issue_date=as_of)
+    rent_boundaries = rent_release_boundaries(provenance)
     linear, interpolation_audit = overlay_panels(panels, layer, issue)
     left, _ = overlay_panels(panels, layer, issue, scenario="left_anchor")
     right, _ = overlay_panels(panels, layer, issue, scenario="right_anchor")
@@ -214,7 +223,9 @@ def run(database, source, output, layer=None, *, as_of="2026-12-10", example_tar
                      train_start=original.train_start, issue_date=as_of,
                      retrospective_used_for_selection=False, postgap_scores_used_for_selection=False,
                      interpolation_method="linear_level_midpoint_2025_10", canonical_observations_changed=False,
-                     rent_join_review_flag=original.geo_id in RENT_JOIN_FLAGS and original.outcome == "r",
+                     rent_join_review_flag=crosses_rent_release(
+                         rent_boundaries, original, result["origin"] if chosen is not None else initial["current_origin"]
+                     ),
                      operational_status="blocked_no_stable_candidate" if chosen is None else "available_stable_research_forecast")
         if chosen is not None:
             variables = result["variables"]
@@ -251,7 +262,7 @@ def run(database, source, output, layer=None, *, as_of="2026-12-10", example_tar
                                       issue_date=as_of,radius=result["radius"],interpolation_used=used,
                                       fallback_applied=entry["fallback_applied"],fallback_rank=chosen.validation_rank,
                                       rent_join_review_flag=entry["rent_join_review_flag"],
-                                      target_purpose="March 2027" if origin+horizon==target else "selected horizon",
+                                      target_purpose=target.strftime("%B %Y") if origin+horizon==target else "selected horizon",
                                       information_status="Revised-history research forecast; approved October 2025 interpolation; not a real-time vintage test"))
         else:
             entry.update(spec_id="",source_spec_id="",estimator="",family="",interpolation_used=False,
@@ -320,7 +331,7 @@ def run(database, source, output, layer=None, *, as_of="2026-12-10", example_tar
                                        radius=result["radius"],stable=result["stable"],train_start=original.train_start,
                                        imputation_anchor_month_not_after_origin=origin>=FIRST_POSTGAP,
                                        real_time_release_availability_verified=False,
-                                       rent_join_review_flag=original.geo_id in RENT_JOIN_FLAGS and original.outcome == "r",
+                                       rent_join_review_flag=crosses_rent_release(rent_boundaries, original, origin),
                                        information_status="Revised-history post-gap assessment; release-vintage availability not reconstructed",
                                        used_for_selection=False))
     history_frame=pd.DataFrame(historical)
@@ -396,7 +407,7 @@ def run(database, source, output, layer=None, *, as_of="2026-12-10", example_tar
         historical_safety="Anchor month November 2025 must be on/before estimation origin; assessment is revised-history, not historical release-vintage simulation",
         current_policy="Original validation rank, then first finite stable currently estimable candidate; post-gap scores and sensitivity do not choose models",
         sensitivity="Left/right anchor constants are separate diagnostics, not accepted data or estimated uncertainty intervals",
-        postgap="Matched same-origin forecasts at selected horizon using Nov2025 onward origins and realized target values only; today's unimputed fallback is held fixed, not a reconstructed historical operational policy; no 12-month result is available through Oct2026",
+        postgap=postgap_description(comparison_metrics, current_limit),
         original_data="Canonical facts, original model outputs and frozen validation map are unchanged",
         stability="spectral radius < 1; passing stability is not evidence of forecast accuracy",
         assumptions="Smooth change over missing month; does not reconstruct shutdown or seasonal effects; generated predictions condition on filled values",

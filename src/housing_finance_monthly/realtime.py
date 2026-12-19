@@ -310,7 +310,7 @@ def select_latest_eligible_snapshot(
     *,
     source_id: str | None = None,
 ) -> pd.DataFrame:
-    """Select an eligible snapshot, preserving individually accepted ZHVI points."""
+    """Select one eligible snapshot per source, including county ZHVI."""
     cutoff = _as_utc(as_of_date, name="as_of_date")
     work = add_source_availability(frame)
     if source_id is not None:
@@ -318,16 +318,6 @@ def select_latest_eligible_snapshot(
             raise VersionCContractError("snapshot rows require source_id")
         work = work.loc[work["source_id"].astype(str).eq(source_id)]
     eligible = work.loc[work["availability_date"].le(cutoff)].copy()
-    if "accepted_monthly_history" in work:
-        if (not work.accepted_monthly_history.eq(True).all()
-                or not work.source_id.eq("zillow_county_zhvi").all()
-                or work.duplicated(["county_fips", "month"]).any()):
-            raise VersionCContractError("Invalid accepted county ZHVI history")
-        eligible = eligible.loc[
-            _utc_series(eligible.retrieved_at).le(cutoff) & _utc_series(eligible.month).le(cutoff)
-        ]
-        if not eligible.empty:
-            return eligible
     if eligible.empty:
         label = source_id or "requested source"
         raise NoEligibleVintageError(
@@ -398,15 +388,6 @@ def deterministic_vintage_id(
         work = work.loc[work["availability_date"].le(cutoff)]
         for source, group in work.groupby("source_id", dropna=False, sort=True):
             latest = group["availability_date"].max()
-            if "accepted_monthly_history" in group:
-                # Every retained point matters, even if only one month changed.
-                points = select_latest_eligible_snapshot(group, cutoff)
-                identity = points[["county_fips", "month", "source_filename", "source_vintage",
-                                    "checksum_sha256", "retrieved_at"]].sort_values(["county_fips", "month"])
-                assets.append({"source_id": str(source), "history_sha256": sha256(
-                    identity.to_csv(index=False, lineterminator="\n").encode()
-                ).hexdigest()})
-                continue
             latest_rows = group.loc[group["availability_date"].eq(latest)]
             asset_columns = [
                 column

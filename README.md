@@ -50,7 +50,8 @@ and dates in `metadata/source_refresh_status.csv` before interpreting results.
 **0** means the checks passed without pending actions. The
 [recovery guide](scripts/README.md) explains missing inputs and checkpoints.
 Git delivers code and reviewed evidence. The refresh contacts configured
-providers for available releases and preserves approved historical coverage.
+providers for available releases. The four Zillow feeds apply historical
+revisions on every successful refresh. Raw releases remain archived.
 An existing licensed HUD–USPS series can stay at its accepted vintage without
 an API token. The project does not grant new rights to that data.
 
@@ -619,10 +620,9 @@ If the database needs to be built from provisioned inputs, follow
 Its `run_pipeline.py --stage all --offline` command rebuilds the general layers;
 it does not supply missing archives or reconstruct all finance layers. A complete
 workspace must also contain the required finance inputs and products.
-Zillow append-only cleaning additionally requires the existing accepted DuckDB
-history, including its original row provenance. A missing database or missing
-accepted Zillow source history stops cleaning: provision or restore the accepted
-working state first. The newest raw CSV alone cannot reconstruct that history.
+Zillow cleaning checks proposed coverage against the approved geography
+registry and prior observations in the existing DuckDB. Provision that working
+state separately before the first refresh.
 `run_system_refresh.py` requires an existing database and frozen finance A files;
 Git now supplies every file covered by the Version A freeze manifest, without a
 separate ZIP. The runner is still not an empty-clone database installer.
@@ -832,29 +832,31 @@ workflow locally. Use step 8 to retrieve accepted code changes first, then selec
 a refresh command that matches the intended data update.
 
 **The whole-project update command is `run_system_refresh.py`.**
-It refreshes eligible sources using each source's configured rules: the four
-Zillow price/rent sources append new months while other sources use their normal
-refresh methods. No separate Zillow command is required. Held, manual, or failed
-sources retain their accepted data and appear in the results; they do not prevent
-eligible sources from updating. The combined database must pass validation.
-`run_pipeline.py --stage refresh` is the narrower choice for general data only;
-it does not recompute finance B/C. The maintainer chooses one workflow.
+It downloads and validates each eligible release, rebuilds the general
+database and its exports, then rebuilds monthly finance B and adds or validates
+a C cutoff. Version A and published C cutoffs stay frozen. Sources requiring
+attention appear in the report. An existing verified release can remain in
+place on a provider failure, with exit code 2 if the combined build passes QA.
+A structural failure stops publication. The narrower general-data refresh
+leaves finance products unchanged.
 
-After the general data pass validation, the integrated command rebuilds B and
-adds or validates a C cutoff. The [finance calculations](docs/housing_finance_versions.md#routine-refresh)
-preserve the accepted county Zillow history and use the verified, frozen
-Version A benchmark. New months depend on supporting inputs. For example,
-the latest quarterly California mortgage balance can limit B's debt estimates.
+The [finance calculations](docs/housing_finance_versions.md#routine-refresh)
+use one verified statewide ZHVI release. Other inputs, including quarterly
+California mortgage balances, can still limit the latest available estimates.
 
-**Zillow refresh preserves accepted history.** For county and postal-ZIP ZHVI
-and smoothed, seasonally adjusted ZORI, existing live DuckDB observations,
-including nulls and their provenance, remain unchanged. Refresh appends only
-later calendar months for each existing series. Newly appearing, approved
-geographies can start only after the source-wide accepted endpoint; omitted
-geographies retain their earlier observations. Historical provider revisions and
-backfills are archived but are not applied to accepted rows. See the
-[Zillow history policy](docs/source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh)
-for the exact rules and provisioning requirements.
+**Zillow refreshes include historical revisions.** Each of the four county
+and postal-ZIP ZHVI and smoothed, seasonally adjusted ZORI feeds supplies its
+entire current history. A revised August rent and a new November rent therefore
+come from the same file. The first refresh after upgrading should include all
+four feeds. Use the regular command above. No manual Parquet edits are needed.
+
+The usual `--report` lists the end month and revision counts for each verified
+Zillow source from that attempt, including newly missing and backfilled values.
+A removed value stays missing. A removed ZIP remains in the archived release
+and drops out of that feed's active data. Review changes in
+`output/coverage/<source_id>_latest_verified_history.json`. The
+[Zillow history policy](docs/source_definitions_and_methods.md#zillow-full-history-refresh)
+explains the coverage limits and audit checks.
 
 For an optional Zillow-only update, select all four sources together:
 
@@ -864,10 +866,8 @@ For an optional Zillow-only update, select all four sources together:
 
 This selects county and postal-ZIP prices (`zhvi`) and active smoothed,
 seasonally adjusted rents (`zori_smoothed_sa`), then rebuilds and validates
-DuckDB and updates the saved exports. Existing observations remain unchanged;
-only eligible later months are appended. A successful check with no newer
-provider months adds no observations. The source group does not select Redfin,
-HDIS, or other sources with unresolved refresh requirements.
+DuckDB and updates the saved exports. A release can change past values even
+when its final month stays the same. The group excludes other providers.
 Zillow refresh rejects `--start-date` and `--end-date`, since those rebuild
 filters could truncate accepted history; filter queries or exports afterward.
 
@@ -1203,8 +1203,8 @@ The maintainer installs the pulled code's requirements. **Windows PowerShell:**
 The maintainer then builds the intended database using the
 [build and refresh guide](docs/database_build_and_refresh.md). The command
 depends on the change and available source inputs. Redfin county uses its
-validated successor download; Zillow price/rent updates preserve accepted
-history and append eligible months. Other sources and finance products can
+validated successor download. Zillow prices and rents use one complete
+release per source. Other sources and finance products can
 still require manual action. Report the actual updated sources and coverage;
 code 2 does not mean every source is current.
 

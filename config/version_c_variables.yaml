@@ -783,6 +783,7 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated mortgaged-owner value less the matching PMMS 20-year debt
       sensitivity; never relabeled as canonical calibrated equity.
 
@@ -802,6 +803,7 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated all-owner value less the matching PMMS 20-year debt
       sensitivity; never relabeled as canonical calibrated equity.
 
@@ -821,6 +823,7 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated mortgaged-owner value less the matching PMMS 25-year debt
       sensitivity; never relabeled as canonical calibrated equity.
 
@@ -840,6 +843,7 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated all-owner value less the matching PMMS 25-year debt
       sensitivity; never relabeled as canonical calibrated equity.
 
@@ -859,6 +863,7 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated mortgaged-owner value less the matching PMMS 30-year debt
       sensitivity; never relabeled as canonical calibrated equity.
 
@@ -878,5 +883,6 @@ variables:
     expected_value_policy: populated_when_matched_value_hpi_and_scenario_debt_available
     transformation_id: version_c_hpi_updated_pmms_equity_v1
     methodological_notes: >-
+      For new v3 cutoffs both ZHVI endpoints use one statewide release retrieved by the cutoff.
       HPI-updated all-owner value less the matching PMMS 30-year debt
       sensitivity; never relabeled as canonical calibrated equity.

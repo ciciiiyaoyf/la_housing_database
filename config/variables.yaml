@@ -826,14 +826,13 @@ variables:
   smoothing: smoothed
   transformation: wide-to-long and month-end normalization
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval; preserve accepted live DuckDB rows and append later calendar dates per series only
+  revision_policy: archive all releases and rebuild the full series from one verified release per source
   methodological_notes: >-
-    Middle-tier all-homes ZHVI product. Accepted values, nulls and original row
-    provenance remain unchanged. New approved geographies start after the
-    source-wide accepted endpoint; omitted geographies retain history. Historical
-    provider revisions and backfills remain raw-only. Cleaning requires existing
-    accepted DuckDB history. Finance B/C raw-snapshot inputs follow their separate
-    methodology and are not rebuilt by this general-data append-only refresh.
+    Apply zillow_latest_verified_history_v1 to all dates, including backfills,
+    revised nulls and newly approved geographies. Audit coverage changes against
+    DuckDB. Do not carry omitted ZIPs or earlier values into the current series.
+    Middle-tier all-homes ZHVI. Use the accepted county release for finance B
+    and only cutoff-eligible inputs for new finance C partitions.
 - variable_id: zori_smoothed_sa
   display_name: Zillow Observed Rent Index - smoothed seasonally adjusted
   definition: Typical observed market-rate rent for all homes plus multifamily with smoothing and seasonal adjustment
@@ -847,14 +846,13 @@ variables:
   smoothing: smoothed
   transformation: wide-to-long and month-end normalization
   missing_value_policy: preserve null without substitution
-  revision_policy: archive every retrieval; preserve accepted live DuckDB rows and append later calendar dates per series only
+  revision_policy: archive all releases and rebuild the full series from one verified release per source
   methodological_notes: >-
-    Sole active rent index; exposed as zori in analytical panels. Accepted values,
-    nulls and original row provenance remain unchanged. New approved geographies
-    start after the source-wide accepted endpoint; omitted geographies retain
-    history. Historical provider revisions and backfills remain raw-only.
-    Cleaning requires existing accepted DuckDB history; archived NSA products
-    remain excluded.
+    Apply zillow_latest_verified_history_v1 to all dates, including backfills,
+    revised nulls and newly approved geographies. Audit coverage changes against
+    DuckDB. Do not carry omitted ZIPs or earlier values into the current series.
+    Sole active rent index, exposed as zori in analytical panels.
+    Archived NSA products remain excluded.
 - variable_id: redfin_zip_homes_sold_rolling_3m
   display_name: Redfin ZIP homes sold - rolling 3 months
   definition: Closed home sales observed over an overlapping three-calendar-month window
@@ -3895,7 +3893,7 @@ variables:
   smoothing: "ZORI smoothing plus overlapping ACS five-year survey windows"
   transformation: "match only the exact December 31 ZORI YoY observation to the ACS ending year and multiply by the lower structural exposure bound"
   missing_value_policy: "preserve null unless both same-date inputs are finite and the exposure bound is in [0,1]"
-  revision_policy: recompute from accepted append-only Zillow observations and same-vintage ACS inputs
+  revision_policy: recompute from one verified full history per Zillow source and same-vintage ACS inputs
   methodological_notes: "This annual exposure-scaled sensitivity is not observed rent growth within legally noncontrolled units. It does not identify controlled and noncontrolled rent changes separately, does not carry ACS estimates into other months, and does not populate the exact exposure_adjusted_noncontrolled_rent_growth target."
   observed_constructed_proxy_or_scenario: "constructed structural sensitivity bound"
   is_observed: false
@@ -3918,7 +3916,7 @@ variables:
   smoothing: "ZORI smoothing plus overlapping ACS five-year survey windows"
   transformation: "match only the exact December 31 ZORI YoY observation to the ACS ending year and multiply by the upper structural exposure bound"
   missing_value_policy: "preserve null unless both same-date inputs are finite and the exposure bound is in [0,1]"
-  revision_policy: recompute from accepted append-only Zillow observations and same-vintage ACS inputs
+  revision_policy: recompute from one verified full history per Zillow source and same-vintage ACS inputs
   methodological_notes: "This annual exposure-scaled sensitivity is not observed rent growth within legally noncontrolled units. If ZORI growth is negative, numeric ordering of the products reverses even though the exposure inputs remain lower/upper bounds. It does not carry ACS estimates into other months or populate the exact exposure_adjusted_noncontrolled_rent_growth target."
   observed_constructed_proxy_or_scenario: "constructed structural sensitivity bound"
   is_observed: false
@@ -5684,12 +5682,12 @@ variables:
   unit: fraction
   native_frequency: monthly
   final_frequency: monthly
-  geography: county
+  geography: county|postal_zip
   seasonal_adjustment: inherited from ZHVI
   smoothing: inherited from ZHVI
   transformation: exact one-month percent change
   missing_value_policy: require current and prior value
-  revision_policy: rebuild with source vintages
+  revision_policy: recompute with exact calendar month ends from one verified full release per Zillow source
   methodological_notes: Constructed from active SA ZHVI.
   is_observed: false
   is_constructed: true
@@ -5701,12 +5699,12 @@ variables:
   unit: fraction
   native_frequency: monthly
   final_frequency: monthly
-  geography: county
+  geography: county|postal_zip
   seasonal_adjustment: inherited from ZHVI
   smoothing: inherited from ZHVI
   transformation: exact twelve-month percent change
   missing_value_policy: require current and lagged value
-  revision_policy: rebuild with source vintages
+  revision_policy: recompute with exact calendar month ends from one verified full release per Zillow source
   methodological_notes: Constructed from active SA ZHVI.
   is_observed: false
   is_constructed: true
@@ -5718,12 +5716,12 @@ variables:
   unit: fraction
   native_frequency: monthly
   final_frequency: monthly
-  geography: county
+  geography: county|postal_zip
   seasonal_adjustment: inherited from SA ZORI
   smoothing: inherited from ZORI
   transformation: exact one-month percent change
   missing_value_policy: require current and prior value
-  revision_policy: rebuild with source vintages
+  revision_policy: recompute with exact calendar month ends from one verified full release per Zillow source
   methodological_notes: Constructed only from zori_smoothed_sa.
   is_observed: false
   is_constructed: true
@@ -5735,12 +5733,12 @@ variables:
   unit: fraction
   native_frequency: monthly
   final_frequency: monthly
-  geography: county
+  geography: county|postal_zip
   seasonal_adjustment: inherited from SA ZORI
   smoothing: inherited from ZORI
   transformation: exact twelve-month percent change
   missing_value_policy: require current and lagged value
-  revision_policy: rebuild with source vintages
+  revision_policy: recompute with exact calendar month ends from one verified full release per Zillow source
   methodological_notes: Constructed only from zori_smoothed_sa.
   is_observed: false
   is_constructed: true
@@ -5808,7 +5806,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: matched-month positive-value ratio; preserve missing component months
   missing_value_policy: require positive ZHVI and positive ZORI; otherwise null
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Canonical Zillow/Zillow version. It is a valuation ratio, not a cap rate, and must never be spliced with a future rebased FHFA/ZORI version.
   observed_constructed_proxy_or_scenario: derived observed
   is_observed: false
@@ -5827,7 +5825,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: matched-month positive-value inverse of price_to_rent_ratio_zillow
   missing_value_policy: require positive ZHVI and positive ZORI; otherwise null
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Gross implied asking-rent yield before vacancy, operating costs, taxes, insurance, financing, and other expenses; not a net cap rate.
   observed_constructed_proxy_or_scenario: derived observed
   is_observed: false
@@ -6563,7 +6561,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact calendar-twelve-month positive-value log difference multiplied by 100
   missing_value_policy: require positive current and exact-calendar lagged ZHVI; preserve source gaps
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Document-required long-horizon home-price momentum; distinct from the legacy fractional zhvi_growth_yoy field.
   is_observed: false
   is_constructed: true
@@ -6582,7 +6580,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact calendar-three-month positive-value log difference multiplied by 400
   missing_value_policy: require positive current and exact-calendar lagged ZHVI; preserve source gaps
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Document-required short-horizon home-price turning-point measure.
   is_observed: false
   is_constructed: true
@@ -6601,7 +6599,7 @@ variables:
   smoothing: inherited from ZORI
   transformation: exact calendar-twelve-month positive-value log difference multiplied by 100
   missing_value_policy: require positive current and exact-calendar lagged active ZORI; preserve source gaps without substitution
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Uses only the sole active all-homes-plus-multifamily smoothed seasonally adjusted ZORI product.
   is_observed: false
   is_constructed: true
@@ -6620,7 +6618,7 @@ variables:
   smoothing: inherited from ZORI
   transformation: exact calendar-three-month positive-value log difference multiplied by 400
   missing_value_policy: require positive current and exact-calendar lagged active ZORI; preserve source gaps without substitution
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Document-required short-horizon rent turning-point measure using the sole active ZORI product.
   is_observed: false
   is_constructed: true
@@ -6639,7 +6637,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact calendar-one-month positive-ratio log difference
   missing_value_policy: require positive ratios in both exact matched months; preserve source gaps
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: The source document requires retaining price-to-rent change but does not choose a horizon; one-month and twelve-month log changes are maintained as explicit project assumptions pending mentor confirmation.
   is_observed: false
   is_constructed: true
@@ -6658,7 +6656,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact calendar-twelve-month positive-ratio log difference
   missing_value_policy: require positive ratios in both exact matched months; preserve source gaps
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Longer-horizon companion to the one-month price-to-rent change; the two horizons make the otherwise unspecified document requirement explicit.
   is_observed: false
   is_constructed: true
@@ -6677,7 +6675,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-month positive-ratio log difference against Los Angeles County
   missing_value_policy: require positive ZIP and Los Angeles County ratios in the same month; preserve nulls
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Positive values indicate a ZIP valued more highly relative to rent than Los Angeles County overall; postal ZIPs are never relabeled Census ZCTAs.
   is_observed: false
   is_constructed: true
@@ -6793,7 +6791,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations; do not average only available peers
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Reported only on the Los Angeles County row; positive means LA home-price momentum exceeds the complete peer set.
   is_observed: false
   is_constructed: true
@@ -6812,7 +6810,7 @@ variables:
   smoothing: inherited from ZHVI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Primary short-horizon relative home-price performance measure; no population weighting is used.
   is_observed: false
   is_constructed: true
@@ -6831,7 +6829,7 @@ variables:
   smoothing: inherited from active ZORI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations from the sole active ZORI product
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Reported only on the Los Angeles County row; no population weighting or available-peer substitution.
   is_observed: false
   is_constructed: true
@@ -6850,7 +6848,7 @@ variables:
   smoothing: inherited from active ZORI
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require LA and all seven peer observations from the sole active ZORI product
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Primary short-horizon relative rent performance measure; no population weighting is used.
   is_observed: false
   is_constructed: true
@@ -6888,7 +6886,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-date LA-minus-seven-peer equal-weight benchmark
   missing_value_policy: require positive matched ZHVI/ZORI ratios for LA and all seven peers
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Kept separate from momentum and tightness rather than folded into one composite.
   is_observed: false
   is_constructed: true
@@ -6907,7 +6905,7 @@ variables:
   smoothing: 24-month rolling window
   transformation: exact-calendar one-month log changes followed by a complete 24-observation population SD window
   missing_value_policy: require 24 consecutive nonmissing monthly log changes; never bridge a missing month
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: The monthly rolling measure is retained at quarter end as an input to the frozen ZIP regime model; postal ZIPs are not Census ZCTAs.
   is_observed: false
   is_constructed: true
@@ -7197,7 +7195,7 @@ variables:
   smoothing: inherited from Zillow components
   transformation: exact-month many-to-one reference join
   missing_value_policy: preserve a missing county ratio
-  revision_policy: recompute from accepted append-only Zillow observations on each harmonization run
+  revision_policy: recompute from one verified full history per Zillow source on each harmonization run
   methodological_notes: Reference input only; it is not a ZIP observation or a cap rate.
   is_observed: false
   is_constructed: true

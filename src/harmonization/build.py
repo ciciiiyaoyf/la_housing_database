@@ -497,27 +497,28 @@ def _slow_frequency_panels(
     annual_sales["year_end"] = (
         annual_sales["date"].dt.to_period("Y").dt.to_timestamp("Y")
     )
+    # A December row from another series does not prove that December ZHVI
+    # is available. GroupBy.last would otherwise pick an earlier home value.
+    annual_sales["zhvi"] = annual_sales["zhvi"].where(
+        annual_sales["date"].eq(annual_sales["year_end"])
+    )
     annual_sales = (
         annual_sales.groupby("year_end", as_index=False)
         .agg(
             homes_sold_annual=("homes_sold", "sum"),
             homes_sold_months_reported=("homes_sold", "count"),
             zhvi_year_end=("zhvi", "last"),
-            latest_month=("date", lambda values: values.max().month),
         )
     )
     annual_sales.loc[
         annual_sales["homes_sold_months_reported"].lt(12),
         "homes_sold_annual",
     ] = pd.NA
-    annual_sales.loc[
-        annual_sales["latest_month"].ne(12), "zhvi_year_end"
-    ] = pd.NA
     annual_sales = annual_sales.loc[
         annual_sales[["homes_sold_annual", "zhvi_year_end"]]
         .notna()
         .any(axis=1)
-    ].drop(columns="latest_month")
+    ]
     county = county.merge(annual_sales, on="year_end", how="outer").sort_values(
         "year_end"
     )
@@ -532,9 +533,10 @@ def _slow_frequency_panels(
     county["fhfa_hpi_growth_yoy"] = county[
         "fhfa_hpi_la_county_all_transactions_nsa_annual"
     ].pct_change(1, fill_method=None)
+    consecutive = pd.to_datetime(county["year_end"]).dt.year.diff().eq(1)
     county["zhvi_growth_yoy_year_end"] = county["zhvi_year_end"].pct_change(
         1, fill_method=None
-    )
+    ).where(consecutive)
     county["fhfa_vs_zhvi_growth_gap_yoy"] = (
         county["fhfa_hpi_growth_yoy"] - county["zhvi_growth_yoy_year_end"]
     )
@@ -1076,7 +1078,7 @@ def _calculated_zip_yoy(
     panel: pd.DataFrame, level_column: str
 ) -> pd.Series:
     prior = panel[["date", "postal_zip", level_column]].copy()
-    prior["date"] = prior["date"] + pd.DateOffset(years=1)
+    prior["date"] = prior["date"] + pd.offsets.MonthEnd(12)
     prior = prior.rename(columns={level_column: "_prior"})
     aligned = panel[["date", "postal_zip", level_column]].merge(
         prior, on=["date", "postal_zip"], how="left", sort=False
@@ -1099,7 +1101,8 @@ def _calculated_zip_growth(
     """
 
     prior = panel[["date", "postal_zip", level_column]].copy()
-    prior["date"] = prior["date"] + pd.DateOffset(months=months)
+    # A day-preserving offset would align April 30 with May 30 and miss May 31.
+    prior["date"] = prior["date"] + pd.offsets.MonthEnd(months)
     prior = prior.rename(columns={level_column: "_prior"})
     aligned = panel[["date", "postal_zip", level_column]].merge(
         prior, on=["date", "postal_zip"], how="left", sort=False
@@ -3110,7 +3113,9 @@ def build_analytical_outputs(
                 "output_rows": len(zip_panel),
                 "description": (
                     "Pivot postal-ZIP observations while retaining partial-coverage "
-                    "rows; calculate exact-calendar Zillow growth, positive-only "
+                    "rows. Match calendar month ends for one- and twelve-month "
+                    "Zillow fractional growth and twelve-month Redfin ZIP percentage "
+                    "changes, including leap February. Compute positive-only "
                     "price-to-rent and gross-yield fields, and canonical sale-price "
                     "closing-cost scenarios without filling source gaps."
                 ),
@@ -3169,6 +3174,8 @@ def build_analytical_outputs(
                 ),
                 "description": (
                     "Pivot state, metro, annual county, and native CoC controls. "
+                    "Use only December 31 ZHVI for county year-end values and "
+                    "require consecutive Decembers for annual growth. "
                     "Also pivot annual Census-ZCTA controls while preserving the "
                     "ZCTA identifier as Census geography rather than postal ZIP. "
                     "Except for the explicitly authorized and flagged California "
@@ -3330,7 +3337,7 @@ def build_analytical_outputs(
                 "input_file": (
                     "data/clean/census_acs_5year_b25032.parquet|"
                     "data/clean/census_acs_5year_b25127.parquet|"
-                    "data/clean/zillow_zori_county.parquet"
+                    "data/clean/zillow_county_zori_smoothed_sa.parquet"
                 ),
                 "output_file": "data/final/county_annual_controls.parquet",
                 "input_rows_or_shape": (

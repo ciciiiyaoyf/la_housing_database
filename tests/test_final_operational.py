@@ -28,6 +28,37 @@ def metric(spec, rmse, **changes):
                 rmse=rmse, mae=rmse*.8, direction_accuracy=.8, stable_all=True) | changes
 
 
+def test_rent_review_uses_calendar_neighbors_and_checksums_in_each_live_training_window():
+    def observation(geo, month, digest, value=2500.0):
+        return dict(geo_id=geo, month=pd.Period(month, "M"), variable_id="zori_smoothed_sa",
+                    value=value, source_id="zillow_zip_zori_smoothed_sa", checksum_sha256=digest*64,
+                    source_filename=f"snapshot_{month}.csv")
+
+    facts = pd.DataFrame([
+        observation("ZIP_91011", "2026-08", "a"),
+        observation("ZIP_91011", "2026-09", "a", 4600.0),  # Same content, another retrieval.
+        observation("ZIP_00123", "2026-10", "b"),
+        observation("ZIP_00123", "2026-09", "a"),
+        observation("ZIP_00123", "2026-11", "b"),
+        observation("ZIP_90265", "2026-07", "a"),
+        observation("ZIP_90265", "2026-08", "b", np.nan),
+        observation("ZIP_90265", "2026-09", "b"),
+        observation("COUNTY_06037", "2026-08", "a"),
+        observation("COUNTY_06037", "2026-09", "b"),
+    ])
+    boundaries = operational.rent_release_boundaries(facts)
+    assert boundaries == {"ZIP_00123": (pd.Period("2026-10", "M"),)}
+    choice = SimpleNamespace(outcome="r", geo_id="ZIP_00123", train_start="2026-09")
+    assert operational.crosses_rent_release(boundaries, choice, "2026-10")
+    assert not operational.crosses_rent_release(boundaries, choice, "2026-09")
+    assert not operational.crosses_rent_release(boundaries, choice, "")
+    choice.outcome = "p"
+    assert not operational.crosses_rent_release(boundaries, choice, "2026-11")
+    choice.outcome, choice.train_start = "r", "2026-10"
+    assert not operational.crosses_rent_release(boundaries, choice, "2026-11")
+    assert not operational.rent_release_boundaries(facts.assign(checksum_sha256="c"*64))
+
+
 def test_ranking_never_uses_retrospective_or_unmatched_candidates():
     metrics = pd.DataFrame([
         metric("M3_price", 10.), metric("M2_price", 12.), metric("M1_price", 14.),

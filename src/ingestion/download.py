@@ -20,6 +20,7 @@ from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import append_csv, sha256_file
 from src.cleaning.acs import ACS_API_REQUEST_COLUMN_OVERRIDES, ACS_TABLE_MAP
 from src.cleaning.ahs_table_creator import SOURCE_ID as AHS_TABLE_CREATOR_SOURCE_ID
+from src.cleaning.macro_rates import FRED_XLSX_METHOD, RATE_SERIES, read_fred_rates
 from src.cleaning.sipp import SOURCE_IDS as SIPP_SOURCE_IDS
 from src.cleaning.sipp import published_release_date as sipp_published_release_date
 from src.geography.comparable_counties import (
@@ -187,6 +188,20 @@ def _write_response(response: requests.Response, temp_path: Path, chunk_bytes: i
         for chunk in response.iter_content(chunk_size=chunk_bytes):
             if chunk:
                 handle.write(chunk)
+
+
+def _fred_workbook_url(source: SourceConfig, response: requests.Response) -> str | None:
+    """Only a denied public FRED CSV export may select the same-series Excel export."""
+    if source.source_id not in RATE_SERIES or response.status_code != 403:
+        return None
+    series, _, frequency, _ = RATE_SERIES[source.source_id]
+    graph = "https://fred.stlouisfed.org/graph/fredgraph"
+    csv_url = f"{graph}.csv?id={series}"
+    if (source.file_format != "csv" or source.native_frequency != frequency
+            or source.series_ids != (series,) or source.download_url != csv_url
+            or response.url != csv_url or response.history or "WWW-Authenticate" in response.headers):
+        return None
+    return f"{graph}.xlsx?id={series}"
 
 
 def _latest_bps_url(source: SourceConfig) -> str:
@@ -1158,15 +1173,37 @@ def download_source(
                 timeout=int(config.pipeline["request_timeout_seconds"]),
                 headers=request_headers,
             ) as response:
-                _write_response(
-                    response,
-                    temp_path,
-                    int(config.pipeline["download_chunk_bytes"]),
+                workbook_url = _fred_workbook_url(source, response)
+                if not workbook_url:
+                    _write_response(response, temp_path, int(config.pipeline["download_chunk_bytes"]))
+                    disposition = response.headers.get("Content-Disposition", "")
+            if workbook_url:
+                logger.info("%s public CSV returned 403. Checking the official FRED Excel export.", source.source_id)
+                resolved_download_url = workbook_url
+                extension = ".xlsx"
+                original_filename = Path(urlparse(workbook_url).path).name
+                with requests.get(
+                    workbook_url, stream=True, allow_redirects=False,
+                    timeout=int(config.pipeline["request_timeout_seconds"]), headers=request_headers,
+                ) as response:
+                    if response.status_code != 200:
+                        response.raise_for_status()
+                        raise ValueError(f"Unexpected FRED workbook HTTP status {response.status_code}")
+                    _write_response(response, temp_path, int(config.pipeline["download_chunk_bytes"]))
+                    disposition = response.headers.get("Content-Disposition", "")
+                dates, _, _, updated = read_fred_rates(
+                    temp_path, source.source_id, retrieved_at.isoformat(), workbook=True,
                 )
-                disposition = response.headers.get("Content-Disposition", "")
-                match = re.search(r'filename="?([^";]+)', disposition)
-                if match:
-                    original_filename = match.group(1).strip()
+                request_metadata = {
+                    "retrieval_method": FRED_XLSX_METHOD,
+                    "source_last_updated": updated, "provider_last_updated": updated,
+                    "response_first_observation": dates.min().date().isoformat(),
+                    "response_latest_observation": dates.max().date().isoformat(),
+                    "response_observation_count": len(dates),
+                }
+            match = re.search(r'filename="?([^";]+)', disposition)
+            if match:
+                original_filename = match.group(1).strip()
         if source.file_format in {"zip", "xlsx"}:
             if temp_path.read_bytes()[:2] != b"PK":
                 raise ValueError(

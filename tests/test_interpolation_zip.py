@@ -16,7 +16,17 @@ def test_postgap_schedule_requires_anchor_and_realized_target():
         "2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07"]
     assert len(module.postgap_origins("2026-10",6)) == 6
     assert module.postgap_origins("2026-10",12) == []
+    assert list(map(str, module.postgap_origins("2026-11", 12))) == ["2025-11"]
     assert module.postgap_origins("2025-12",3) == []
+
+
+def test_postgap_description_uses_actual_twelve_month_comparisons_and_target_limit():
+    metrics = pd.DataFrame({"horizon": [3, 12, 12], "paired_origins": [5, 0, 0]})
+    assert "0 matched 12-month pairs" in module.postgap_description(metrics, "2026-10")
+    metrics.loc[1, "paired_origins"] = 1
+    description = module.postgap_description(metrics, pd.Period("2026-11", "M"))
+    assert "through 2026-11" in description
+    assert "1 matched 12-month pair " in description
 
 
 def synthetic_panel():
@@ -78,6 +88,16 @@ def test_matched_metrics_keep_unstable_errors_and_report_stability():
     assert not result.imputed_stable_all
     assert result.imputed_stable_origins == 1
     assert result.comparison_status == "complete_matched_origins"
+
+
+def test_postgap_rent_review_summarizes_only_the_origins_in_the_cell():
+    rows = paired_rows().assign(outcome="r")
+    rows["rent_join_review_flag"] = rows.origin.eq("2025-12")
+    targets = requested().assign(outcome="r")
+    assert module.paired_metrics(rows, targets).iloc[0].rent_join_review_flag
+    assert not module.paired_metrics(rows.iloc[:2], targets).iloc[0].rent_join_review_flag
+    assert not module.paired_metrics(rows, targets.assign(horizon=6)).iloc[0].rent_join_review_flag
+    assert not module.paired_metrics(pd.DataFrame(), targets).iloc[0].rent_join_review_flag
 
 
 def test_missing_pair_is_explicit_and_twelve_month_result_stays_pending():

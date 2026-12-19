@@ -22,12 +22,12 @@ ZILLOW_SOURCES = (
 )
 
 
-def test_zillow_group_selects_exactly_four_active_append_only_sources():
+def test_zillow_group_selects_exactly_four_latest_history_sources():
     config = load_config()
     selected = config.selected_sources("zillow")
     assert tuple(source.source_id for source in selected) == ZILLOW_SOURCES
     assert all(source.enabled and source.auto_download for source in selected)
-    assert all(zillow_history_policy(config, source.source_id) == "append_only" for source in selected)
+    assert all(zillow_history_policy(config, source.source_id) == "latest_verified_history" for source in selected)
     assert not set(ZILLOW_SOURCES).intersection(config.pipeline.get("source_refresh_review_holds", {}))
     for source in selected:
         assert config.selected_sources(source.source_id) == (source,)
@@ -135,13 +135,13 @@ def project_config():
 
 @pytest.mark.parametrize("source_filter", [None, "zillow", *ZILLOW_SOURCES])
 @pytest.mark.parametrize("bound", ["start_date", "end_date"])
-def test_append_refresh_date_guard_covers_group_individual_and_all(project_config, source_filter, bound):
+def test_history_refresh_date_guard_covers_group_individual_and_all(project_config, source_filter, bound):
     dates = {"start_date": None, "end_date": None, bound: "2026-01-01"}
     with pytest.raises(ValueError, match="would truncate accepted history"):
         validate_zillow_refresh_dates(project_config, source_filter, **dates)
 
 
-def test_append_refresh_date_guard_without_bounds_needs_no_config_attributes():
+def test_history_refresh_date_guard_without_bounds_needs_no_config_attributes():
     # Existing callers and lightweight fixtures without bounds remain unchanged.
     validate_zillow_refresh_dates(object(), "zillow", None, None)
 

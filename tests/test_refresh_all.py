@@ -137,6 +137,86 @@ def test_failed_combined_build_keeps_live_database(candidate_refresh, monkeypatc
     assert publication["status"] == "failed"
 
 
+def test_rejected_build_restores_clean_and_final_parquets(candidate_refresh, monkeypatch):
+    config, live, summary, _ = candidate_refresh
+    clean = config.root / "data/clean/zillow_zip_zhvi.parquet"
+    panel = config.root / "data/final/zip_monthly_panel.parquet"
+    new_table = panel.with_name("nine_constructions.parquet")
+    for path in (clean, panel):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"value": [1.0]}).to_parquet(path)
+    before = [p.read_bytes() for p in (clean, panel)]
+
+    def prepare(settings):
+        with refresh_all._Checkpoint(settings.root, "zillow_zip_zhvi"):
+            pd.DataFrame({"value": [2.0]}).to_parquet(clean)
+        return summary
+
+    def rebuild(settings):
+        for path in (panel, new_table):
+            pd.DataFrame({"value": [2.0]}).to_parquet(path)
+
+    def reject(settings):
+        assert pd.read_parquet(clean).equals(pd.read_parquet(panel))
+        raise ValueError("Rejected candidate")
+
+    monkeypatch.setattr(refresh_all, "refresh_sources_independently", prepare)
+    monkeypatch.setattr(refresh_all, "build_analytical_outputs", rebuild)
+    monkeypatch.setattr(refresh_all, "run_qa", reject)
+    with pytest.raises(ValueError, match="Rejected candidate"):
+        refresh_all.refresh_all_sources(config)
+    assert [p.read_bytes() for p in (clean, panel)] == before
+    assert not new_table.exists()
+    refresh_all.assert_no_pending_source_checkpoints(config.root, live)
+
+
+def test_replaced_cleaning_method_retires_only_its_current_pointer(tmp_path):
+    def event(sid, method):
+        return {"source_id": sid, "transformation_id": method, "executed_at": "2026-12-01T00:00:00Z"}
+    record_transformations(tmp_path, [event("a", "old"), event("b", "old")], "cleaning")
+    record_transformations(tmp_path, [event("a", "panel")], "harmonization")
+    current = record_transformations(tmp_path, [event("a", "rebuild")], "cleaning",
+                                     replaced_source_ids={"a", "b"})
+    assert set(zip(current.source_id, current.transformation_id)) == {
+        ("a", "rebuild"), ("b", "old"), ("a", "panel"),
+    }
+    assert len(pd.read_csv(tmp_path / "metadata/transformation_history.csv")) == 4
+
+
+def test_zillow_release_qa_rejects_mixed_vintage_and_stale_parquet(tmp_path):
+    from src.cleaning.common import OBSERVATION_COLUMNS
+    from src.validation.qa import _zillow_release_failures
+
+    sid = "zillow_zip_zori_smoothed_sa"
+    config = SimpleNamespace(root=tmp_path, pipeline={
+        "database_path": "check.duckdb", "source_history_update_policies": {sid: "latest_verified_history"},
+    })
+    frame = pd.DataFrame({
+        "source_id": sid, "geo_id": "ZIP_91011", "variable_id": "zori_smoothed_sa",
+        "observation_date": pd.to_datetime(["2026-08-31", "2026-11-30"]),
+        "value": [4332.42557, 4600.0], "source_filename": "current.csv",
+        "retrieved_at": "2026-12-16T16:00:00Z", "source_vintage": "2026-12-16",
+        "checksum_sha256": "a" * 64,
+    }).reindex(columns=OBSERVATION_COLUMNS)
+    clean = tmp_path / f"data/clean/{sid}.parquet"
+    fact = tmp_path / "data/final/fact_housing_observation.parquet"
+    for path in (clean, fact):
+        path.parent.mkdir(parents=True)
+        frame.to_parquet(path, index=False)
+    with duckdb.connect(str(tmp_path / "check.duckdb")) as con:
+        con.execute("CREATE SCHEMA clean; CREATE SCHEMA analytics")
+        for name in (f"clean.{sid}", "analytics.fact_housing_observation"):
+            con.execute(f"CREATE TABLE {name} AS SELECT * FROM read_parquet(?)", [str(clean)])
+    assert _zillow_release_failures(config).empty
+    frame.loc[0, "value"] = 6746.805556
+    frame.to_parquet(clean, index=False)
+    assert "clean Parquet" in _zillow_release_failures(config).iloc[0].detail
+    with duckdb.connect(str(tmp_path / "check.duckdb")) as con:
+        con.execute("UPDATE analytics.fact_housing_observation SET source_filename='old.csv' "
+                    "WHERE observation_date = '2026-08-31'")
+    assert "one complete release" in _zillow_release_failures(config).iloc[0].detail
+
+
 def test_changed_retained_month_stops_publication(candidate_refresh, monkeypatch):
     config, live, summary, calls = candidate_refresh
     summary.retained_county_months = ("2015-04",)

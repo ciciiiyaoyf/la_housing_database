@@ -22,7 +22,32 @@ FAMILIES = {"M1", "M2", "M3", "M4", "M8"}
 ISSUE_DATE = "2026-12-10"
 ISSUE_MONTH = "2026-12"
 MARCH = pd.Period("2027-03", "M")
-RENT_JOIN_FLAGS = {"ZIP_90265", "ZIP_90290", "ZIP_90604", "ZIP_91011"}
+
+
+def rent_release_boundaries(facts):
+    """Index the second month of each consecutive observed ZIP rent pair from different files.
+
+    Use the live manifest-checked facts returned by load_live_panels. Downloading
+    identical file contents again does not create a new rent series.
+    """
+    rent = facts.loc[
+        facts.geo_id.str.startswith("ZIP_") & facts.variable_id.eq(ALIASES["r"]) & facts.value.notna(),
+        ["geo_id", "month", "source_id", "checksum_sha256"],
+    ].sort_values(["geo_id", "month"])
+    rent["checksum_sha256"] = rent["checksum_sha256"].str.lower()
+    previous = rent.groupby("geo_id", sort=False).shift()
+    changed = rent.month.eq(previous.month + 1) & (
+        rent.source_id.ne(previous.source_id) | rent.checksum_sha256.ne(previous.checksum_sha256)
+    )
+    return rent.loc[changed].groupby("geo_id", sort=False).month.agg(tuple).to_dict()
+
+
+def crosses_rent_release(boundaries, choice, origin):
+    """Both rent months must be inside this model's training window."""
+    if choice.outcome != "r" or not origin:
+        return False
+    start, end = pd.Period(choice.train_start, "M"), pd.Period(origin, "M")
+    return any(start < month <= end for month in boundaries.get(choice.geo_id, ()))
 
 
 def _hash(path):
@@ -211,6 +236,7 @@ def run(database: Path, source: Path, config_path: Path, output: Path, *, issue_
     if not frozen.outcome.isin(["p", "r"]).all():
         raise ValueError("Native ZIP inventory and sales are outside this operational task")
     panels, flat, provenance, compared = load_live_panels(database, source, sorted(frozen.geo_id.unique()), issue_date=issue_date)
+    rent_boundaries = rent_release_boundaries(provenance)
     evaluate = CurrentEvaluator(panels, config, issue_date=issue_date, example_target=str(target_period))
     flat.to_csv(output/"model_panel.csv", index=False)
     provenance.to_csv(output/"input_values_and_provenance.csv", index=False)
@@ -226,6 +252,9 @@ def run(database: Path, source: Path, config_path: Path, output: Path, *, issue_
             attempts.append(dict(geo_id=original.geo_id, outcome=original.outcome, selection_horizon=original.horizon,
                                  train_start=original.train_start, **attempt))
         first = history[0]
+        review_rent = crosses_rent_release(
+            rent_boundaries, original, result["origin"] if candidate is not None else first["current_origin"]
+        )
         entry = dict(geo_level="zip", geo_id=original.geo_id, outcome=original.outcome, selection_horizon=original.horizon,
                      original_spec_id=original.spec_id, original_source_spec_id=original.source_spec_id,
                      original_estimator=original.estimator, original_validation_rmse=original.rmse,
@@ -236,8 +265,8 @@ def run(database: Path, source: Path, config_path: Path, output: Path, *, issue_
                      issue_date=issue_date, issue_month=str(issue_month), untouched_future_test=False,
                      stata_verified=False, production_approved=False, native_zip_inventory=False,
                      fallback_applied=candidate is not None and candidate.validation_rank > 1,
-                     rent_join_review_flag=original.geo_id in RENT_JOIN_FLAGS and original.outcome == "r",
-                     rent_join_note="Previously identified rent-source join review flag; live values preserved" if original.geo_id in RENT_JOIN_FLAGS and original.outcome == "r" else "",
+                     rent_join_review_flag=review_rent,
+                     rent_join_note="Consecutive ZIP rent observations come from different releases." if review_rent else "",
                      operational_status="blocked_no_healthy_validation_candidate" if candidate is None else "available_stable_research_forecast")
         if candidate is None:
             entry.update(spec_id="", estimator="", fallback_rank=None, validation_rmse=None, current_failure="All eligible validation candidates failed current continuity or stability")
@@ -322,7 +351,7 @@ def run(database: Path, source: Path, config_path: Path, output: Path, *, issue_
                    limitations=["Validation has five origins per cell; later historical periods were already examined.",
                                 "Univariate benchmarks use their own native target endpoint; BVAR uses its latest complete joint endpoint.",
                                 "Internal gaps are never filled, skipped, or bypassed by restarting training.",
-                                "Existing rent join review flags are preserved for ZIP 90265, 90290, 90604 and 91011; no values are changed.",
+                                "ZIP rent flags identify consecutive observed training months from different releases. They do not change model selection or values.",
                                 "Forecasts at the selected horizon may refer to an elapsed target month; target_status states this explicitly.",
                                 "March forecasts use the same horizon-selected model beyond that horizon when necessary; no separate March ranking was conducted."])
     _json(output/"summary.json", summary)

@@ -353,16 +353,13 @@ Version B and adds or validates Version C for today's UTC cutoff.
 python run_system_refresh.py
 ```
 
-For the four active Zillow sources, each run preserves all accepted live DuckDB
-rows, nulls and provenance, and appends only dates after each existing series'
-stored calendar endpoint. A new approved geography can start only after the
-source-wide endpoint; an omitted geography retains its earlier history. Provider
-historical revisions and backfills remain in immutable raw archives and do not
-replace accepted observations. County/ZIP momentum, valuation and regime inputs
-are recomputed from these accepted facts and panels. The integrated runner
-also uses accepted county ZHVI for the eight general counties in
-[finance B/C](housing_finance_versions.md#routine-refresh). See the
-[Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh).
+Each Zillow feed supplies all months from one verified release. Revised rents,
+home values and nulls flow into growth, momentum, relative valuation and regime
+assignments. ZIP growth uses exact calendar month ends, including leap February.
+Missing lagged observations remain missing. The December year-end measure
+requires a reported December home value. See the
+[Zillow history policy](source_definitions_and_methods.md#zillow-full-history-refresh)
+and [finance B/C](housing_finance_versions.md#routine-refresh).
 
 Other sources retain their configured revision policies. Redfin can revise
 published history, while fixed normalization parameters and frozen regime centers
@@ -388,7 +385,7 @@ A mentor decision should not overwrite either convention silently. If either ass
 
 ## Interpretation and missingness cautions
 
-- ZHVI, ZORI, Redfin, and LAUS histories can be revised by their providers. The pipeline preserves raw vintages and records row lineage. The general Zillow sources preserve accepted history and append later dates; provider revisions do not overwrite existing Zillow rows.
+- ZHVI, ZORI, Redfin, and LAUS histories can change. The pipeline archives releases, records row provenance and rebuilds current Zillow series with historical revisions.
 - ZORI is a rent index, not rental inventory. Redfin active listings are for-sale listings and are not a tightness component in this specification.
 - PTR and relative valuation are price/rent comparisons, not operating-income yields or cap rates.
 - Postal ZIPs are not ZCTAs. County observations are never silently copied to ZIPs.

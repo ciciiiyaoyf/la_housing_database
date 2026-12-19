@@ -42,7 +42,7 @@ inputs and the working database separately from the Git checkout.
   Its unfiltered `--stage refresh` uses [refresh_sources.py](refresh_sources.py)
   to refresh sources independently, restore accepted generated products on a
   source failure, and retain held/manual sources with explicit actions. Normal
-  source rules and the four Zillow append-only policies run together. The
+  source rules and the four full-history Zillow policies run together. The
   combined candidate database must pass QA before replacing the live database;
   unresolved retained-source actions produce exit code 2. Targeted source/group
   refreshes retain strict failure behavior.
@@ -71,23 +71,18 @@ The general path is official files → immutable `data/raw/` → `data/clean/`
 observations → `data/final/` tables → local DuckDB → SQL analysis or optional exports. Configuration
 defines contracts; `metadata/` records provenance, variables, models, and transformations.
 
-For the four active Zillow sources, `cleaning/zillow_history.py` also reads the
-accepted observations and approved geography registry from the existing live
-DuckDB before cleaning. `cleaning/zillow.py` preserves every accepted row,
-including nulls and original provenance, and appends later calendar dates per
-source/variable/geography series. A new approved geography starts only after the
-source-wide accepted endpoint; missing provider geographies keep their accepted
-history. Overlapping provider revisions and backfills remain in immutable raw
-archives and do not replace accepted observations. The policy is configured in
-`config/pipeline.yaml` and recorded as
-`zillow_preserve_history_append_new_months_v1` in the transformation log.
-An absent database or absent accepted source history stops cleaning and requires
-explicit provisioning or restoration of the accepted working state; the latest
-raw file is not a substitute for that history.
+For each active Zillow source, `cleaning/zillow_history.py` reads prior DuckDB
+observations and the geography registry. `cleaning/zillow.py` stages every
+month of one release, checks coverage and records revisions and omissions.
+The clean receipt binds the download and Parquet checksums. The transformation
+log records `zillow_latest_verified_history_v1` for all rows. The full refresh
+checks that clean files, facts and database tables agree. If the combined build
+fails before publication, the source checkpoints restore clean and analytical
+Parquets. Historical raw files and attempted transformation events remain intact.
 
 The [monthly finance pipeline](housing_finance_monthly/pipeline.py) uses
-accepted DuckDB county ZHVI for the eight general counties and verified
-county archives for the rest of the state. [NMDB acquisition](housing_finance_monthly/nmdb.py)
+the accepted county ZHVI release for all 58 counties. The eight general counties
+must reconcile to DuckDB. [NMDB acquisition](housing_finance_monthly/nmdb.py)
 checks FHFA's published quarterly coverage and archives the original ZIP with
 a receipt for B. See [finance input and cutoff rules](../docs/housing_finance_versions.md#routine-refresh).
 

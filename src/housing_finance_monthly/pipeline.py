@@ -550,8 +550,8 @@ def _asset_lineage_rows(
         [*_LINEAGE_CONTEXT_COLUMNS, "input_role", "reference_date"]
     )
     if record.get("_point_provenance"):
-        # A ratio can use two different provider vintages. Preserve both,
-        # including their original dates even when only DuckDB retained them.
+        # Each HPI ratio must reference two actual county-month points from
+        # the same accepted release, including for the supplemental counties.
         points = frame[["county_fips", "month", "source_id", "source_vintage", "source_filename",
                         "checksum_sha256", "retrieved_at"]].rename(columns={"month": "reference_date"})
         result = result.merge(points, how="left", on=["county_fips", "reference_date"], validate="m:1")

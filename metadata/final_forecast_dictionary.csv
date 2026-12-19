@@ -1,4 +1,5 @@
 field_or_concept,definition
+rent_join_review_flag,"For ZIP rent outcomes, true if consecutive nonmissing ZORI months from the training start through the selected origin differ in source ID or SHA-256 checksum. Blocked choices use the first attempted origin. The diagnostic does not change values or rankings."
 fixed_lag,"Three lags of transformed series; distinct from forecast horizon."
 forecast_horizon,"Monthly recursive steps from the latest observation used rather than the request date."
 logdiff100,"100*(log(value_t)-log(value_t_minus_1)); strictly positive inputs and complete monthly calendar required."

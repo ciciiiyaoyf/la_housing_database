@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 
 from src.common.config import ProjectConfig
+from src.cleaning.zillow import ZILLOW_SOURCE_IDS
+from src.validation.retained_sources import _signature as _observation_signature
 from src.common.variable_metadata import validate_variable_metadata
 from src.features.derived import (
     APARTMENT_COMPLETION_PROXY_COLUMNS,
@@ -3603,6 +3605,26 @@ def _comparable_county_analytics_failures(
     )
 
 
+def _county_year_end_zhvi_failures(
+    county: pd.DataFrame, county_annual: pd.DataFrame
+) -> pd.DataFrame:
+    """Use the monthly December observation even if the prior annual row is absent."""
+    work = county_annual.loc[county_annual["geo_id"].eq("COUNTY_06037")].copy()
+    dates = pd.to_datetime(work["date"])
+    monthly = county.set_index("date")["zhvi"]
+    current = dates.map(monthly)
+    prior = (dates - pd.offsets.YearEnd(1)).map(monthly)
+    growth = (current / prior - 1.0).where(current.gt(0) & prior.gt(0))
+    return pd.concat([
+        _formula_mismatch_rows(work, name, expected, key_columns=["date", "geo_id"])
+        for name, expected in (
+            ("zhvi_year_end", current),
+            ("zhvi_growth_yoy_year_end", growth),
+            ("fhfa_vs_zhvi_growth_gap_yoy", work["fhfa_hpi_growth_yoy"] - growth),
+        )
+    ], ignore_index=True)
+
+
 def _zip_document_analytics_failures(
     zip_panel: pd.DataFrame, comparable_counties: pd.DataFrame
 ) -> pd.DataFrame:
@@ -3661,6 +3683,14 @@ def _zip_document_analytics_failures(
         ),
         "price_to_rent_ratio_zillow": expected_ratio,
     }
+    # Independently check the month-end joins against calendar-period lags.
+    for level in ("zhvi", "zori"):
+        expected[f"{level}_growth_mom"] = np.expm1(exact_calendar_log_momentum(
+            work, level, lag_months=1, scale=1.0, group_columns=group_columns,
+        ))
+        expected[f"{level}_growth_yoy"] = np.expm1(
+            expected[f"{level}_momentum_yoy_log_pct"] / 100.0
+        )
     ratio_frame = work.assign(_expected_ratio=expected_ratio)
     expected["price_to_rent_ratio_log_change_mom_pct"] = (
         exact_calendar_log_momentum(
@@ -4214,6 +4244,37 @@ def forecast_interpolation_failures(config: ProjectConfig) -> pd.DataFrame:
     return pd.DataFrame()
 
 
+def _zillow_release_failures(config: ProjectConfig) -> pd.DataFrame:
+    """Reject spliced releases even when the resulting ratios are arithmetically correct."""
+    policies = config.pipeline.get("source_history_update_policies", {})
+    selected = sorted(s for s in ZILLOW_SOURCE_IDS if policies.get(s) == "latest_verified_history")
+    failures = []
+    if not selected:
+        return pd.DataFrame()
+    database = config.root / config.pipeline["database_path"]
+    with duckdb.connect(str(database), read_only=True) as connection:
+        for sid in selected:
+            identities = connection.execute("""
+                SELECT DISTINCT source_filename, checksum_sha256, source_vintage, retrieved_at
+                FROM analytics.fact_housing_observation WHERE source_id = ?
+            """, [sid]).fetchall()
+            if len(identities) != 1 or not all(identities[0]):
+                failures.append({"source_id": sid, "detail": f"Expected one complete release, found {len(identities)}"})
+                continue
+            expected = _observation_signature(
+                connection, "analytics.fact_housing_observation WHERE source_id = ?", [sid],
+            )
+            for label, relation, params in (
+                ("clean table", f'clean."{sid}"', []),
+                ("clean Parquet", "read_parquet(?)", [str(config.root / f"data/clean/{sid}.parquet")]),
+                ("fact Parquet", "read_parquet(?) WHERE source_id = ?",
+                 [str(config.root / "data/final/fact_housing_observation.parquet"), sid]),
+            ):
+                if _observation_signature(connection, relation, params) != expected:
+                    failures.append({"source_id": sid, "detail": f"{label} disagrees with DuckDB facts"})
+    return pd.DataFrame(failures)
+
+
 def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
     logger = logging.getLogger("la_housing.qa")
     final = config.root / "data" / "final"
@@ -4273,6 +4334,12 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
             failures.append(failure)
 
     primary_key = ["observation_date", "geo_id", "variable_id", "source_vintage"]
+    check(
+        "zillow_single_release_and_parquet_consistency", "error",
+        _zillow_release_failures(config),
+        "Each active Zillow feed must use one file identity across all dates. "
+        "Clean and fact Parquets must agree with their DuckDB tables.",
+    )
     check(
         "hsh_quarterly_report_selected_flow_coverage", "warning",
         hsh_report_extraction_warnings(config),
@@ -4494,7 +4561,13 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
         "zip_document_momentum_and_relative_valuation_formulas",
         "error",
         _zip_document_analytics_failures(zip_panel, comparable_counties),
-        "LA postal-ZIP momentum, price-to-rent changes, and matched-month relative valuation pressure must use exact calendar log formulas and preserve gaps.",
+        "LA postal-ZIP growth, momentum, price-to-rent changes and relative valuation pressure must use exact calendar months and preserve gaps.",
+    )
+    check(
+        "county_zhvi_december_growth",
+        "error",
+        _county_year_end_zhvi_failures(county, county_annual),
+        "County year-end ZHVI must match December. Annual growth and the FHFA growth gap require consecutive Decembers.",
     )
     check(
         "zip_market_regime_frozen_model_and_outputs",

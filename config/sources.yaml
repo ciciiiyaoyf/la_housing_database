@@ -15,7 +15,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["FEDFUNDS"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Use provider-published monthly FEDFUNDS, date normalized to month end; no daily reaggregation."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Use provider-published monthly FEDFUNDS, date normalized to month end; no daily reaggregation. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "Official provider-published FRED data; cite originating provider and FRED; review series terms."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "fred_dgs2"
@@ -33,7 +33,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["DGS2"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "Official provider-published FRED data; cite originating provider and FRED; review series terms."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "fred_dgs10"
@@ -51,7 +51,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["DGS10"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "Official provider-published FRED data; cite originating provider and FRED; review series terms."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "fred_baa10y"
@@ -69,7 +69,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["BAA10Y"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "FRED source attribution required. Moody's underlying information is copyrighted; review provider permissions before redistribution."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "fred_dprime"
@@ -87,7 +87,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["DPRIME"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "Official provider-published FRED data; cite originating provider and FRED; review series terms."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "fred_sofr"
@@ -105,7 +105,7 @@ sources:
   enabled: true
   auto_download: true
   series_ids: ["SOFR"]
-  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded."
+  methodology_notes: "National US common financial condition; never relabeled California or county-specific. Native daily values retained, including provider missing days. Closed-calendar-month arithmetic mean of available published observations; no holiday forward-fill, with observation count; current month excluded. A public CSV response of HTTP 403 triggers the official FRED Excel export for the same series."
   license_or_use_notes: "Official provider-published FRED data; cite originating provider and FRED; review series terms."
   revision_notes: "Published history can revise; source vintages/checksums retained."
 - source_id: "bls_ces_ca_la_industry_earnings"
@@ -181,12 +181,10 @@ sources:
   license_or_use_notes: Zillow Research data; use with source attribution and review
     provider terms.
   revision_notes: >-
-    Provider history may revise and download paths may change. Archive each raw
-    vintage immutably. General cleaning preserves all accepted live DuckDB rows,
-    nulls and provenance; append later calendar dates per series only. New approved
-    geographies start after the source-wide accepted endpoint. Retain omitted
-    geography histories; ignore overlapping revisions and historical backfills.
-    An existing accepted database is required; finance B/C raw loaders are separate.
+    Archive each download unchanged. Rebuild all months from the latest verified
+    release, including revised values, backfills and nulls. Validate coverage
+    against accepted DuckDB observations and audit removed geographies. Never
+    splice observations from earlier releases into current history.
 - source_id: zillow_zip_zhvi
   provider: Zillow Research
   dataset_name: ZIP ZHVI, all homes, middle tier, smoothed and seasonally adjusted
@@ -203,12 +201,10 @@ sources:
   license_or_use_notes: Zillow Research data; provider regions are postal ZIP codes,
     not Census ZCTAs.
   revision_notes: >-
-    Provider history may revise. Archive each raw vintage immutably. General
-    cleaning preserves all accepted live DuckDB rows, nulls and provenance;
-    append later calendar dates per series only. New approved postal ZIPs start
-    after the source-wide accepted endpoint. Retain omitted ZIP histories; ignore
-    overlapping revisions and historical backfills. An existing accepted database
-    is required; ZIPs are not Census ZCTAs.
+    Archive each download unchanged. Rebuild all months from the latest verified
+    release, including revised values, backfills and nulls. Validate coverage
+    against accepted DuckDB observations and audit removed geographies. Never
+    splice observations from earlier releases into current history.
 - source_id: zillow_county_zori_smoothed_sa
   provider: Zillow Research
   dataset_name: County ZORI, all homes plus multifamily, smoothed and seasonally adjusted
@@ -225,12 +221,10 @@ sources:
   license_or_use_notes: Official Zillow Research ZORI smoothed and seasonally adjusted
     product.
   revision_notes: >-
-    Sole active ZORI product. Provider history may revise; archive each raw vintage
-    immutably. General cleaning preserves all accepted live DuckDB rows, nulls and
-    provenance; append later calendar dates per series only. New approved
-    geographies start after the source-wide accepted endpoint. Retain omitted
-    geography histories; ignore overlapping revisions and historical backfills.
-    An existing accepted database is required.
+    Archive each download unchanged. Rebuild all months from the latest verified
+    release, including revised values, backfills and nulls. Validate coverage
+    against accepted DuckDB observations and audit removed geographies. Never
+    splice observations from earlier releases into current history.
 - source_id: zillow_zip_zori_smoothed_sa
   provider: Zillow Research
   dataset_name: ZIP ZORI, all homes plus multifamily, smoothed and seasonally adjusted
@@ -247,12 +241,10 @@ sources:
   license_or_use_notes: Official Zillow Research ZORI smoothed and seasonally adjusted
     product; provider ZIPs are not Census ZCTAs.
   revision_notes: >-
-    Sole active ZORI product. Provider history may revise; archive each raw vintage
-    immutably. General cleaning preserves all accepted live DuckDB rows, nulls and
-    provenance; append later calendar dates per series only. New approved postal
-    ZIPs start after the source-wide accepted endpoint. Retain omitted ZIP
-    histories; ignore overlapping revisions and historical backfills. An existing
-    accepted database is required; ZIPs are not Census ZCTAs.
+    Archive each download unchanged. Rebuild all months from the latest verified
+    release, including revised values, backfills and nulls. Validate coverage
+    against accepted DuckDB observations and audit removed geographies. Never
+    splice observations from earlier releases into current history.
 - source_id: redfin_county_monthly
   provider: Redfin Data Center
   dataset_name: Public monthly county housing-market and price-drop data
@@ -463,7 +455,7 @@ sources:
   - LAUCN060010000000004
   - LAUCN060010000000005
   - LAUCN060010000000006
-  methodology_notes: Retain four official monthly LAUS series for each of the eight comparison counties from the BLS California bulk file. Assign geography from the exact series ID.
+  methodology_notes: Retain four official monthly LAUS series for each of the eight comparison counties from the BLS California bulk file. Assign geography from the exact series ID. Require continuous monthly records. LA County may lead all seven peers by one month when every county has four preliminary values at its own endpoint.
   license_or_use_notes: U.S. government public data; citation requested.
   revision_notes: County estimates are not seasonally adjusted and can be revised. Preserve each bulk retrieval and support archived API responses, including legacy LA-only vintages.
 - source_id: freddie_mac_pmms

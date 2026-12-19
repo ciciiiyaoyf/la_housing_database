@@ -65,11 +65,11 @@ both county and ZIP sources. Group selection preserves each source's validation
 and refresh holds; it does not change observations or source definitions.
 
 The `zillow` group selects the four active county/ZIP ZHVI and smoothed-SA ZORI
-sources. Use `run_pipeline.py --stage refresh --source zillow` to acquire,
-append eligible new months to accepted live DuckDB history, rebuild and validate
-the general database, and update exports. Its four append-only policies remain
-in `source_history_update_policies`; the group does not change the variables,
-geographic scope, finance B/C methods, or unrelated source holds.
+sources. `source_history_update_policies` sets each to
+`latest_verified_history`. The ordinary integrated refresh applies a complete
+release to each source after checking `zillow_history_guards` against the
+prior DuckDB facts. The [method guide](../docs/source_definitions_and_methods.md#zillow-full-history-refresh)
+explains coverage changes and rollback.
 
 No source group is needed for the normal all-source command. Both
 `run_pipeline.py --stage refresh` and `run_system_refresh.py` select every enabled

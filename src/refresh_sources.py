@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+import duckdb
 import pandas as pd
 import pyarrow.parquet as pq
 
@@ -23,7 +24,7 @@ from src.common.source_checkpoint import SourceCheckpoint, SourceCheckpointError
 from src.common.transformation_log import current_run_id, transformation_paths
 from src.ingestion.download import ACS_HISTORICAL_TABLES, LOCAL_FILE_SOURCE_IDS
 from src.validation.local_editions import GROUP, REASONS, use_local, verify_local_edition
-from src.validation.retained_sources import LOCAL_STATUS, UNSELECTED_STATUS
+from src.validation.retained_sources import LOCAL_STATUS, UNSELECTED_STATUS, _signature
 from src.ingestion.refresh import (
     REFRESH_STATUS_COLUMNS, _archive_status, _clean_path, _clean_signature,
     _latest_records, _provider_review_holds, _signature_fields,
@@ -47,6 +48,24 @@ class AcceptedSourceUnavailable(RuntimeError):
 
 
 def _generated_paths(root: Path, source_id: str) -> list[Path]:
+    if source_id == "_analytical_parquets":
+        # Keep the geography inputs, dictionaries and Zillow deliveries aligned
+        # with the general Parquets. Finance partitions have their own checkpoint.
+        from src.database.build import PARQUET_TABLES, OPTIONAL_PARQUET_TABLES
+        from src.common.finance_checkpoint import SHARED_METADATA
+        return [
+            *(root / "data/final" / name for name in (PARQUET_TABLES | OPTIONAL_PARQUET_TABLES).values()),
+            root / "data/clean/geography.parquet",
+            root / "data/clean/geography_crosswalk.parquet",
+            *(root / "metadata" / name for name in (*SHARED_METADATA, "nine_constructions_dictionary.csv")),
+            *(root / "output/exports" / name for name in (
+                "variable_dictionary.csv", "la_nine_constructions.csv", "la_nine_constructions.variables.csv",
+                "la_county_monthly_panel.csv", "la_zip_monthly_panel.csv", "la_county_annual_controls.csv",
+                "la_comparable_county_monthly_analytics.csv", "la_homebuying_cost_scenarios.csv",
+                "la_zip_market_regime_quarterly.csv", "la_zip_market_regime_summary_quarterly.csv",
+                "la_zip_market_regime_transitions_quarterly.csv",
+            )),
+        ]
     paths = [_clean_path(root, source_id)]
     if source_id == "redfin_zip_monthly":
         paths.extend([
@@ -81,6 +100,7 @@ def _generated_paths(root: Path, source_id: str) -> list[Path]:
         paths.append(root / "output/coverage/irs_soi_migration_clean_coverage.csv")
     elif source_id.startswith("zillow_"):
         paths.append(root / "output/coverage" / f"{source_id}_append_only.json")
+        paths.append(root / "output/coverage" / f"{source_id}_latest_verified_history.json")
     paths.extend([
         transformation_paths(root)["current"],
         root / "metadata/source_clean_coverage_baseline.csv",
@@ -102,6 +122,8 @@ def _safe_generated_path(root: Path, path: Path) -> Path:
     current_audit = transformation_paths(root)["current"].resolve()
     if current_audit.is_relative_to((root / "output/refresh").resolve()):
         files.append(current_audit)
+    if resolved == path.absolute() and path in _generated_paths(root, "_analytical_parquets"):
+        return resolved
     if resolved not in {p.resolve() for p in files} and not any(
         resolved.is_relative_to(p.resolve()) for p in directories
     ):
@@ -137,6 +159,15 @@ def _require_retained_source(config: ProjectConfig, source_id: str) -> None:
             # Read all row groups so a readable footer cannot hide corrupt data.
             for _ in parquet.iter_batches(batch_size=65536):
                 pass
+        if source_id.startswith("zillow_") and zillow_history_policy(config, source_id) == "latest_verified_history":
+            # The candidate facts would be built from this same Parquet. Check
+            # against the original database before carrying the file forward.
+            database = config.root / config.pipeline["database_path"]
+            with duckdb.connect(str(database), read_only=True) as con:
+                accepted = _signature(con, "analytics.fact_housing_observation WHERE source_id=?", [source_id])
+                retained = _signature(con, "read_parquet(?)", [str(_clean_path(config.root, source_id))])
+            if retained != accepted:
+                raise ValueError("Retained Zillow Parquet differs from accepted DuckDB observations")
     except Exception as exc:
         raise AcceptedSourceUnavailable(
             f"Cannot retain accepted data for {source_id}: {exc}. "

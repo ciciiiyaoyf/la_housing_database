@@ -194,8 +194,8 @@ older LF-normalized Git blobs in place. Keep the freeze manifest unchanged.
 ## Choose the right refresh command
 
 **For the usual whole-project update before modeling, use `run_system_refresh.py`.**
-It applies each source's configured refresh method, including append-only updates
-for all four active Zillow price/rent sources. It verifies frozen Version A,
+It uses each source's configured method. The four active Zillow price and rent
+feeds each supply a complete verified history. It verifies frozen Version A,
 rebuilds B and adds or validates a C cutoff. This command includes the
 general refresh.
 
@@ -208,8 +208,8 @@ alternatives, not a sequence to run from top to bottom.
 |---|---|
 | **Normal update before modeling** including eligible sources, B/C and integrated validation | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py`<br>**macOS:** `.venv/bin/python run_system_refresh.py` |
 | General sources and general database products only; finance B/C are not recomputed | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh` |
-| Integrated runner with existing finance B/C preserved, including the Zillow append-only update | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --skip-version-b --skip-version-c` |
-| All four Zillow county/ZIP price and active rent sources, preserving accepted history | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source zillow`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source zillow` |
+| Integrated runner with existing finance B/C preserved, including full-history Zillow updates | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --skip-version-b --skip-version-c` |
+| All four Zillow county/ZIP price and active rent sources, including revisions | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source zillow`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source zillow` |
 | The same Zillow-only update through the integrated runner, retaining finance B/C | **Windows:** `.\.venv\Scripts\python.exe run_system_refresh.py --source zillow --skip-version-b --skip-version-c`<br>**macOS:** `.venv/bin/python run_system_refresh.py --source zillow --skip-version-b --skip-version-c` |
 | One general source, for example LAUS | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source bls_laus_la_county`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source bls_laus_la_county` |
 | Both Redfin county and ZIP sources together | **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source redfin`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source redfin` |
@@ -229,9 +229,9 @@ before replacing the live database. An absent accepted baseline or a failed
 restoration is fatal; the command cannot invent a fallback. Targeted `--source`
 commands remain strict and stop when their selected scope is blocked.
 
-**Zillow append-only scope:** both unfiltered commands automatically apply the
-accepted Zillow history-preservation policy alongside other sources' normal rules.
-They retain existing live DuckDB source rows and append eligible later months.
+**Zillow history.** Both unfiltered commands apply historical revisions,
+including changes to previously missing values. The first update after upgrading
+should refresh all four feeds to remove any existing mixed histories.
 The integrated runner also uses the accepted county ZHVI observations for
 [finance B/C](housing_finance_versions.md#routine-refresh). Use
 `--skip-version-b` or `--skip-version-c` to leave a particular product
@@ -240,17 +240,15 @@ update needs neither flag. Source checks and validation still apply.
 
 The `zillow` group selects exactly `zillow_county_zhvi`, `zillow_zip_zhvi`,
 `zillow_county_zori_smoothed_sa`, and `zillow_zip_zori_smoothed_sa`. All four
-use the configured append-only cleaner and live DuckDB history. A current
-provider file that has no eligible later months produces a successful refresh
-with no added observations. Individual source IDs remain supported. The
-Zillow-only commands do not attempt unrelated held sources; the unfiltered
-all-source commands retain blocked sources' accepted data and continue eligible ones.
-Inspect `metadata/source_refresh_status.csv` and the four
-`output/coverage/<source_id>_append_only.json` files for actual verification,
-added-row counts, ignored historical revisions, and retained missing geographies.
-Do not add `--start-date` or `--end-date` to a refresh that selects append-only
-Zillow sources. Both commands reject those bounds before acquisition because
-the general rebuild would otherwise remove accepted observations outside them.
+use the full release even when the final month is unchanged. The latest
+file supplies all overlapping dates. Nulls and omitted ZIPs remain unavailable
+in the active feed. The immutable archives retain older releases. Inspect
+`metadata/source_refresh_status.csv` and the four
+`output/coverage/<source_id>_latest_verified_history.json` files for
+revisions, gaps and geography changes. The source audit records the SHA-256 of
+both the source and its clean Parquet. A failed combined candidate restores
+the working clean and analytical Parquets from this run's checkpoints.
+Zillow refreshes reject `--start-date` and `--end-date` to avoid truncation.
 Apply analytical date restrictions in queries or selected exports after refresh.
 
 A source filter limits which general provider inputs are downloaded and cleaned.
@@ -263,9 +261,8 @@ For example, the combined ZIP panel still needs current Zillow ZIP-month keys to
 include new Redfin months; the full accepted Redfin subset remains in its clean
 and fact tables.
 
-**Redfin county history policy:** the successor adapter replaces its complete
-active history, while the four Zillow sources remain append-only. Both policies
-are applied by the same refresh command. County-only and combined Redfin refreshes
+Redfin county also replaces the complete active history. The same refresh
+command applies both providers' policies. County-only and combined Redfin refreshes
 validate a candidate database before publication. See [Redfin downloads](#redfin-downloads).
 
 ## Refresh everything before modeling
@@ -538,6 +535,9 @@ reported results. Repeating refresh alone does not complete the actions listed h
 ### Interest rates
 
 National series. Monthly modeling aggregates retain source-specific rules and exclude incomplete months where required.
+If FRED returns HTTP 403 for a public CSV, the downloader tries FRED's official
+Excel download for the same series. Both formats retain original frequencies
+and missing values. The archive records the actual file and URL.
 
 | Dataset and source ID | Observation frequency | Provider release cadence | Update command or required action | Additional notes |
 |---|---|---|---|---|
@@ -574,14 +574,11 @@ Retain published vintage and units; state GDP and personal income do not become 
 
 ### Home values and rents
 
-For Zillow, archive the current complete official CSV immutably, but apply the
-configured append-only acceptance rule to the four sources below. Preserve every
-accepted live DuckDB row, including nulls and original provenance. Append only
-dates after each existing series' stored calendar endpoint. New approved
-geographies can start only after the source-wide accepted endpoint; omitted
-geographies retain history. Historical provider revisions and backfills remain
-raw-only. Only smoothed, seasonally adjusted ZORI is active. See the
-[Zillow history policy](source_definitions_and_methods.md#zillow-accepted-history-and-append-only-refresh)
+For each Zillow feed the current official file replaces all active months after
+coverage validation. A historical backfill, a revised null and a changed level
+all come from this one release. Cleaning records every retrieval and preserves
+older raw files. The only active rent index is smoothed, seasonally adjusted
+ZORI. See the [Zillow history policy](source_definitions_and_methods.md#zillow-full-history-refresh)
 for source keys, rebuild requirements, and finance B/C coverage.
 
 For FHFA, selected state/metro series are quarterly; the county developmental index remains annual.
@@ -869,14 +866,9 @@ contain all inputs required to rebuild itself. Follow
 Licensed HUD-USPS detail has source-specific access and export rules described
 in [source methodology](source_definitions_and_methods.md#hud-usps-vacancy).
 
-The four active Zillow sources additionally require their accepted history in
-the existing live DuckDB. Their cleaner reads that source of record before
-appending new months, including during an offline rebuild. A missing database or
-missing accepted source history stops cleaning and requires explicit provisioning
-or restoration of the accepted working state. The newest raw CSV cannot replace
-the baseline: it can omit earlier months or geographies and revise overlapping
-values. Replaying arbitrary archived vintages also does not establish which
-historical values were previously accepted.
+The four Zillow cleaners require the prior accepted DuckDB facts, geography
+registry and an intact release for each feed. Coverage validation also applies
+during offline rebuilds. Restore missing working inputs before rebuilding.
 
 Never edit, overwrite, or delete an archived raw vintage to make a build pass.
 Keep its source filename, geography, provider vintage, retrieval time, and checksum.
@@ -1023,9 +1015,9 @@ In Windows PowerShell or macOS Terminal, inside the project folder, run:
 
 Omitting `--source` selects all enabled general sources. This command
 downloads, cleans, rebuilds, validates, and exports in one run, applying each
-source's own rules. Zillow county/ZIP prices and active rents append eligible new
-months while preserving accepted history; other providers use their existing
-methods. It does not recompute finance B/C. The [whole-project command](#refresh-everything-before-modeling)
+source's own rules. Zillow replaces the current history with one complete
+release for each county and ZIP measure. The general command leaves finance
+B/C unchanged. The [whole-project command](#refresh-everything-before-modeling)
 also updates finance B/C by default. Fixed-edition and manual sources retain the exceptions
 in the dataset schedule.
 
@@ -1126,6 +1118,11 @@ The report shows source checks separately from database publication.
 * [California LAUS](https://download.bls.gov/pub/time.series/la/) supplies
   `la.data.11.California`. Exact county series IDs identify unemployment rate,
   unemployment, employment and labor force for each of eight counties from 1990.
+  The December 2026 file includes a preliminary November for Los Angeles while
+  the other seven counties end in October. The checker permits this one-month
+  lead only when all four Los Angeles measures are preliminary and the 28 peer
+  series agree on the preceding endpoint. Peer values stay missing until BLS
+  publishes them. A missing period inside a series still fails verification.
 * [California CES](https://download.bls.gov/pub/time.series/sm/) supplies
   `sm.data.5a.California` through 1995, `5b` for 1996–2004 and `5c` from 2005.
   The twelve series cover five industries from 1990 and hourly earnings from
@@ -1244,8 +1241,7 @@ from another vintage. Null observations remain null.
 
 Each successful refresh replaces the full active county history using that
 release. Appending newer months to legacy levels would create artificial changes
-when provider revisions shift the historical series. This source therefore does
-not use Zillow's append-only rule. The new `la_comparable_county_analytics_v2`
+when provider revisions shift the historical series. The new `la_comparable_county_analytics_v2`
 normalization is fitted once on February 2012–December 2019 with the same eight-county
 pool and population standard deviation, then frozen in
 [`metadata/comparable_county_reference_parameters_v2.json`](../metadata/comparable_county_reference_parameters_v2.json).
