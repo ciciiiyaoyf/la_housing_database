@@ -1,5 +1,11 @@
 # Python source
 
+`reporting/revisions.py` compares the previous DuckDB with the validated
+candidate before publication. The run receipt identifies which reports were
+published. `ingestion/bps_revisions.py` records period checks and quarterly
+eligibility. `cleaning/irs_migration.py` links net observations to two
+directional files, verified in `validation/qa.py` against the manifest.
+
 `common/transformation_log.py` records immutable events and stage-owned current
 pointers, routes pending runs to audit staging, and recovers legacy evidence.
 `common/audit_publication.py` validates and embeds the audit in candidate DuckDB,

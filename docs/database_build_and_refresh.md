@@ -362,6 +362,37 @@ A filtered general refresh covers only its selected sources.
 For each completed set of source attempts, the full report is also saved in
 `output/refresh/<run_id>/source_refresh_status.csv`.
 
+### Review historical revisions
+
+Use the regular unfiltered refresh after upgrading. It builds the two-file
+IRS audit from the original inflow and outflow records. Keep the working
+DuckDB, archives and local Parquets together. Git updates code and definitions.
+It does not supply these local inputs.
+
+The existing `--report` prints the revision paths for the corresponding
+published runs. General sources and the integrated finance stage publish
+separately. Each has a run directory under `output/refresh/`. Check
+`publication.json` for `published: true` before using a report found by hand.
+A failed candidate is diagnostic evidence only. If a source was retained
+after failure, unchanged values do not establish provider freshness.
+
+| File in the printed `revisions/` folder | What to check |
+|---|---|
+| `variables.csv` | Before and after counts, including series with no changes. |
+| `observations.csv` | Source, variable, geography, date, prior and current values, units, filenames, checksums, vintages and retrieval times. |
+| `largest_revisions.csv` | Largest absolute numerical change per variable, source and unit. The signed difference is current minus previous. |
+| `files.csv` | Source files in both snapshots, including identical values downloaded again. |
+| `period_checks.csv` | IRS directions and permit periods checked or reused by accepted sources. |
+| `products.csv` | New and removed rows, changed numeric or boolean cells on matching keys, and affected columns. Finance has its own product comparison for B and C. |
+
+The comparison matches source ID, variable ID, geographical ID and observation
+date. A backfill fills an existing blank. A newly missing value leaves the
+key in place. A removal drops a previously populated key. Historical additions
+are new keys through the prior endpoint for that source and variable. Later
+dates are new observations. Blank keys and changes of units are counted
+separately. Fresh retrieval timestamps alone do not count as revisions.
+Changes in derived tables can reflect several inputs or a method change.
+
 An unavailable provider, failed cleaner or coverage regression leaves its
 previous accepted data in place when possible. Other sources continue through
 their independent downloads and checks. If a required fallback is missing,
@@ -602,7 +633,13 @@ For FHFA, selected state/metro series are quarterly; the county developmental in
 
 ### Construction
 
-Discover official period files, recheck the newest eligible period, and retain checksum-valid historical archives. Missing required files or download errors stop refresh.
+Each full refresh checks the latest 24 published months of county and state
+permits and the latest final county year. Earlier monthly and annual files
+are rechecked once per UTC calendar quarter, except for the checksum-protected
+April 2015 county file. A missing or invalid archive cannot count as an
+already checked period. A retry can reuse validated periods from this quarter.
+See `output/coverage/bps_revision_checks.csv` for the latest acquisition
+attempts and `metadata/source_refresh_status.csv` for acceptance.
 
 | Dataset and source ID | Observation frequency | Provider release cadence | Update command or required action | Additional notes |
 |---|---|---|---|---|
@@ -645,7 +682,7 @@ Manual source-release check required. Preserve suppression markers, geography an
 
 | Dataset and source ID | Observation frequency | Provider release cadence | Update command or required action | Additional notes |
 |---|---|---|---|---|
-| [SOI Tax Stats County-to-County Migration Data, Los Angeles County](https://www.irs.gov/statistics/soi-tax-stats-migration-data)<br>`irs_soi_county_migration` | Annual | Annual migration-year releases with publication lag | **Automatic:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source irs_soi_county_migration`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source irs_soi_county_migration` | Discover complete official inflow/outflow pairs and recheck the newest published pair. Do not treat a migration year as its release year. |
+| [SOI Tax Stats County-to-County Migration Data, Los Angeles County](https://www.irs.gov/statistics/soi-tax-stats-migration-data)<br>`irs_soi_county_migration` | Annual | Annual migration-year releases with publication lag | **Automatic:** **Windows:** `.\.venv\Scripts\python.exe run_pipeline.py --stage refresh --source irs_soi_county_migration`<br>**macOS:** `.venv/bin/python run_pipeline.py --stage refresh --source irs_soi_county_migration` | Recheck every published filing-year pair together. [Trace net migration to both input files](source_definitions_and_methods.md#irs-county-migration). The migration year and release year can differ. |
 | [Natality, 2007-2024, year by county](https://wonder.cdc.gov/natality-current.html)<br>`cdc_wonder_natality_county` | Annual | Final annual vintages when released; no fixed publication day verified | **Manual:** Use the official CDC WONDER web export and the source-specific provenance/archiving workflow. No generic --local-file importer is implemented. | See group note above. |
 | [Underlying Cause of Death, 1999-2020, Los Angeles County annual deaths](https://wonder.cdc.gov/ucd-icd10.html)<br>`cdc_wonder_ucd_1999_2020_la_county` | Annual | Closed historical edition (1999-2020); no new observation years expected | **Frozen:** Retain the official historical export and provenance; this fixed edition has no routine forward update. | Historical mortality baseline; the newer single-race edition is a separate source with an explicit overlap policy. |
 | [Underlying Cause of Death, 2018-2024, year by county](https://wonder.cdc.gov/ucd-icd10-expanded.html)<br>`cdc_wonder_ucd_2018_2024_county` | Annual | Final annual vintages when released; no fixed publication day verified | **Manual:** Use the official CDC WONDER web export and the source-specific provenance/archiving workflow. No generic --local-file importer is implemented. | See group note above. |

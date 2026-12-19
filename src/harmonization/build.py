@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from src.cleaning.common import OBSERVATION_COLUMNS, empty_observations
+from src.cleaning.irs_migration import irs_migration_lineage
 from src.common.config import ProjectConfig
 from src.common.transformation_log import record_transformations
 from src.features.derived import (
@@ -2709,6 +2710,8 @@ def build_analytical_outputs(
     county_quarterly = _county_quarterly_from_annual_controls(county_annual)
     final_dir = config.root / "data" / "final"
     final_dir.mkdir(parents=True, exist_ok=True)
+    irs_inputs = irs_migration_lineage(fact)
+    irs_inputs.to_parquet(final_dir / "irs_migration_lineage.parquet", index=False)
     fact.to_parquet(final_dir / "fact_housing_observation.parquet", index=False)
     macro_monthly.to_parquet(final_dir / "macro_financial_monthly.parquet", index=False)
     county.to_parquet(final_dir / "county_monthly_panel.parquet", index=False)
@@ -3799,6 +3802,28 @@ def build_analytical_outputs(
                 "source_filename": _joined_lineage(pit_source_inputs, "source_filename"),
                 "checksum_sha256": _joined_lineage(pit_source_inputs, "checksum_sha256"),
                 "retrieved_at": _joined_lineage(pit_source_inputs, "retrieved_at"),
+                "executed_at": executed_at,
+            }]),
+        ], ignore_index=True)
+    if not irs_inputs.empty:
+        panel_transformations = pd.concat([
+            panel_transformations,
+            pd.DataFrame([{
+                "transformation_id": "irs_migration_lineage_v1",
+                "source_id": "irs_soi_county_migration",
+                "input_file": "data/final/fact_housing_observation.parquet",
+                "output_file": "data/final/irs_migration_lineage.parquet",
+                "input_rows_or_shape": len(irs_inputs) // 2 * 3,
+                "output_rows": len(irs_inputs),
+                "description": (
+                    "Link each IRS net observation to its exact filing-year inflow (+1) "
+                    "and outflow (-1) files, values, timestamps, vintages and checksums."
+                ),
+                "code_module": "src.harmonization.build.irs_migration_lineage",
+                **{field: _joined_lineage(irs_inputs, field) for field in (
+                    "source_vintage", "source_filename", "checksum_sha256", "retrieved_at",
+                    "provider_last_updated",
+                )},
                 "executed_at": executed_at,
             }]),
         ], ignore_index=True)

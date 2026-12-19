@@ -44,6 +44,7 @@ PARQUET_TABLES = {
     "analytics.county_quarterly_controls": "county_quarterly_controls.parquet",
 }
 OPTIONAL_PARQUET_TABLES = {
+    "analytics.irs_migration_lineage": "irs_migration_lineage.parquet",
     "analytics.nine_constructions": "nine_constructions.parquet",
     "analytics.macro_financial_monthly": "macro_financial_monthly.parquet",
     "analytics.comparable_county_monthly_analytics": (
@@ -198,6 +199,7 @@ def _source_registry(config: ProjectConfig) -> pd.DataFrame:
         "provider_release_date_status",
         "archive_period",
         "migration_direction",
+        "irs_batch_id",
         "archive_format_version",
         "license_or_use_notes",
         "revision_notes",
@@ -205,6 +207,7 @@ def _source_registry(config: ProjectConfig) -> pd.DataFrame:
         "ingestion_status",
     ]
     result = pd.DataFrame(rows).reindex(columns=columns)
+    result["irs_batch_id"] = result["irs_batch_id"].astype("string")
     result["provider_last_updated"] = result["provider_last_updated"].fillna(
         result["source_last_updated"]
     )

@@ -17,6 +17,7 @@ import pandas as pd
 import requests
 
 from src.common.io import append_csv, sha256_file
+from src.ingestion.bps_revisions import checked_this_quarter, write_revision_checks
 
 SOURCE_ID = "census_bps_county_annual_final"
 PROVIDER = "U.S. Census Bureau"
@@ -111,12 +112,15 @@ def _validate_annual_payload(payload: bytes, year: int) -> None:
         raise BPSAnnualDownloadError(
             f"co{year}a.txt does not have the documented BPS ASCII header"
         )
-    sample_widths = {len(line.split(",")) for line in nonempty[2:12]}
-    if len(second) != 30 or sample_widths != {30}:
+    data_widths = {len(line.split(",")) for line in nonempty[2:]}
+    if len(second) != 30 or data_widths != {30}:
         raise BPSAnnualDownloadError(
             f"co{year}a.txt second header/data width changed from the "
             "documented 30 columns"
         )
+    expected = {str(year), f"{year % 100:02d}99"}
+    if any(line.partition(",")[0].strip() not in expected for line in nonempty[2:]):
+        raise BPSAnnualDownloadError(f"co{year}a.txt contains data outside survey year {year}")
 
 
 def _latest_reusable_record(root: Path, year: int) -> dict[str, str] | None:
@@ -138,23 +142,20 @@ def _latest_reusable_record(root: Path, year: int) -> dict[str, str] | None:
     matches["_retrieved"] = pd.to_datetime(
         matches["retrieved_at"], utc=True, errors="coerce", format="mixed"
     )
-    for _, row in matches.sort_values("_retrieved", ascending=False).iterrows():
-        record = {
-            key: str(value)
-            for key, value in row.drop(labels="_retrieved").to_dict().items()
-            if pd.notna(value)
-        }
-        path = root / record["relative_path"]
-        if not path.is_file():
-            continue
-        if sha256_file(path) != record["checksum_sha256"]:
-            continue
-        try:
-            _validate_annual_payload(path.read_bytes(), year)
-        except BPSAnnualDownloadError:
-            continue
-        return record
-    return None
+    # The cleaner selects the latest file by archive period. A valid older
+    # receipt cannot excuse a missing or damaged latest file.
+    row = matches.sort_values("_retrieved").iloc[-1]
+    record = {key: str(value) for key, value in row.drop(labels="_retrieved").dropna().items()}
+    path = root / record.get("relative_path", "")
+    if not path.is_file() or sha256_file(path) != record.get("checksum_sha256"):
+        return None
+    if record.get("archive_period") != str(year):
+        return None
+    try:
+        _validate_annual_payload(path.read_bytes(), year)
+    except BPSAnnualDownloadError:
+        return None
+    return record
 
 
 def download_annual_county_file(
@@ -165,6 +166,7 @@ def download_annual_county_file(
     session: Any | None = None,
     retrieved_at: datetime | None = None,
     timeout_seconds: int = 60,
+    revision_started: datetime | None = None,
 ) -> dict[str, Any]:
     """Download one official annual file into an immutable raw archive.
 
@@ -176,7 +178,9 @@ def download_annual_county_file(
     url = annual_county_url(year)
     if not force:
         prior = _latest_reusable_record(root, year)
-        if prior is not None:
+        if prior is not None and (
+            revision_started is None or checked_this_quarter(prior, url, revision_started)
+        ):
             return {**prior, "download_status": "reused"}
 
     client = session or requests.Session()
@@ -261,8 +265,10 @@ def download_bps_annual_county(
     refresh_latest: bool = False,
 ) -> list[dict[str, Any]]:
     """Acquire an inclusive range of final-annual county files."""
+    started = datetime.now(timezone.utc)
+    client = session or requests.Session()
     if refresh_latest:
-        published = _published_annual_years(session)
+        published = _published_annual_years(client)
         end_year = min(int(end_year), max(published)) if end_year is not None else max(published)
         missing = set(range(int(start_year), end_year + 1)).difference(published)
         if missing:
@@ -271,12 +277,31 @@ def download_bps_annual_county(
             )
     elif end_year is None:
         end_year = LAST_SUPPORTED_YEAR
-    return [
-        download_annual_county_file(
-            root,
-            int(target["survey_year"]),
-            force=force or (refresh_latest and int(target["survey_year"]) == end_year),
-            session=session,
-        )
-        for target in annual_county_targets(start_year, end_year)
-    ]
+    checks = []
+    for target in annual_county_targets(start_year, end_year):
+        year = int(target["survey_year"])
+        checks.append({
+            "archive_period": str(year), "download_url": target["download_url"],
+            "revision_check": "forced" if force else "latest_annual" if year == end_year else "quarterly",
+            "download_status": "not_attempted",
+        })
+    results = []
+    try:
+        for check in checks:
+            year = int(check["archive_period"])
+            try:
+                record = download_annual_county_file(
+                    root, year, force=force or (refresh_latest and year == end_year),
+                    session=client, revision_started=started if refresh_latest else None,
+                )
+            except Exception as exc:
+                check.update(download_status="failed", detail=f"{type(exc).__name__}: {exc}")
+                raise
+            results.append(record)
+            check.update(record)
+            if check["download_status"] == "reused":
+                check["revision_check"] = "already_checked"
+    finally:
+        if refresh_latest:
+            write_revision_checks(root, SOURCE_ID, started, checks)
+    return results

@@ -1327,10 +1327,9 @@ def download_sources(
         source_end_date = end_date
         if refresh_latest:
             # Full-history and point-in-time provider files are fetched anew so
-            # revisions and newly appended periods are observed.  Periodized
-            # archives reuse already checksummed historical files and request
-            # only missing periods; forcing those sources would redownload
-            # hundreds of immutable files without improving freshness.
+            # revisions and newly appended periods are observed. Period files
+            # follow their own schedules. IRS rechecks every filing-year pair,
+            # and BPS applies rolling and quarterly historical checks.
             source_force = not (
                 source.source_id.startswith("census_bps_")
                 or source.source_id

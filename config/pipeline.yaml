@@ -35,6 +35,7 @@ transformation_audit:
   history_policy: preserve_recorded_events
   current_policy: stage_owned_pointers
   publication_policy: embedded_with_validated_database
+revision_report: true
 source_history_update_policies:
   zillow_county_zhvi: latest_verified_history
   zillow_zip_zhvi: latest_verified_history
@@ -157,6 +158,7 @@ zip_market_regimes:
     - price_to_rent_ratio_zillow
     - zhvi_monthly_log_growth_volatility_24m
 census_bps:
+  revision_lookback_months: 24
   archive_start_date: "2000-01-01"
   methodology_change_date: "2022-01-01"
   download_workers: 4

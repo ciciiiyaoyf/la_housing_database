@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from src.cleaning.census_bps import (
+    BPSFormatError,
     COUNTY_COLUMNS,
     STATE_COLUMNS,
     clean_bps_archive,
@@ -165,3 +166,20 @@ def test_bps_unknown_column_width_is_rejected(tmp_path):
     assert "BPSFormatError" in report.loc[0, "detail"]
     assert "requires 30" in report.loc[0, "detail"]
     assert not output.exists()
+
+
+@pytest.mark.parametrize("geography", ["county", "state"])
+def test_wrong_period_or_invalid_month_never_replaces_accepted_parquet(tmp_path, geography):
+    first, second = tmp_path / "jan.txt", tmp_path / "feb.txt"
+    output, report = tmp_path / "accepted.parquet", tmp_path / "coverage.csv"
+    _write_bps_file(first, "201201", geography)
+    files = [(first, _record(first, "201201"))]
+    clean_bps_archive(files, f"census_bps_{geography}", output, report)
+    accepted = output.read_bytes()
+    _write_bps_file(second, "201203", geography)
+    with pytest.raises(BPSFormatError, match="2012-02"):
+        clean_bps_archive(
+            files + [(second, _record(second, "201202"))], f"census_bps_{geography}", output, report
+        )
+    assert pd.read_csv(report).parse_status.tolist() == ["loaded", "parse_failed"]
+    assert output.read_bytes() == accepted

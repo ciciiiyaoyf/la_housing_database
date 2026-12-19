@@ -1,5 +1,11 @@
 # Configuration
 
+`pipeline.yaml` enables `revision_report` on validated database refreshes.
+`census_bps.revision_lookback_months` controls the rolling window for both
+county and state monthly files. Older releases are checked by UTC calendar
+quarter. The April 2015 county pin still requires the approved checksum.
+IRS refreshes check both directions of each available filing-year pair.
+
 `pipeline.yaml` declares the version-1 `transformation_audit` contract: preserve
 recorded events, use stage-owned current pointers, and embed the accepted audit
 with the validated database. Refresh rejects unsupported contract values.

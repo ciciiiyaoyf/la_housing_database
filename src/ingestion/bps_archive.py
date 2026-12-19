@@ -17,6 +17,7 @@ import requests
 
 from src.common.config import ProjectConfig, SourceConfig
 from src.common.io import append_csv, exclude_rejected_bps_responses, is_bps_ascii_payload, sha256_file
+from src.ingestion.bps_revisions import checked_this_quarter, write_revision_checks
 
 USER_AGENT = "UCLA housing research data pipeline/0.2"
 _THREAD_LOCAL = threading.local()
@@ -123,6 +124,18 @@ def _existing_archive_files(config: ProjectConfig, source_id: str) -> pd.DataFra
     return latest.loc[valid]
 
 
+def _protected_checksum(config: ProjectConfig, source_id: str, period: str) -> str | None:
+    if source_id != "census_bps_county":
+        return None
+    pins = config.pipeline["census_bps"].get("retained_county_months", {})
+    if period not in pins:
+        return None
+    checksum = pins[period]["checksum_sha256"]
+    if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+        raise ValueError(f"Invalid protected county BPS checksum for {period}")
+    return checksum
+
+
 def _retry_delay(response: requests.Response | None, attempt: int) -> float | None:
     """Honor short provider waits. Defer long or invalid waits to a later refresh."""
     delay = 1 + 2 * attempt
@@ -200,7 +213,7 @@ def _download_one(
                 time.sleep(delay)
         checksum = sha256_file(temp)
         filename = (
-            f"{source.source_id}_{period_token}_{retrieved_at:%Y%m%dT%H%M%SZ}_"
+            f"{source.source_id}_{period_token}_{retrieved_at:%Y%m%dT%H%M%S%fZ}_"
             f"{checksum[:12]}.txt"
         )
         destination = raw_dir / filename
@@ -214,6 +227,14 @@ def _download_one(
                 rejected = b"<title>request rejected</title>" in handle.read(1024).lower()
             detail = ("Census returned a Request Rejected HTML page instead of the monthly file."
                       if rejected else "Response did not contain the documented two-row BPS ASCII header.")
+        else:
+            pin = _protected_checksum(config, source.source_id, target["archive_period"])
+            if pin and checksum != pin:
+                valid_payload = False
+                detail = "Protected county BPS checksum changed. Manual review required."
+                logging.getLogger("la_housing.download.bps").warning(
+                    "%s %s %s", source.source_id, target["archive_period"], detail
+                )
         format_version = (
             "county_ascii_2000_30col"
             if target["geography"] == "county"
@@ -273,7 +294,7 @@ def _recover_unmanifested_files(
         known_paths = set(manifest.get("relative_path", pd.Series(dtype=str)).dropna())
     _, prefix, geography = _archive_coordinates(source)
     pattern = re.compile(
-        rf"^{re.escape(source.source_id)}_(\d{{6}})_(\d{{8}}T\d{{6}}Z)_"
+        rf"^{re.escape(source.source_id)}_(\d{{6}})_(\d{{8}}T\d{{6}}(?:\d{{6}})?Z)_"
         r"([0-9a-f]{12})\.txt$"
     )
     records: list[dict] = []
@@ -290,9 +311,15 @@ def _recover_unmanifested_files(
             continue
         archive_period = f"{period_token[:4]}-{period_token[4:]}"
         retrieved_at = datetime.strptime(
-            retrieved_token, "%Y%m%dT%H%M%SZ"
+            retrieved_token, "%Y%m%dT%H%M%SZ" if len(retrieved_token) == 16 else "%Y%m%dT%H%M%S%fZ"
         ).replace(tzinfo=timezone.utc)
         status = "recovered_after_interrupted_batch" if is_bps_ascii_payload(path) else "rejected_response"
+        pin = _protected_checksum(config, source.source_id, archive_period)
+        if pin and checksum != pin:
+            status = "rejected_response"
+            logging.getLogger("la_housing.download.bps").warning(
+                "Protected county BPS %s checksum differs in %s. Manual review required.", archive_period, path
+            )
         base_url, _, _ = _archive_coordinates(source)
         records.append(
             {
@@ -336,7 +363,9 @@ def _failed_months(rows: list[dict]) -> str:
         if re.fullmatch(r"[45]\d{2}(?:\.0)?", str(status)):
             reason = f"HTTP {str(status)[:3]}"
         elif row["download_status"] == "rejected_response":
-            reason = ("Census rejected the request" if "Request Rejected" in str(row.get("detail"))
+            detail = str(row.get("detail"))
+            reason = ("Census rejected the request" if "Request Rejected" in detail
+                      else "checksum changed, manual review required" if "Manual review" in detail
                       else "invalid BPS header")
         else:
             error = str(row.get("detail") or "").partition(":")[0]
@@ -387,6 +416,7 @@ def download_bps_archive(
 ) -> dict:
     """Download or reuse every documented monthly current-period archive file."""
     logger = logging.getLogger("la_housing.download.bps")
+    started = datetime.now(timezone.utc)
     archive_config = config.pipeline["census_bps"]
     effective_start = start_date or str(archive_config["archive_start_date"])
     effective_end = (
@@ -417,16 +447,33 @@ def download_bps_archive(
     records: list[dict] = []
     coverage: list[dict] = []
     pending: list[dict[str, str]] = []
+    lookback = int(archive_config.get("revision_lookback_months", 24))
+    if lookback < 1:
+        raise ValueError("BPS revision_lookback_months must be positive")
+    recent = {target["archive_period"] for target in targets[-lookback:]}
     for target in targets:
-        prior = existing_by_period.get(target["archive_period"])
-        prior_path = (
-            config.root / str(prior["relative_path"])
-            if prior is not None
-            else None
-        )
-        if not force and prior is not None and prior_path is not None and prior_path.exists() and not (
-            refresh_latest and target["archive_period"] == targets[-1]["archive_period"]
+        period = target["archive_period"]
+        prior = existing_by_period.get(period)
+        pin = _protected_checksum(config, source.source_id, period)
+        if pin and prior is not None and (
+            prior["checksum_sha256"] != pin or prior["download_url"] != target["download_url"]
         ):
+            raise ValueError(f"Protected county BPS {period} archive differs. Manual review required.")
+        reuse = prior is not None and not force
+        if refresh_latest:
+            if force:
+                target["revision_check"] = "forced"
+            elif pin and prior is not None:
+                target["revision_check"] = "protected"
+            elif period in recent:
+                target["revision_check"] = "recent"
+                reuse = False
+            elif prior is not None and checked_this_quarter(prior, target["download_url"], started):
+                target["revision_check"] = "already_checked"
+            else:
+                target["revision_check"] = "quarterly"
+                reuse = False
+        if reuse:
             coverage.append(
                 {
                     **target,
@@ -453,9 +500,12 @@ def download_bps_archive(
                 records.append(record)
     if records:
         append_csv(config.root / "metadata" / "raw_file_manifest.csv", records)
+    if refresh_latest:
+        write_revision_checks(config.root, source.source_id, started, coverage)
     coverage_frame = pd.DataFrame(coverage).sort_values(
         ["source_id", "archive_period"]
     )
+    current = coverage_frame
     coverage_path = config.root / "output" / "coverage" / "bps_archive_download.csv"
     if coverage_path.exists():
         prior_coverage = pd.read_csv(coverage_path, dtype=str)
@@ -502,14 +552,8 @@ def download_bps_archive(
                 f"Required published BPS periods missing for {source.source_id}: "
                 f"{_failed_months(incomplete)}. See output/coverage/bps_archive_download.csv"
             )
-    successful = coverage_frame.loc[
-        coverage_frame["source_id"].eq(source.source_id)
-        & coverage_frame["download_status"].isin({"downloaded", "reused"})
-    ]
-    failed = coverage_frame.loc[
-        coverage_frame["source_id"].eq(source.source_id)
-        & coverage_frame["download_status"].eq("failed")
-    ]
+    successful = current.loc[current["download_status"].isin({"downloaded", "reused"})]
+    failed = current.loc[current["download_status"].eq("failed")]
     if successful.empty:
         raise RuntimeError(f"No BPS archive files available for {source.source_id}")
     if not failed.empty:

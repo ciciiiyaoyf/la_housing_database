@@ -207,8 +207,8 @@ def clean_bps_archive(
         archive_period = record.get("archive_period")
         try:
             frame, format_version = _transform_file(path, record, source_id)
-            if retained and (len(frame) != 4 or not frame.observation_date.dt.strftime("%Y-%m").eq(archive_period).all()):
-                raise BPSFormatError(f"County file does not represent exactly one month for {archive_period}")
+            if len(frame) != 4 or not frame.observation_date.dt.strftime("%Y-%m").eq(archive_period).all():
+                raise BPSFormatError(f"{path.name} does not represent exactly one month for {archive_period}")
             cleaned.append(frame)
             parse_results.append(
                 {
@@ -300,6 +300,9 @@ def clean_bps_archive(
         )
     if not cleaned:
         raise RuntimeError(f"No BPS archive periods parsed for {source_id}")
+    failed = [item["archive_period"] for item in parse_results if item["parse_status"] == "parse_failed"]
+    if failed:
+        raise BPSFormatError(f"Cannot publish incomplete {source_id} history. Parse failures for {failed}")
     combined = pd.concat(cleaned, ignore_index=True)
     duplicate_key = ["observation_date", "geo_id", "variable_id"]
     duplicates = combined.duplicated(duplicate_key, keep=False)

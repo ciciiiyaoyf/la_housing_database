@@ -132,8 +132,10 @@ def _existing_files(config: ProjectConfig, source_id: str) -> pd.DataFrame:
 
 
 def _header_version(path: Path) -> str:
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        header = handle.readline().strip().lower()
+    # Decode the ASCII header only. Older national files can contain Latin-1
+    # county names in data rows immediately after this line.
+    with path.open("rb") as handle:
+        header = handle.readline().decode("utf-8-sig").strip().lower()
     if "y2_statefips" in header or "y1_statefips" in header:
         return "county_migration_csv_2011plus_schema"
     if "state_code_dest" in header or "state_code_origin" in header:
@@ -175,12 +177,19 @@ def _download_one(
             coverage["detail"] = "Official IRS CSV URL returned HTTP 404."
             return None, coverage
         response.raise_for_status()
-        temp.write_bytes(response.content)
+        if response.status_code != 200:
+            raise ValueError(f"Expected a complete IRS CSV, received HTTP {response.status_code}")
+        with temp.open("xb") as stream:
+            stream.write(response.content)
         archive_format_version = _header_version(temp)
         if archive_format_version == "county_migration_csv_unknown_schema":
             coverage["download_status"] = "rejected_response"
             coverage["detail"] = "Response did not contain a known IRS CSV header."
             return None, coverage
+        # A known header alone cannot validate the direction, LA totals or
+        # measurements. Use the exact same parser as the subsequent clean.
+        from src.cleaning.irs_migration import _extract_total_row
+        _extract_total_row(temp, target)
         checksum = sha256_file(temp)
         filename = (
             f"{source.source_id}_{period_token}_{direction}_"
@@ -252,25 +261,34 @@ def download_irs_soi_county_migration(
         if refresh_latest
         else _period_targets(effective_start, effective_end)
     )
-    latest_period = max(target["archive_period"] for target in targets)
+    if not targets:
+        raise ValueError("No IRS migration period is within the requested dates")
+    periods = {row["archive_period"] for row in targets}
+    required_keys = {(period, direction) for period in periods for direction in IRS_MIGRATION_DIRECTIONS}
+    keys = {(row["archive_period"], row["migration_direction"]) for row in targets}
+    if keys != required_keys or len(targets) != len(required_keys):
+        raise ValueError("IRS migration requires one inflow and one outflow target per period")
     existing = _existing_files(config, source.source_id)
-    existing_keys = (
-        {
-            (str(row["archive_period"]), str(row["migration_direction"]))
-            for _, row in existing.iterrows()
-        }
-        if not existing.empty
-        else set()
-    )
+    if refresh_latest and end_date is None and not existing.empty and max(periods) < existing.archive_period.max():
+        raise RuntimeError("Official IRS migration release index regressed below the archived endpoint")
+    # Only an ordinary download can reuse files. A refresh checks every
+    # published direction, including all historical years, for corrections.
+    reusable: set[str] = set()
+    if not refresh_latest and not force and not existing.empty:
+        for period, pair in existing.groupby("archive_period"):
+            if set(pair.migration_direction) != set(IRS_MIGRATION_DIRECTIONS):
+                continue
+            if "irs_batch_id" in pair and pair.irs_batch_id.fillna("").nunique() != 1:
+                continue
+            reusable.add(period)
+    batch_id = datetime.now(timezone.utc).strftime("irs_%Y%m%dT%H%M%S%fZ")
     raw_dir = config.root / "data" / "raw" / (source.raw_subdir or "irs_soi")
     raw_dir.mkdir(parents=True, exist_ok=True)
     records: list[dict] = []
     coverage: list[dict] = []
     for target in targets:
         key = (target["archive_period"], target["migration_direction"])
-        if not force and key in existing_keys and not (
-            refresh_latest and key[0] == latest_period
-        ):
+        if key[0] in reusable:
             prior = existing.loc[
                 existing["archive_period"].eq(key[0])
                 & existing["migration_direction"].eq(key[1])
@@ -283,16 +301,15 @@ def download_irs_soi_county_migration(
                     "http_status": None,
                     "relative_path": prior["relative_path"],
                     "checksum_sha256": prior["checksum_sha256"],
+                    "irs_batch_id": prior.get("irs_batch_id", ""),
                     "detail": "Reused latest immutable local archive.",
                 }
             )
             continue
-        record, result = _download_one(config, source, target, raw_dir)
+        record, result = _download_one(config, source, {**target, "irs_batch_id": batch_id}, raw_dir)
         coverage.append(result)
         if record is not None:
-            records.append(record)
-    if records:
-        append_csv(config.root / "metadata" / "raw_file_manifest.csv", records)
+            records.append({**record, "irs_batch_id": batch_id})
     coverage_frame = pd.DataFrame(coverage).sort_values(
         ["archive_period", "migration_direction"]
     )
@@ -302,16 +319,16 @@ def download_irs_soi_county_migration(
     failures = coverage_frame.loc[
         ~coverage_frame["download_status"].isin({"downloaded", "reused"})
     ]
-    if not failures.empty:
+    if not failures.empty or len(records) != len(coverage_frame) - len(reusable & periods) * 2:
         raise RuntimeError(
             "IRS migration archive is incomplete; required period/direction downloads "
             f"failed or disappeared. See {coverage_path}"
         )
-    successful = coverage_frame.loc[
-        coverage_frame["download_status"].isin({"downloaded", "reused"})
-    ]
-    if successful.empty:
-        raise RuntimeError("No IRS SOI county migration files available")
+    # One atomic manifest update for the entire validated acquisition.
+    # Individual downloaded files remain immutable even if a companion fails.
+    # Never expose half a pair to the cleaner on a later run.
+    if records:
+        append_csv(config.root / "metadata" / "raw_file_manifest.csv", records)
     logger.info(
         "IRS SOI migration: %s downloaded, %s reused, %s not published, %s failed",
         sum(item["download_status"] == "downloaded" for item in coverage),
@@ -321,9 +338,9 @@ def download_irs_soi_county_migration(
     )
     return {
         "source_id": source.source_id,
-        "archive_start": successful["archive_period"].min(),
-        "archive_end": successful["archive_period"].max(),
-        "archive_files": len(successful),
+        "archive_start": min(periods),
+        "archive_end": max(periods),
+        "archive_files": len(coverage_frame),
         "new_files": len(records),
         "ingestion_status": "downloaded",
     }

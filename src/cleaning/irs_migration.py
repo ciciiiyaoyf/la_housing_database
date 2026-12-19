@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from pathlib import Path
 
 import pandas as pd
@@ -9,6 +10,11 @@ import pandas as pd
 from src.cleaning.common import finalize, metadata_fields
 
 LA_COUNTY_FIPS = ("06", "037")
+SOURCE_ID = "irs_soi_county_migration"
+FILE_FIELDS = (
+    "source_id", "source_vintage", "retrieved_at", "source_filename",
+    "checksum_sha256", "provider_last_updated",
+)
 TOTAL_MIGRATION_COUNTERPART = ("96", "000")
 IRS_ENHANCED_MATCHING_BREAK_PERIOD = "2022-2023"
 IRS_ENHANCED_MATCHING_BREAK_FLAG = (
@@ -41,6 +47,21 @@ def _quality_flag(period: str) -> str:
     if period == IRS_ENHANCED_MATCHING_BREAK_PERIOD:
         flags.append(IRS_ENHANCED_MATCHING_BREAK_FLAG)
     return ";".join(flags)
+
+
+def _net_flag(period: str, inflow: dict, outflow: dict) -> str:
+    return (
+        f"{_quality_flag(period)};net_inflow_file={inflow['source_filename']}"
+        f";net_outflow_file={outflow['source_filename']}"
+    )
+
+
+def _later_input(inflow: dict, outflow: dict) -> dict:
+    """Use the last input's real identity for the single-file manifest join."""
+    return max(
+        (inflow, outflow),
+        key=lambda item: pd.to_datetime(item["retrieved_at"], utc=True, errors="raise"),
+    )
 
 
 def _standardize_columns(frame: pd.DataFrame) -> pd.DataFrame:
@@ -114,13 +135,20 @@ def _extract_total_row(path: Path, record: dict[str, str]) -> dict[str, object]:
     row = match.iloc[0]
     period = str(record["archive_period"])
     end_year = int(period.split("-")[1])
+    if period != f"{end_year - 1}-{end_year}":
+        raise ValueError(f"Invalid IRS filing-year pair {period}")
+    totals = {
+        "returns": pd.to_numeric(row["n1"], errors="coerce"),
+        "exemptions": pd.to_numeric(row["n2"], errors="coerce"),
+        "agi": pd.to_numeric(row["agi"], errors="coerce"),
+    }
+    if not all(isfinite(value) for value in totals.values()):
+        raise ValueError(f"Missing or nonnumeric IRS LA County {direction} total in {path.name}")
     return {
         "archive_period": period,
         "year": end_year,
         "direction": direction,
-        "returns": pd.to_numeric(row["n1"], errors="coerce"),
-        "exemptions": pd.to_numeric(row["n2"], errors="coerce"),
-        "agi": pd.to_numeric(row["agi"], errors="coerce"),
+        **totals,
         "record": record,
     }
 
@@ -135,11 +163,13 @@ def clean_irs_soi_county_migration(
     source = pd.DataFrame(rows)
     if source.empty:
         raise ValueError(f"No IRS SOI migration archives available for {source_id}")
-    wide = source.pivot_table(
+    if source.duplicated(["archive_period", "direction"]).any():
+        raise ValueError("Ambiguous IRS archives for the same filing-year pair and direction")
+    coverage_path.parent.mkdir(parents=True, exist_ok=True)
+    wide = source.pivot(
         index=["archive_period", "year"],
         columns="direction",
         values=["returns", "exemptions", "agi"],
-        aggfunc="first",
     )
     wide.columns = [f"{direction}_{measure}" for measure, direction in wide.columns]
     wide = wide.reset_index()
@@ -170,7 +200,6 @@ def clean_irs_soi_county_migration(
     wide["net_returns"] = wide["inflow_returns"] - wide["outflow_returns"]
     wide["net_exemptions"] = wide["inflow_exemptions"] - wide["outflow_exemptions"]
     wide["net_agi"] = wide["inflow_agi"] - wide["outflow_agi"]
-    coverage_path.parent.mkdir(parents=True, exist_ok=True)
     wide[
         [
             "archive_period",
@@ -186,21 +215,23 @@ def clean_irs_soi_county_migration(
             "net_agi",
         ]
     ].to_csv(coverage_path, index=False)
-    # Use the latest retrieved archive metadata for each filing-year pair as
-    # source vintage metadata for the derived net observations.
-    metadata_by_period: dict[str, dict[str, str]] = {}
-    for item in rows:
-        period = str(item["archive_period"])
-        current = metadata_by_period.get(period)
-        candidate = item["record"]
-        if current is None or str(candidate.get("retrieved_at", "")) > str(
-            current.get("retrieved_at", "")
-        ):
-            metadata_by_period[period] = candidate
+    by_period = {
+        (record["archive_period"], record["migration_direction"]): record
+        for _, record in archive_files
+    }
     long_rows: list[dict[str, object]] = []
     for _, row in wide.iterrows():
         year = int(row["year"])
         period = str(row["archive_period"])
+        inflow = by_period[period, "inflow"]
+        outflow = by_period[period, "outflow"]
+        if inflow.get("irs_batch_id") != outflow.get("irs_batch_id"):
+            raise ValueError(f"IRS migration directions from different batches for {period}")
+        metadata = {
+            "in": metadata_fields(inflow),
+            "out": metadata_fields(outflow),
+            "net": metadata_fields(_later_input(inflow, outflow)),
+        }
         observation_date = pd.Timestamp(year=year, month=12, day=31)
         period_start = pd.Timestamp(year=year - 1, month=1, day=1)
         base = {
@@ -218,9 +249,7 @@ def clean_irs_soi_county_migration(
             "is_imputed": False,
             "is_interpolated": False,
             "is_seasonally_adjusted": False,
-            "quality_flag": _quality_flag(period),
         }
-        base.update(metadata_fields(metadata_by_period[period]))
         values = {
             "in_returns": row["inflow_returns"],
             "out_returns": row["outflow_returns"],
@@ -234,9 +263,14 @@ def clean_irs_soi_county_migration(
         }
         for key, value in values.items():
             variable_id, unit = VARIABLES[key]
+            role = key.split("_", 1)[0]
             long_rows.append(
                 {
                     **base,
+                    **metadata[role],
+                    "quality_flag": (
+                        _net_flag(period, inflow, outflow) if role == "net" else _quality_flag(period)
+                    ),
                     "variable_id": variable_id,
                     "value": value,
                     "reported_value": value,
@@ -244,3 +278,49 @@ def clean_irs_soi_county_migration(
                 }
             )
     return finalize(pd.DataFrame(long_rows), output_path)
+
+
+def irs_migration_lineage(fact: pd.DataFrame) -> pd.DataFrame:
+    """Materialize the two signed file inputs to each IRS net observation."""
+    fields = [
+        "geo_id", "observation_date", "variable_id", "archive_period", "migration_direction",
+        "input_variable_id", "input_value", "coefficient", *FILE_FIELDS,
+    ]
+    rows = []
+    irs = fact.loc[fact["source_id"].eq(SOURCE_ID)]
+    expected = {variable for variable, _ in VARIABLES.values()}
+    for (geo, date), group in irs.groupby(["geo_id", "observation_date"], dropna=False):
+        period = f"{date.year - 1}-{date.year}"
+        if len(group) != len(expected) or set(group["variable_id"]) != expected:
+            raise ValueError(f"IRS migration requires all nine unique variables for {geo}, {period}")
+        values = group.set_index("variable_id").to_dict("index")
+        for measure in ("returns", "exemptions", "agi"):
+            net_id = VARIABLES[f"net_{measure}"][0]
+            net = values[net_id]
+            inflow = values[VARIABLES[f"in_{measure}"][0]]
+            outflow = values[VARIABLES[f"out_{measure}"][0]]
+            if (
+                inflow["source_filename"] == outflow["source_filename"]
+                or net["quality_flag"] != _net_flag(period, inflow, outflow)
+                or net["value"] != inflow["value"] - outflow["value"]
+            ):
+                raise ValueError(f"Invalid IRS migration inputs for {net_id}, {period}")
+            anchor = _later_input(inflow, outflow)
+            for field in FILE_FIELDS:
+                if pd.isna(net[field]) and pd.isna(anchor[field]):
+                    continue
+                if str(net[field]) != str(anchor[field]):
+                    raise ValueError(f"Invalid IRS net {field} for {net_id}, {period}")
+            for role, direction, coefficient, source in (
+                ("in", "inflow", 1, inflow), ("out", "outflow", -1, outflow),
+            ):
+                rows.append({
+                    "geo_id": geo, "observation_date": date, "variable_id": net_id,
+                    "archive_period": period, "migration_direction": direction,
+                    "input_variable_id": VARIABLES[f"{role}_{measure}"][0],
+                    "input_value": source["value"], "coefficient": coefficient,
+                    **{field: source[field] for field in FILE_FIELDS},
+                })
+    return pd.DataFrame(rows, columns=fields).astype({
+        "provider_last_updated": "string", "input_value": "float64", "coefficient": "int8",
+    })

@@ -1343,7 +1343,7 @@ variables:
   smoothing: none
   transformation: sum structure-type units
   missing_value_policy: preserve null
-  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+  revision_policy: Archive each monthly file. Recheck 24 months each refresh and older unprotected months each quarter. On rejection of the April 2015 LA County file, an unfiltered
     refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; pre-2022 county values are sampled-jurisdiction tallies
     and 2022 onward uses the full current universe with imputation.
@@ -1360,7 +1360,7 @@ variables:
   smoothing: none
   transformation: none
   missing_value_policy: preserve null
-  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+  revision_policy: Archive each monthly file. Recheck 24 months each refresh and older unprotected months each quarter. On rejection of the April 2015 LA County file, an unfiltered
     refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Reported units and total estimates are retained separately; methodology regime is flagged at January
     2022.
@@ -1377,7 +1377,7 @@ variables:
   smoothing: none
   transformation: preserve the provider annual total at December 31 as an annual-period endpoint; retain the reported-unit field separately
   missing_value_policy: preserve null and fail on malformed or mismatched annual files; never fill from monthly data
-  revision_policy: archive each coYYYYa.txt retrieval and select one immutable file per survey year
+  revision_policy: Recheck the newest final year each refresh and earlier years each quarter. Archive each coYYYYa.txt retrieval and select one immutable file per survey year.
   methodological_notes: Final annual benchmark kept distinct from monthly current/YTD observations. Pre-2022 values use the provider sample-tally regime; 2022 onward uses the full current universe with imputation.
   market_segment: Supply
   variable_role: Supply benchmark
@@ -1403,7 +1403,7 @@ variables:
   smoothing: none
   transformation: sum two structure categories
   missing_value_policy: preserve null
-  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+  revision_policy: Archive each monthly file. Recheck 24 months each refresh and older unprotected months each quarter. On rejection of the April 2015 LA County file, an unfiltered
     refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; reported units and total estimates are retained separately.
 - variable_id: permits_5_plus_units
@@ -1419,7 +1419,7 @@ variables:
   smoothing: none
   transformation: none
   missing_value_policy: preserve null
-  revision_policy: Archive each monthly file. On rejection of the April 2015 LA County file, an unfiltered
+  revision_policy: Archive each monthly file. Recheck 24 months each refresh and older unprotected months each quarter. On rejection of the April 2015 LA County file, an unfiltered
     refresh may retain only verified accepted observations with original provenance (bps_county_retain_verified_history_v1).
   methodological_notes: Authorizations not starts or completions; reported units and total estimates are retained separately.
 - variable_id: fhfa_hpi_ca_purchase_only_nsa
@@ -1581,7 +1581,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration inflow from official IRS county inflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the inflow file for this filing-year pair.
   methodological_notes: "Returns approximate tax filing units; this is migration based on tax return address changes, not complete immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_returns
@@ -1597,7 +1597,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration outflow from official IRS county outflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the outflow file for this filing-year pair.
   methodological_notes: "Returns approximate tax filing units; this is migration based on tax return address changes, not complete immigration. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_returns
@@ -1613,7 +1613,7 @@ variables:
   smoothing: none
   transformation: Calculate inflow returns minus outflow returns by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
-  revision_policy: recompute when IRS inputs update
+  revision_policy: Check all published pairs each refresh and archive both directions together. Net uses the later input as its availability anchor. Both filenames, checksums, timestamps, signed values and directions are linked through analytics.irs_migration_lineage (irs_migration_lineage_v1).
   methodological_notes: "Slow-moving county migration proxy; returns approximate households/tax filing units. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: irs_soi_in_migration_exemptions
@@ -1629,7 +1629,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration inflow exemptions from official IRS county inflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the inflow file for this filing-year pair.
   methodological_notes: "Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_exemptions
@@ -1645,7 +1645,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration outflow exemptions from official IRS county outflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the outflow file for this filing-year pair.
   methodological_notes: "Exemptions approximate people represented on tax returns; nonfilers are not fully covered. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_exemptions
@@ -1661,7 +1661,7 @@ variables:
   smoothing: none
   transformation: Calculate inflow exemptions minus outflow exemptions by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
-  revision_policy: recompute when IRS inputs update
+  revision_policy: Check all published pairs each refresh and archive both directions together. Net uses the later input as its availability anchor. Both filenames, checksums, timestamps, signed values and directions are linked through analytics.irs_migration_lineage (irs_migration_lineage_v1).
   methodological_notes: "Preferred public proxy for the Housing Variables net migration row because exemptions approximate people better than tax returns. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: irs_soi_in_migration_agi
@@ -1677,7 +1677,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration inflow AGI from official IRS county inflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the inflow file for this filing-year pair.
   methodological_notes: "AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_out_migration_agi
@@ -1693,7 +1693,7 @@ variables:
   smoothing: none
   transformation: Extract LA County total migration outflow AGI from official IRS county outflow CSV.
   missing_value_policy: preserve null
-  revision_policy: archive every retrieval
+  revision_policy: Check all published pairs each refresh and archive both directions together. The source fields identify the outflow file for this filing-year pair.
   methodological_notes: "AGI is reported by IRS in thousands of current dollars. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: observed
 - variable_id: irs_soi_net_migration_agi
@@ -1709,7 +1709,7 @@ variables:
   smoothing: none
   transformation: Calculate inflow AGI minus outflow AGI by filing-year pair.
   missing_value_policy: preserve null when inflow or outflow missing
-  revision_policy: recompute when IRS inputs update
+  revision_policy: Check all published pairs each refresh and archive both directions together. Net uses the later input as its availability anchor. Both filenames, checksums, timestamps, signed values and directions are linked through analytics.irs_migration_lineage (irs_migration_lineage_v1).
   methodological_notes: "Net AGI migration is useful for migration composition; it is not a population count. The 2022-2023 interval is flagged as the IRS enhanced-matching/new-series provider methodology break. Decode official IRS migration CSVs using UTF-8-sig, with Latin-1 fallback for legacy files. Preserve archived bytes, provenance and leading-zero FIPS identifiers. County selection, migration totals, units, filing-year periods and net calculations are unchanged."
   observed_constructed_proxy_or_scenario: constructed
 - variable_id: hvs_rental_vacancy_rate_ca

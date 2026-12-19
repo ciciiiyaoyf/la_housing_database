@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from src.common.config import ProjectConfig
+from src.cleaning.irs_migration import SOURCE_ID as IRS_SOURCE_ID, irs_migration_lineage
 from src.cleaning.zillow import ZILLOW_SOURCE_IDS
 from src.validation.retained_sources import _signature as _observation_signature
 from src.common.variable_metadata import validate_variable_metadata
@@ -4244,6 +4245,59 @@ def forecast_interpolation_failures(config: ProjectConfig) -> pd.DataFrame:
     return pd.DataFrame()
 
 
+def _irs_migration_failures(config: ProjectConfig, fact: pd.DataFrame) -> pd.DataFrame:
+    """Check actual inputs against manifest directions, not just the subtraction."""
+    failures = []
+    try:
+        expected = irs_migration_lineage(fact)
+        if expected.empty:
+            return pd.DataFrame()
+        final = config.root / "data/final"
+        database = config.root / config.pipeline["database_path"]
+        with duckdb.connect(str(database), read_only=True) as connection:
+            signature = _observation_signature(
+                connection, "read_parquet(?) WHERE source_id = ?",
+                [str(final / "fact_housing_observation.parquet"), IRS_SOURCE_ID],
+            )
+            for label, relation, params in (
+                ("clean table", "clean.irs_soi_county_migration", []),
+                ("clean Parquet", "read_parquet(?)", [str(config.root / f"data/clean/{IRS_SOURCE_ID}.parquet")]),
+                ("facts", "analytics.fact_housing_observation WHERE source_id = ?", [IRS_SOURCE_ID]),
+            ):
+                if _observation_signature(connection, relation, params) != signature:
+                    failures.append({"detail": f"IRS {label} disagrees with fact Parquet"})
+            connection.register("expected_irs_inputs", expected)
+            for label, relation, params in (
+                ("table", "analytics.irs_migration_lineage", []),
+                ("Parquet", "read_parquet(?)", [str(final / "irs_migration_lineage.parquet")]),
+            ):
+                difference = connection.execute(f"""
+                    WITH actual AS (SELECT * FROM {relation})
+                    (SELECT * FROM expected_irs_inputs EXCEPT ALL SELECT * FROM actual)
+                    UNION ALL
+                    (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected_irs_inputs)
+                """, params).fetchone()
+                if difference:
+                    failures.append({"detail": f"IRS lineage {label} disagrees with the net inputs"})
+            unmatched = connection.execute("""
+                SELECT i.archive_period FROM expected_irs_inputs i
+                LEFT JOIN raw.file_manifest m
+                  ON i.source_id = m.source_id AND i.source_filename = m.source_filename
+                 AND i.checksum_sha256 = m.checksum_sha256 AND i.retrieved_at = m.retrieved_at
+                 AND i.source_vintage = m.data_vintage AND i.archive_period = m.archive_period
+                 AND i.migration_direction = m.migration_direction
+                GROUP BY i.archive_period
+                HAVING count(*) <> 6 OR count(m.source_filename) <> 6
+                    OR count(DISTINCT m.source_filename) <> 2
+                    OR count(DISTINCT coalesce(m.irs_batch_id::VARCHAR, '')) <> 1
+            """).fetchall()
+            for period, in unmatched:
+                failures.append({"detail": f"Missing, mixed or ambiguous IRS file identities for {period}"})
+    except (ValueError, KeyError, duckdb.Error) as exc:
+        failures.append({"detail": str(exc)})
+    return pd.DataFrame(failures)
+
+
 def _zillow_release_failures(config: ProjectConfig) -> pd.DataFrame:
     """Reject spliced releases even when the resulting ratios are arithmetically correct."""
     policies = config.pipeline.get("source_history_update_policies", {})
@@ -4334,6 +4388,11 @@ def run_qa(config: ProjectConfig, raise_on_error: bool = True) -> pd.DataFrame:
             failures.append(failure)
 
     primary_key = ["observation_date", "geo_id", "variable_id", "source_vintage"]
+    check(
+        "irs_migration_direction_and_net_lineage", "error", _irs_migration_failures(config, fact),
+        "Every IRS net must reconcile to the verified inflow and outflow files for its year. "
+        "DuckDB and Parquet lineage and values must agree.",
+    )
     check(
         "zillow_single_release_and_parquet_consistency", "error",
         _zillow_release_failures(config),

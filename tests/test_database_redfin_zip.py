@@ -223,19 +223,20 @@ def test_zip_zillow_derived_fields_preserve_exact_calendar_gaps():
         * valid["implied_gross_rent_yield"]
     ).sub(1.0).abs().max() < 1e-12
 
-    prior = panel[["date", "postal_zip", "zori"]].copy()
-    prior["date"] = prior["date"] + pd.DateOffset(months=12)
-    prior = prior.rename(columns={"zori": "prior_zori"})
-    aligned = panel.merge(prior, on=["date", "postal_zip"], how="left")
-    expected = aligned["zori"] / aligned["prior_zori"] - 1.0
-    pd.testing.assert_series_equal(
-        aligned["zori_growth_yoy"],
-        expected,
-        check_names=False,
-        check_exact=False,
-        rtol=1e-12,
-        atol=1e-12,
-    )
+    # Compare calendar periods independently of the implementation's month-end
+    # offset, including jumps from 28 to 29 February and 30 to 31 days.
+    panel["month"] = panel.date.dt.to_period("M")
+    for months, suffix in ((1, "mom"), (12, "yoy")):
+        prior = panel[["month", "postal_zip", "zori", "zhvi"]].copy()
+        prior["month"] += months
+        aligned = panel.merge(prior, on=["month", "postal_zip"], how="left",
+                              suffixes=("", "_prior"), validate="one_to_one")
+        for field in ("zori", "zhvi"):
+            expected = aligned[field] / aligned[f"{field}_prior"] - 1.0
+            pd.testing.assert_series_equal(
+                aligned[f"{field}_growth_{suffix}"], expected,
+                check_names=False, check_exact=False, rtol=1e-12, atol=1e-12,
+            )
 
 
 def test_homebuying_cost_scenario_table_is_complete_and_keyed():

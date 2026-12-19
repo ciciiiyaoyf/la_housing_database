@@ -23,6 +23,7 @@ from src.harmonization import build_analytical_outputs
 from src.ingestion.discover import discover_sources
 from src.refresh_sources import _Checkpoint, refresh_sources_independently
 from src.reporting import build_catalog_outputs, export_outputs
+from src.reporting.revisions import build_revision_report
 from src.reporting.variable_metadata import refresh_variable_metadata
 from src.validation import run_qa
 
@@ -134,6 +135,11 @@ def _refresh_locked(config, source_filter, start_date, end_date, local_file):
             build_catalog_outputs(candidate_config)
             refresh_variable_metadata(candidate_config)
             export_outputs(candidate_config)
+            if config.pipeline.get("revision_report", False):
+                publication["revisions"] = build_revision_report(
+                    live, candidate, run_dir, accepted_ids=summary.accepted_ids,
+                    bounded=bool(start_date or end_date),
+                )
             publication["audit_snapshot"] = embed_audit(candidate, audit_paths, run_id=run_id,
                 source_run_id=summary.run_id,
                 validation={"qa_error_checks": publication["qa_error_checks"],

@@ -11,6 +11,7 @@ general setup and validation. Raw archives and detailed licensed data remain loc
 - [California insurance](#california-insurance)
 - [HUD USPS vacancy](#hud-usps-vacancy)
 - [Construction proxies](#construction-proxies)
+- [IRS county migration](#irs-county-migration)
 - [Noncontrolled rental exposure](#noncontrolled-rental-exposure)
 - [Eviction estimates](#eviction-estimates)
 - [Homelessness supplemental sources](#homelessness-supplemental-sources)
@@ -366,6 +367,24 @@ tract, modeled ZIP-part, common-fact, and extended-lineage tables. Official refe
 [ZIP crosswalk API](https://www.huduser.gov/portal/dataset/uspszip-api.html),
 [tract sublicense](https://www.huduser.gov/portal/usps/sublicense_agreement.html), and
 [California county codes](https://www2.census.gov/geo/docs/reference/codes2020/cou/st06_ca_cou2020.txt).
+
+## IRS county migration
+
+The unfiltered refresh checks every available filing-year pair on each run.
+Both LA County totals must pass before a new acquisition is entered in the
+raw manifest. Each direction keeps its own file, checksum, retrieval time and
+vintage. New matching files share an `irs_batch_id`. A partial batch cannot
+supply one side of a net total. Raw files are immutable.
+
+`irs_soi_county_migration_net_v2` computes inflow minus outflow for tax
+returns, exemptions and adjusted gross income in thousands of current dollars.
+For a net observation the single-file fields identify the last available
+input so the record can join to the manifest. Its quality flag lists both
+files. For full provenance, `irs_migration_lineage_v1` writes two rows per
+net observation in `analytics.irs_migration_lineage` and
+`data/final/irs_migration_lineage.parquet`. Join by geography, date and net
+variable. The sum of `coefficient * input_value` across the two directions
+must equal the reported net. A failed reconciliation blocks publication.
 
 ## Construction proxies
 

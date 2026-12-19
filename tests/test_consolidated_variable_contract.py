@@ -596,9 +596,12 @@ def test_new_official_annual_sources_and_outputs_are_source_limited() -> None:
         source = sources[source_id]
         assert source["download_url"] == download_url
         assert source["selected_end_date"] == "2026-06-30"
-        assert "currently June 2026" in source["revision_notes"]
+        assert "latest 24 published monthly files" in source["revision_notes"]
+        assert "UTC calendar quarter" in source["revision_notes"]
 
     irs = sources["irs_soi_county_migration"]
+    assert "every available filing-year pair" in irs["revision_notes"]
+    assert "analytics.irs_migration_lineage" in irs["revision_notes"]
     assert "enhanced matching process" in irs["revision_notes"]
     assert "provider-methodology-break" in irs["revision_notes"]
 

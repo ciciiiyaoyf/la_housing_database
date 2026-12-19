@@ -70,6 +70,14 @@ the exit code. It reads the latest source report without repeating the refresh.
 .venv/bin/python run_system_refresh.py --report
 ```
 
+**Review revisions.** The same command now reports revised values, backfills,
+newly missing values, removals, IRS attribution corrections and changed
+products. Open the printed `revisions/` folder to compare individual rows,
+source files and the largest changes per variable. The first full refresh
+after upgrading rebuilds IRS lineage and may take longer while Census
+archives are checked. The [revision guide](docs/database_build_and_refresh.md#review-historical-revisions)
+explains the checks and which files to inspect.
+
 When the latest source report matches an integrated run, check for `rebuilt`
 for B and `built_new_cutoff` or `validated_existing_cutoff` for C. The dates
 show the last LA month with any value in each layer. Individual series can

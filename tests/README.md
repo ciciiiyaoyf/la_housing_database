@@ -1,5 +1,12 @@
 # Verification tests
 
+`test_revision_report.py` compares historical corrections, missing values,
+new periods, derived products and IRS attribution across database snapshots.
+`test_irs_historical_refresh.py` checks paired archive acquisition.
+`test_irs_migration.py` reconciles the two signed inputs, source files and
+database tables. `test_bps_revisions.py` covers rolling and quarterly checks,
+partial retries and protection of the reviewed county file.
+
 `test_one_click_forecasting.py` checks the [single forecasting entry point](../c_modeling/c0_one_click.py),
 including observed coverage, stage order, isolated output folders, failure
 handling and the Stata file map. `test_rerun_tuned.py` checks that C2 uses

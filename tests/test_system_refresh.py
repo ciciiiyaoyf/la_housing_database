@@ -123,6 +123,24 @@ def test_system_refresh_stops_before_finance_when_general_refresh_fails(
     assert log.loc[0, "version_c_action"] == "not_started"
 
 
+def test_failed_publication_is_linked_to_completed_source_checks(tmp_path, monkeypatch, capsys):
+    config = _config(tmp_path)
+    monkeypatch.setattr("src.system_refresh.load_config", lambda: config)
+    monkeypatch.setattr("src.system_refresh.verify_version_a_freeze", lambda root: None)
+
+    def fail_after_acquisition(argv):
+        pd.DataFrame([dict(
+            attempted_at=pd.Timestamp.now(tz="UTC").isoformat(), refresh_run_id="this_attempt",
+            source_id="demo", clean_refresh_status="verified_no_endpoint_regression",
+        )]).to_csv(tmp_path / "metadata/source_refresh_status.csv", index=False)
+        return 1
+
+    monkeypatch.setattr("src.system_refresh.general_pipeline_main", fail_after_acquisition)
+    assert main([]) == 1
+    assert main(["--report"]) == 0
+    assert "Integrated refresh failed" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("qa_errors", [0, 1])
 def test_integrated_finance_audit_and_database_commit_together(successful_refresh, monkeypatch, qa_errors):
     config = successful_refresh

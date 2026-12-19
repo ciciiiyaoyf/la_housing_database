@@ -39,6 +39,7 @@ from src.housing_finance_monthly.pipeline import (
 )
 from src.pipeline import main as pipeline_main
 from src.reporting import build_catalog_outputs, export_outputs
+from src.reporting.revisions import build_revision_report, show_revision_report
 from src.reporting.variable_metadata import refresh_variable_metadata
 from src.validation import run_qa
 
@@ -68,6 +69,8 @@ def _publish_finance_candidate(
             raise RuntimeError("Integrated candidate failed structural QA; accepted database retained")
         export_outputs(working)
         verify_version_a_freeze(config.root)
+        if config.pipeline.get("revision_report", False):
+            publication["revisions"] = build_revision_report(live, candidate, run_dir, finance=True)
         publication["audit"] = embed_audit(candidate, paths, run_id=run_id, source_run_id=source_run_id,
             validation={"qa_error_checks": errors, "scope": "integrated_finance_candidate"})
         os.replace(candidate, live)
@@ -229,6 +232,7 @@ def _show_integrated_report(root: Path, report: pd.DataFrame) -> None:
             matching = log.loc[log.source_run_id.eq(source_run)]
             if len(matching) == 1:
                 row = matching.iloc[0]
+                show_revision_report(root, row.get("finance_run_id", ""))
                 print(f"Integrated refresh {row['status']}. Version A: {row['version_a_action']}. "
                       f"Version B: {row['version_b_action']}. Version C: {row['version_c_action']} "
                       f"(cutoff {row['information_cutoff_date']}).")
@@ -294,6 +298,7 @@ def _show_source_report(root: Path) -> int:
             report.at[index, "detail"] = f"Missing published months include {months}. See output/coverage/bps_archive_download.csv"
     for line in source_issue_lines(report, report_only=True):
         print(line)
+    show_revision_report(root, _source_run_id(report))
     _show_integrated_report(root, report)
     return 0
 
@@ -414,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     integrated_completed = False
     version_a_action = "not_verified"
     source_run = ""
+    run_id = ""
     finance_nmdb_action = ""
     coverage = {}
     checkpoint = None
@@ -425,7 +431,9 @@ def main(argv: list[str] | None = None) -> int:
         general_exit_code = general_pipeline_main(_general_arguments(arguments))
         if general_exit_code not in {0, 2}:
             try:
-                actions = source_issue_lines(read_source_report(config.root, started))
+                attempted = read_source_report(config.root, started)
+                source_run = _source_run_id(attempted)
+                actions = source_issue_lines(attempted)
             except (OSError, ValueError) as exc:
                 print(f"Could not read the source report: {exc}", file=sys.stderr)
             raise RuntimeError(
@@ -435,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
         general_completed = True
         report = read_source_report(config.root, started)
         source_run = _source_run_id(report)
+        show_revision_report(config.root, source_run)
         _show_local_editions(report)
         actions = _source_actions(config, arguments.source)
         if general_exit_code == 2 and not actions:
@@ -525,6 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                     for version, latest in coverage.items():
                         print(f"Version {version}, latest LA County month with any value: {latest}.")
         integrated_completed = True
+        show_revision_report(config.root, run_id)
         if actions:
             status = "completed_with_action_required"
         print(
@@ -575,6 +585,7 @@ def main(argv: list[str] | None = None) -> int:
                     "version_c_rebuilt": version_c_action == "built_new_cutoff",
                     "version_c_action": version_c_action,
                     "source_run_id": source_run,
+                    "finance_run_id": run_id,
                     "version_b_latest_la_month": coverage.get("B", ""),
                     "version_c_latest_la_month": coverage.get("C", ""),
                     "finance_nmdb_action": finance_nmdb_action,

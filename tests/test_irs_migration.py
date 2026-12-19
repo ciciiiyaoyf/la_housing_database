@@ -1,12 +1,19 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import duckdb
 import pandas as pd
 import pytest
 
 from src.cleaning.irs_migration import (
     IRS_ENHANCED_MATCHING_BREAK_FLAG,
+    SOURCE_ID,
     clean_irs_soi_county_migration,
+    irs_migration_lineage,
 )
+from src.cleaning.runner import _source_archive_paths_by_period_and_direction
+from src.common.io import sha256_file
+from src.validation.qa import _irs_migration_failures
 
 
 def _write_migration_file(
@@ -154,3 +161,88 @@ def test_irs_bom_does_not_hide_a_missing_required_column(tmp_path):
             "irs_soi_county_migration", tmp_path / "clean.parquet",
             tmp_path / "coverage.csv",
         )
+
+
+def _pair(tmp_path, batch, date):
+    records = []
+    # Outflow arrives first. The later input need not be the outflow.
+    for direction, amount, hour in (("inflow", 120, 3), ("outflow", 100, 2)):
+        path = tmp_path / f"{batch or 'legacy'}_{direction}.csv"
+        _write_migration_file(
+            path, direction, returns=amount, exemptions=2 * amount, agi=3 * amount,
+        )
+        records.append({
+            **_record(path, "2023-2024", direction),
+            "data_vintage": date, "retrieved_at": f"{date}T0{hour}:00:00+00:00",
+            "relative_path": path.name, "checksum_sha256": sha256_file(path),
+            "irs_batch_id": batch,
+        })
+    return records
+
+
+def _manifest(tmp_path, records):
+    (tmp_path / "metadata").mkdir(exist_ok=True)
+    pd.DataFrame(records).to_csv(tmp_path / "metadata/raw_file_manifest.csv", index=False)
+
+
+def test_irs_archive_selection_rejects_partial_batches_and_modified_files(tmp_path):
+    old = _pair(tmp_path, None, "2026-08-01")
+    new = _pair(tmp_path, "second", "2026-08-02")
+    _manifest(tmp_path, [*old, new[0]])
+    with pytest.raises(ValueError, match="Incomplete"):
+        _source_archive_paths_by_period_and_direction(tmp_path, SOURCE_ID)
+    legacy = _source_archive_paths_by_period_and_direction(tmp_path, SOURCE_ID, "2026-08-01")
+    assert [path.name for path, _ in legacy] == [item["source_filename"] for item in old]
+    _manifest(tmp_path, [*old, *new])
+    selected = _source_archive_paths_by_period_and_direction(tmp_path, SOURCE_ID)
+    assert [path.name for path, _ in selected] == [item["source_filename"] for item in new]
+    _manifest(tmp_path, [*old, new[0], {**new[1], "checksum_sha256": "0" * 64}])
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        _source_archive_paths_by_period_and_direction(tmp_path, SOURCE_ID)
+
+
+def test_irs_directional_identity_and_signed_net_inputs_survive_publication(tmp_path):
+    records = _pair(tmp_path, "current", "2026-08-02")
+    _manifest(tmp_path, records)
+    selected = _source_archive_paths_by_period_and_direction(tmp_path, SOURCE_ID)
+    clean_path = tmp_path / f"data/clean/{SOURCE_ID}.parquet"
+    clean_irs_soi_county_migration(selected, SOURCE_ID, clean_path, tmp_path / "coverage.csv")
+    fact = pd.read_parquet(clean_path)
+    for role, record in (("in", records[0]), ("out", records[1]), ("net", records[0])):
+        subset = fact.loc[fact.variable_id.str.contains(f"_{role}_migration_")]
+        assert len(subset) == 3
+        assert subset.source_vintage.eq(record["data_vintage"]).all()
+        for field in ("source_filename", "retrieved_at", "checksum_sha256", "provider_last_updated"):
+            assert subset[field].eq(record[field]).all()
+        if role == "net":
+            for item in records:
+                assert subset.quality_flag.str.contains(item["source_filename"], regex=False).all()
+    lineage = irs_migration_lineage(fact)
+    assert len(lineage) == 6
+    assert lineage.groupby("variable_id").size().eq(2).all()
+    for record, sign in zip(records, (1, -1)):
+        inputs = lineage.loc[lineage.migration_direction.eq(record["migration_direction"])]
+        assert inputs.source_filename.eq(record["source_filename"]).all()
+        assert inputs.coefficient.eq(sign).all()
+        assert inputs.checksum_sha256.eq(record["checksum_sha256"]).all()
+    final = tmp_path / "data/final"
+    final.mkdir()
+    fact.to_parquet(final / "fact_housing_observation.parquet", index=False)
+    lineage.to_parquet(final / "irs_migration_lineage.parquet", index=False)
+    config = SimpleNamespace(root=tmp_path, pipeline={"database_path": "test.duckdb"})
+    manifest = pd.DataFrame(records)
+    with duckdb.connect(str(tmp_path / "test.duckdb")) as con:
+        con.execute("CREATE SCHEMA raw; CREATE SCHEMA clean; CREATE SCHEMA analytics")
+        con.execute("CREATE TABLE raw.file_manifest AS SELECT * FROM manifest")
+        con.execute("CREATE TABLE clean.irs_soi_county_migration AS SELECT * FROM fact")
+        con.execute("CREATE TABLE analytics.fact_housing_observation AS SELECT * FROM fact")
+        con.execute("CREATE TABLE analytics.irs_migration_lineage AS SELECT * FROM lineage")
+    assert _irs_migration_failures(config, fact).empty
+    with duckdb.connect(str(tmp_path / "test.duckdb")) as con:
+        con.execute("UPDATE raw.file_manifest SET migration_direction = 'outflow'")
+    assert _irs_migration_failures(config, fact).detail.str.contains("identities").any()
+    lineage.iloc[:-1].to_parquet(final / "irs_migration_lineage.parquet", index=False)
+    assert _irs_migration_failures(config, fact).detail.str.contains("lineage Parquet").any()
+    fact.loc[fact.variable_id.str.contains("_net_migration_"), "value"] += 1
+    with pytest.raises(ValueError, match="Invalid IRS migration inputs"):
+        irs_migration_lineage(fact)

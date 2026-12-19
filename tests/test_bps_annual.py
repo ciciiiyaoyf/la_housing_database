@@ -10,6 +10,7 @@ import pytest
 from src.cleaning.bps_annual import clean_bps_annual_archive, parse_bps_annual_county
 from src.cleaning.census_bps import BPSFormatError, COUNTY_COLUMNS
 from src.common.io import is_bps_ascii_payload
+from src.ingestion import bps_annual
 from src.ingestion.bps_annual import (
     SOURCE_ID,
     annual_county_targets,
@@ -107,6 +108,48 @@ def test_annual_targets_are_final_and_use_only_official_urls():
     current_year = datetime.now(timezone.utc).year
     with pytest.raises(ValueError, match=f"1990-{current_year - 1}"):
         annual_county_url(current_year)
+
+
+def test_quarterly_annual_revision_rechecks_missing_years_after_failure(tmp_path, monkeypatch):
+    calls = []
+    wrong_year = {2024}
+
+    class Session:
+        def get(self, url, **kwargs):
+            year = int(url[-9:-5])
+            calls.append(year)
+            token = str(year - 1 if year in wrong_year else year)
+            return _Response(_payload([_row(token, "06", "037", 125, 101)]))
+
+    monkeypatch.setattr(bps_annual, "_published_annual_years", lambda _: {2023, 2024, 2025})
+    session = Session()
+
+    def run():
+        calls.clear()
+        return bps_annual.download_bps_annual_county(
+            tmp_path, start_year=2023, end_year=None, session=session, refresh_latest=True,
+        )
+
+    # The prior quarter's successful file must be rechecked, even when newer
+    # annual periods have also been archived since then.
+    earlier = download_annual_county_file(
+        tmp_path, 2023, session=session, retrieved_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
+    )
+    with pytest.raises(bps_annual.BPSAnnualDownloadError, match="outside survey year 2024"):
+        run()
+    assert calls == [2023, 2024]
+    report_path = tmp_path / "output/coverage/bps_revision_checks.csv"
+    assert pd.read_csv(report_path).download_status.tolist() == ["downloaded", "failed", "not_attempted"]
+    wrong_year.clear()
+    records = run()
+    assert calls == [2024, 2025]
+    assert records[0]["relative_path"] != earlier["relative_path"]
+    assert (tmp_path / earlier["relative_path"]).exists()
+    assert [record["download_status"] for record in run()] == ["reused", "reused", "downloaded"]
+    assert calls == [2025]
+    assert pd.read_csv(report_path).revision_check.tolist() == [
+        "already_checked", "already_checked", "latest_annual",
+    ]
 
 
 def test_download_archives_payload_and_complete_provenance(tmp_path):

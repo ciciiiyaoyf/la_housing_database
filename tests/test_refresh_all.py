@@ -77,6 +77,11 @@ def candidate_refresh(tmp_path, monkeypatch):
     live.parent.mkdir(parents=True)
     with duckdb.connect(str(live)) as connection:
         connection.execute("CREATE TABLE marker AS SELECT 1 AS value")
+        connection.execute("CREATE SCHEMA analytics")
+        connection.execute("""CREATE TABLE analytics.fact_housing_observation(
+            source_id VARCHAR, variable_id VARCHAR, geo_id VARCHAR, observation_date DATE,
+            unit VARCHAR, value DOUBLE, source_filename VARCHAR, checksum_sha256 VARCHAR,
+            source_vintage VARCHAR, retrieved_at VARCHAR)""")
     summary = SimpleNamespace(
         run_id="refresh_test", accepted_ids=["zillow_county_zhvi", "regular"],
         action_ids=["unavailable"], failed_ids=["unavailable"], report=pd.DataFrame(),
@@ -118,6 +123,8 @@ def test_candidate_replaces_live_only_after_qa_and_exports(candidate_refresh):
     assert publication["published"] is True
     assert publication["status"] == "completed_with_action_required"
     assert publication["failed_sources_retained"] == ["unavailable"]
+    assert publication["revisions"]["observations"]["revised"] == 0
+    assert (config.root / publication["revisions"]["directory"] / "variables.csv").exists()
 
 
 @pytest.mark.parametrize("failure_stage", ["build_database", "run_qa", "export_outputs"])
@@ -477,8 +484,9 @@ def test_unsupported_audit_configuration_stops_before_acquisition(candidate_refr
 
 
 def test_unvalidated_existing_build_requires_new_qa_before_republication(candidate_refresh, monkeypatch):
-    config, live, _, calls = candidate_refresh
+    config, live, summary, calls = candidate_refresh
     refresh_all.refresh_all_sources(config)
+    summary.run_id = "refresh_revalidation"
     with duckdb.connect(str(live)) as con:
         con.execute("DROP TABLE metadata.transformation_publication")
     checked = []
@@ -489,7 +497,7 @@ def test_unvalidated_existing_build_requires_new_qa_before_republication(candida
     monkeypatch.setattr(refresh_all, "run_qa", new_qa)
     refresh_all.refresh_all_sources(config)
     assert len(checked) == 1
-    result = json.loads((config.root/"output/refresh/refresh_test/publication.json").read_text())
+    result = json.loads((config.root/"output/refresh/refresh_revalidation/publication.json").read_text())
     assert result["audit_preflight"]["status"] == "unvalidated_existing_build"
     assert result["audit_preflight"]["legacy_bootstrap"] is False
     assert result["published"] is True and result["qa_error_checks"] == 0

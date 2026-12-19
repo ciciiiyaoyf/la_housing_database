@@ -56,7 +56,7 @@ from src.cleaning.macro_rates import RATE_SERIES, clean_macro_rates
 from src.cleaning.macro_labor import clean_macro_labor
 from src.cleaning.macro_bea_claims import clean_macro_bea_claims
 from src.common.config import ProjectConfig
-from src.common.io import raw_path_for_vintage, source_archive_paths
+from src.common.io import raw_path_for_vintage, sha256_file, source_archive_paths
 from src.common.transformation_log import record_transformations
 from src.ingestion.bps_annual import SOURCE_ID as BPS_ANNUAL_SOURCE_ID
 
@@ -232,6 +232,7 @@ def _hud_usps_transformation_lineage(
 def _source_archive_paths_by_period_and_direction(
     root, source_id: str, vintage: str | None = None
 ) -> list[tuple]:
+    """Select a complete acquisition per IRS year, never one file from each batch."""
     manifest_path = root / "metadata" / "raw_file_manifest.csv"
     if not manifest_path.exists():
         return []
@@ -239,36 +240,33 @@ def _source_archive_paths_by_period_and_direction(
     frame = frame.loc[frame["source_id"].eq(source_id)].copy()
     if frame.empty:
         return []
-    for column in ("archive_period", "migration_direction"):
-        if column not in frame:
-            frame[column] = None
-    frame = frame.loc[
-        frame["archive_period"].notna()
-        & frame["migration_direction"].notna()
-    ].copy()
-    if frame.empty:
-        return []
     frame["_retrieved"] = pd.to_datetime(
-        frame["retrieved_at"], utc=True, errors="coerce", format="mixed"
+        frame["retrieved_at"], utc=True, errors="raise", format="mixed"
     )
+    if frame[["archive_period", "migration_direction", "_retrieved"]].isna().any().any():
+        raise ValueError("IRS migration manifest lacks an archive period, direction or timestamp")
     if vintage:
         cutoff = pd.Timestamp(vintage, tz="UTC") + pd.Timedelta(days=1)
         frame = frame.loc[frame["_retrieved"] < cutoff]
-    frame = (
-        frame.sort_values("_retrieved")
-        .groupby(["archive_period", "migration_direction"], as_index=False)
-        .tail(1)
-        .sort_values(["archive_period", "migration_direction"])
-    )
     selected = []
-    for _, row in frame.iterrows():
-        record = {
-            key: str(value)
-            for key, value in row.drop(labels="_retrieved").to_dict().items()
-            if pd.notna(value)
-        }
-        path = root / record["relative_path"]
-        if path.exists():
+    for period, archives in frame.sort_values("_retrieved", kind="stable").groupby("archive_period"):
+        batch = archives.iloc[-1].get("irs_batch_id")
+        if pd.notna(batch):
+            pair = archives.loc[archives["irs_batch_id"].eq(batch)]
+        else:
+            # Legacy acquisitions predate batch IDs and were recorded in pairs.
+            pair = archives.tail(2)
+            if pair["data_vintage"].nunique() != 1 or (
+                "irs_batch_id" in pair and pair["irs_batch_id"].notna().any()
+            ):
+                raise ValueError(f"Mixed IRS migration vintages for {period}")
+        if len(pair) != 2 or set(pair["migration_direction"]) != {"inflow", "outflow"}:
+            raise ValueError(f"Incomplete or ambiguous IRS migration batch for {period}")
+        for _, row in pair.sort_values("migration_direction").iterrows():
+            record = row.drop(labels="_retrieved").dropna().to_dict()
+            path = root / record["relative_path"]
+            if path.name != record["source_filename"] or sha256_file(path) != record["checksum_sha256"]:
+                raise ValueError(f"IRS migration filename or checksum mismatch for {path.name}")
             selected.append((path, record))
     return selected
 
@@ -834,14 +832,24 @@ def clean_sources(
                         "code_module": "src.cleaning.fhfa",
                     }
                 elif source.source_id == "irs_soi_county_migration":
+                    inputs = [item for _, item in archive_files]
+                    filenames = "|".join(item["source_filename"] for item in inputs)
                     macro_details = {
+                        "input_file": filenames,
+                        "input_rows_or_shape": f"{len(inputs)} county migration files",
+                        "source_filename": filenames,
+                        "checksum_sha256": "|".join(item["checksum_sha256"] for item in inputs),
+                        "retrieved_at": "|".join(item["retrieved_at"] for item in inputs),
+                        "source_vintage": "|".join(item["data_vintage"] for item in inputs),
                         "description": (
                             "Decode immutable official CSV bytes using UTF-8-sig "
                             "with Latin-1 fallback for legacy files. Preserve leading-zero "
                             "FIPS identifiers and select the Los Angeles County total "
                             "migration inflow/outflow rows for each complete filing-year "
                             "pair. Net returns, exemptions and AGI equal inflow minus "
-                            "outflow; retain units, dates and provider-methodology flags."
+                            "outflow. Attach each directional input's own file identity. "
+                            "Net rows name both files and use the later retrieval for "
+                            "the single-file manifest join. Preserve the methodology flag."
                         ),
                         "code_module": "src.cleaning.irs_migration",
                     }
